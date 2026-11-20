@@ -43,13 +43,15 @@ config_foreach find_onboard_radio wifi-device
 [ -n "$setup_radio" ] || exit 0
 
 # Run before Morse's wireless defaults so it leaves this enabled AP alone.
+# The setup wizard removes extra Wi-Fi interfaces when it applies settings.
 uci -q batch <<-EOF
+	rename wireless.default_$setup_radio='openmanet_setup'
 	set wireless.$setup_radio.band='2g'
 	set wireless.$setup_radio.channel='6'
 	set wireless.$setup_radio.htmode='HT20'
 	set wireless.$setup_radio.disabled='0'
-	set wireless.default_$setup_radio.ssid='OpenMANETSetup'
-	set wireless.default_$setup_radio.encryption='psk2'
-	set wireless.default_$setup_radio.key='Password1'
+	set wireless.openmanet_setup.ssid='OpenMANETSetup'
+	set wireless.openmanet_setup.encryption='psk2'
+	set wireless.openmanet_setup.key='Password1'
 	commit wireless
 EOF

@@ -25,7 +25,9 @@ On a fresh Raspberry Pi 3/Zero 2 W or Pi 4/CM4 OpenMANET image, join
 `OpenMANETSetup` with the password `Password1`, then open
 [LuCI](http://10.41.254.1) to configure the node over Wi-Fi. This requires
 onboard Wi-Fi and excludes the Raven image. Change the setup Wi-Fi password
-or disable the access point after configuration.
+or disable the access point if you configure the node manually. Applying the
+HaLow or Mesh wizard settings removes `OpenMANETSetup` and disconnects
+clients using it.
 
 ### HaLow
 
