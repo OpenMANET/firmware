@@ -44,11 +44,13 @@ config_foreach find_onboard_radio wifi-device
 
 # Run before Morse's wireless defaults so it leaves this enabled AP alone.
 # The setup wizard removes extra Wi-Fi interfaces when it applies settings.
+# Hostapd otherwise advertises SHORT-GI-40, which Pi onboard Wi-Fi can reject.
 uci -q batch <<-EOF
 	rename wireless.default_$setup_radio='openmanet_setup'
 	set wireless.$setup_radio.band='2g'
 	set wireless.$setup_radio.channel='6'
 	set wireless.$setup_radio.htmode='HT20'
+	set wireless.$setup_radio.short_gi_40='0'
 	set wireless.$setup_radio.disabled='0'
 	set wireless.openmanet_setup.ssid='OpenMANETSetup'
 	set wireless.openmanet_setup.encryption='psk2'
