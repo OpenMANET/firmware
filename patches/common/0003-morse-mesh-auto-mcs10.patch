@@ -6,8 +6,8 @@ index 8fed5c1..93098f1 100644
  include $(TOPDIR)/rules.mk
  
  PKG_NAME:=netifd-morse
--PKG_RELEASE=4
-+PKG_RELEASE=5
+-PKG_RELEASE=5
++PKG_RELEASE=6
  
  PKG_LICENSE:=GPLv2
  PKG_LICENSE_FILES:=
