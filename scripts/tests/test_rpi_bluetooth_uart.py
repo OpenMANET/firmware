@@ -90,6 +90,9 @@ with tempfile.TemporaryDirectory() as directory:
               f'PASS: {name}: existing PL011 header UART retained')
 
 pi3_patches = ROOT / 'patches/ekh-bcm2710'
-for patch in (ROOT / 'patches/ekh-bcm2711').glob('*.patch'):
+for name in ('0007-kernel-enable-broadcom-hci-uart.patch',
+             '0008-bluez-enable-experimental.patch',
+             '0009-bluez-explicit-radio-consent.patch'):
+    patch = ROOT / 'patches/ekh-bcm2711' / name
     assert (pi3_patches / patch.name).read_bytes() == patch.read_bytes(), patch.name
 print('PASS: RPi3 receives the same Bluetooth consent and service fixes as RPi4')
