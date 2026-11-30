@@ -2,6 +2,10 @@ name: Build Firmware
 
 on:
   workflow_call:
+    outputs:
+      openwrt_release:
+        description: 'OpenWrt release recorded in the built firmware'
+        value: ${{ jobs.build.outputs.openwrt_release }}
     inputs:
       board:
         description: 'Board name (e.g., ekh-bcm2711)'
@@ -42,6 +46,8 @@ jobs:
     name: Build ${{ inputs.board }}
     runs-on: ubuntu-24.04
     timeout-minutes: 240
+    outputs:
+      openwrt_release: ${{ steps.build_output.outputs.openwrt_release }}
 
     steps:
       - name: Checkout repository
@@ -134,7 +140,10 @@ jobs:
           echo "Build completed for ${{ inputs.board }}"
 
       - name: Check build output
+        id: build_output
         run: |
+          release=$(jq -er '.version_number | select(type == "string" and test("^[A-Za-z0-9][A-Za-z0-9._-]*$"))' bin/targets/${{ inputs.target }}/${{ inputs.subtarget }}/profiles.json)
+          echo "openwrt_release=$release" >> "$GITHUB_OUTPUT"
           ls -lah bin/targets/${{ inputs.target }}/${{ inputs.subtarget }}/
           echo "=== Images created ==="
           find bin/targets/${{ inputs.target }}/${{ inputs.subtarget }}/ -name "*.img.gz" -o -name "*.bin"

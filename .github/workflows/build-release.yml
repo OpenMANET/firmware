@@ -79,6 +79,8 @@ jobs:
     name: Publish Packages to packages-repo
     needs: [build-ekh-bcm2711, build-ekh-bcm2710, build-halowlink2, build-hd01-v2, build-venice]
     runs-on: ubuntu-24.04
+    env:
+      OPENWRT_RELEASE: ${{ needs.build-ekh-bcm2711.outputs.openwrt_release }}
     steps:
       - name: Download target packages artifacts
         uses: actions/download-artifact@v7
@@ -111,7 +113,7 @@ jobs:
             remainder="${artifact_name#packages-targets-}"
             target="${remainder%%--*}"
             subtarget="${remainder#*--}"
-            dest="packages-repo/24.10/targets/${target}/${subtarget}/packages"
+            dest="packages-repo/${OPENWRT_RELEASE:?}/targets/${target}/${subtarget}/packages"
             echo "Clearing and repopulating: ${dest}"
             rm -rf "${dest}"
             mkdir -p "${dest}"
@@ -125,7 +127,7 @@ jobs:
             [ -d "$artifact_dir" ] || continue
             artifact_name=$(basename "$artifact_dir")
             cpu_arch="${artifact_name#packages-arch-}"
-            dest="packages-repo/24.10/packages/${cpu_arch}"
+            dest="packages-repo/${OPENWRT_RELEASE:?}/packages/${cpu_arch}"
             echo "Clearing and repopulating: ${dest}"
             rm -rf "${dest}"
             mkdir -p "${dest}"
