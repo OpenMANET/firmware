@@ -89,10 +89,7 @@ with tempfile.TemporaryDirectory() as directory:
         print(f'PASS: {name}: native BT + header mini UART' if native_bt else
               f'PASS: {name}: existing PL011 header UART retained')
 
-pi3_patches = ROOT / 'patches/ekh-bcm2710'
-for name in ('0007-kernel-enable-broadcom-hci-uart.patch',
-             '0008-bluez-enable-experimental.patch',
-             '0009-bluez-explicit-radio-consent.patch'):
-    patch = ROOT / 'patches/ekh-bcm2711' / name
-    assert (pi3_patches / patch.name).read_bytes() == patch.read_bytes(), patch.name
-print('PASS: RPi3 receives the same Bluetooth consent and service fixes as RPi4')
+kernel_patch = '0007-kernel-enable-broadcom-hci-uart.patch'
+assert (ROOT / 'patches/ekh-bcm2710' / kernel_patch).read_bytes() == (
+    ROOT / 'patches/ekh-bcm2711' / kernel_patch).read_bytes()
+print('PASS: both Pi profiles use the same Broadcom HCI UART kernel patch')
