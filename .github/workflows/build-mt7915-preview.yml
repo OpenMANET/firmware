@@ -18,3 +18,27 @@ jobs:
       target: bcm27xx
       subtarget: bcm2711
       description: Raven MT7915 test image with opt-in mesh beamforming
+
+  build-pi4:
+    uses: ./.github/workflows/build-firmware.yml
+    with:
+      board: ekh-bcm2711
+      target: bcm27xx
+      subtarget: bcm2711
+      description: Raspberry Pi 4 and CM4
+
+  build-pi3:
+    uses: ./.github/workflows/build-firmware.yml
+    with:
+      board: ekh-bcm2710
+      target: bcm27xx
+      subtarget: bcm2710
+      description: Raspberry Pi 3 and Zero 2 W
+
+  build-hl2:
+    uses: ./.github/workflows/build-firmware.yml
+    with:
+      board: halowlink2
+      target: ramips
+      subtarget: mt7621
+      description: Morse Micro HaLowLink 2
