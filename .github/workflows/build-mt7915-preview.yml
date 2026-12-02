@@ -1,9 +1,9 @@
-name: Build MT7915 Beamforming Preview
+name: Build MT7915 and OpenMANETd Preview
 
 on:
   push:
     branches:
-      - build/1.9.0-dev-mt7915-beamforming
+      - build/1.9.0-dev-mt7915-pr236
   workflow_dispatch:
 
 permissions:
@@ -33,7 +33,7 @@ jobs:
       board: ekh-bcm2710
       target: bcm27xx
       subtarget: bcm2710
-      description: Raspberry Pi 3 and Zero 2 W
+      description: Raspberry Pi 3 and Zero 2 W including MM8108 USB
 
   build-hl2:
     uses: ./.github/workflows/build-firmware.yml
