@@ -1,0 +1,18 @@
+name: Build Pi 3 MM8108 USB Preview
+
+on:
+  push:
+    branches:
+      - build/1.9.0-dev-pi3-mm8108-usb
+
+permissions:
+  contents: read
+
+jobs:
+  build-pi3:
+    uses: ./.github/workflows/build-firmware.yml
+    with:
+      board: ekh-bcm2710
+      target: bcm27xx
+      subtarget: bcm2710
+      description: Raspberry Pi 3 and Zero 2 W including MM8108 USB

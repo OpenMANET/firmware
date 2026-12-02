@@ -379,4 +379,19 @@ ifeq ($(SUBTARGET),bcm2710)
   TARGET_DEVICES += bcm2710_mm6108-sdio
 endif
 
+define Device/bcm2710_mm8108-usb
+  $(Device/morse_pi3_base)
+  DEVICE_MODEL := RPI3-MM8108
+  DEVICE_VARIANT := USB
+  SYSINFO_MODEL := $$(DEVICE_VENDOR) $$(DEVICE_MODEL) ($$(DEVICE_VARIANT))
+  DEVICE_PACKAGES += \
+	kmod-mm8108 netifd-morse mm8108-firmware \
+	kmod-video-ov5647 kmod-video-imx219 kmod-video-imx477 kmod-video-imx708
+  SUPPORTED_DEVICES += bcm2710,mm8108-usb
+  DISTROCONFIG_FILES := distroconfig.txt
+endef
+ifeq ($(SUBTARGET),bcm2710)
+  TARGET_DEVICES += bcm2710_mm8108-usb
+endif
+
 $(eval $(call BuildImage))

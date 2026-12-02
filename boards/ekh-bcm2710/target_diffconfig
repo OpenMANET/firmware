@@ -4,16 +4,18 @@ CONFIG_TARGET_bcm27xx=y
 CONFIG_TARGET_bcm27xx_bcm2710=y
 CONFIG_TARGET_DEVICE_bcm27xx_bcm2710_DEVICE_bcm2710_mm6108-spi=y
 CONFIG_TARGET_DEVICE_bcm27xx_bcm2710_DEVICE_bcm2710_mm6108-sdio=y
+CONFIG_TARGET_DEVICE_bcm27xx_bcm2710_DEVICE_bcm2710_mm8108-usb=y
 
 # Keep the selected 2.2 driver in each image's own rootfs.
 CONFIG_PACKAGE_kmod-mm6108=m
 CONFIG_PACKAGE_mm6108-firmware=m
 CONFIG_PACKAGE_kmod-morse=n
 CONFIG_PACKAGE_kmod-dot11ah=n
-CONFIG_PACKAGE_kmod-mm8108=n
-CONFIG_PACKAGE_mm8108-firmware=n
+CONFIG_PACKAGE_kmod-mm8108=m
+CONFIG_PACKAGE_mm8108-firmware=m
 CONFIG_TARGET_DEVICE_PACKAGES_bcm27xx_bcm2710_DEVICE_bcm2710_mm6108-spi="-wpad-basic-mbedtls"
 CONFIG_TARGET_DEVICE_PACKAGES_bcm27xx_bcm2710_DEVICE_bcm2710_mm6108-sdio="-wpad-basic-mbedtls"
+CONFIG_TARGET_DEVICE_PACKAGES_bcm27xx_bcm2710_DEVICE_bcm2710_mm8108-usb="-wpad-basic-mbedtls"
 
 CONFIG_VERSION_MANUFACTURER="Raspberry Pi"
 CONFIG_VERSION_PRODUCT="BCM2710"
