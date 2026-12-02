@@ -1,0 +1,20 @@
+name: Build MT7915 Beamforming Preview
+
+on:
+  push:
+    branches:
+      - build/1.9.0-dev-mt7915-beamforming
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-raven:
+    name: Build Raven
+    uses: ./.github/workflows/build-firmware.yml
+    with:
+      board: raven
+      target: bcm27xx
+      subtarget: bcm2711
+      description: Raven MT7915 test image with opt-in mesh beamforming
