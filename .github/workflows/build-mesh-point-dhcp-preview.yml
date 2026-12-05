@@ -1,0 +1,26 @@
+name: Build Mesh Point DHCP Preview
+
+on:
+  push:
+    branches:
+      - build/mesh-point-dhcp-clean-setup
+
+permissions:
+  contents: read
+
+jobs:
+  build-pi4:
+    uses: ./.github/workflows/build-firmware.yml
+    with:
+      board: ekh-bcm2711
+      target: bcm27xx
+      subtarget: bcm2711
+      description: Mesh Point DHCP test for Raspberry Pi 4 and CM4
+
+  build-pi3:
+    uses: ./.github/workflows/build-firmware.yml
+    with:
+      board: ekh-bcm2710
+      target: bcm27xx
+      subtarget: bcm2710
+      description: Mesh Point DHCP test for Raspberry Pi 3 and Zero 2 W

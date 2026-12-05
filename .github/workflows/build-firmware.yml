@@ -96,11 +96,11 @@ jobs:
           ./scripts/openmanet_setup.sh -i -b ${{ inputs.board }}
 
       - name: Verify preview sources
-        if: github.ref == 'refs/heads/build/1.9.0-dev-mt7915-pr236'
+        if: github.ref == 'refs/heads/build/mesh-point-dhcp-clean-setup'
         run: |
           set -euo pipefail
-          test "$(git -C feeds/openmanet rev-parse HEAD)" = 6add79496944a04523802422bc45675d4c038f2d
-          grep -Fx 'PKG_SOURCE_VERSION:=a52d0be77b2520f60ab68a48320224914d8a10b1' package/feeds/openmanet/openmanetd/Makefile
+          test "$(git -C feeds/openmanet rev-parse HEAD)" = ca899c34ffabe9e2590ca92b95b0ed82fb11d63b
+          grep -Fx 'PKG_SOURCE_VERSION:=9578bb27b474b749e4dc21fd322667db32a65047' package/feeds/openmanet/openmanetd/Makefile
           test -f package/kernel/mt76/patches/351-mt7915-opt-in-mesh-su-txbf.patch
           test -f feeds/openmanet/drivers/wifi/files/90-mt7915-mesh-beamforming
 
