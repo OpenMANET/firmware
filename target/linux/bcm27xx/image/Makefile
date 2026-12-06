@@ -294,7 +294,7 @@ define Device/bcm2711_mm6108-spi
   DEVICE_VARIANT := SPI
   SYSINFO_MODEL := $$(DEVICE_VENDOR) $$(DEVICE_MODEL) ($$(DEVICE_VARIANT))
   DEVICE_PACKAGES += \
-	kmod-mm6108 netifd-morse mm6108-firmware \
+	kmod-mm6108 netifd-morse mm6108-spi-firmware \
 	kmod-video-ov5647 kmod-video-imx219 kmod-video-imx477 kmod-video-imx708
   SUPPORTED_DEVICES += morse,ekh01 morse,ekh01v1 morse,ekh01v2 morse,ekh01-03 morse,ekh01-05us bcm2711,mm6108-spi
   DISTROCONFIG_FILES := distroconfig.txt distroconfig-mm610x-spi.txt
@@ -355,7 +355,7 @@ define Device/bcm2710_mm6108-spi
   DEVICE_VARIANT := SPI
   SYSINFO_MODEL := $$(DEVICE_VENDOR) $$(DEVICE_MODEL) ($$(DEVICE_VARIANT))
   DEVICE_PACKAGES += \
-	kmod-mm6108 netifd-morse mm6108-firmware \
+	kmod-mm6108 netifd-morse mm6108-spi-firmware \
 	kmod-video-ov5647 kmod-video-imx219 kmod-video-imx477 kmod-video-imx708
   SUPPORTED_DEVICES += bcm2710,mm6108-spi
   DISTROCONFIG_FILES := distroconfig.txt distroconfig-mm610x-spi-bcm2710.txt

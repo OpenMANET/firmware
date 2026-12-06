@@ -1,0 +1,41 @@
+name: Build 1.9 MM6108 Fixes Preview
+
+on:
+  push:
+    branches:
+      - build/1.9.0-dev-mm6108-fixes
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.board }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - board: ekh-bcm2710
+            target: bcm27xx
+            subtarget: bcm2710
+          - board: ekh-bcm2711
+            target: bcm27xx
+            subtarget: bcm2711
+          - board: raven
+            target: bcm27xx
+            subtarget: bcm2711
+          - board: halowlink2
+            target: ramips
+            subtarget: mt7621
+          - board: ht-hd01-v2
+            target: ramips
+            subtarget: mt76x8
+          - board: venice
+            target: imx
+            subtarget: cortexa53
+    uses: ./.github/workflows/build-firmware.yml
+    with:
+      board: ${{ matrix.board }}
+      target: ${{ matrix.target }}
+      subtarget: ${{ matrix.subtarget }}
+      description: OpenMANET 1.9 MM6108 fixes preview
