@@ -3,14 +3,14 @@ CONFIG_TARGET_PER_DEVICE_ROOTFS=y
 CONFIG_TARGET_bcm27xx=y
 CONFIG_TARGET_bcm27xx_bcm2710=y
 CONFIG_TARGET_DEVICE_bcm27xx_bcm2710_DEVICE_bcm2710_mm6108-spi=y
-CONFIG_TARGET_DEVICE_bcm27xx_bcm2710_DEVICE_bcm2710_mm6108-sdio=y
+CONFIG_TARGET_DEVICE_bcm27xx_bcm2710_DEVICE_bcm2710_mm6108-sdio=n
 
-# Keep the selected 2.2 driver in each image's own rootfs.
+# Build only the SPI image with the 1.8.1 driver and its split core module.
 CONFIG_PACKAGE_kmod-mm6108=m
 CONFIG_PACKAGE_mm6108-firmware=m
 CONFIG_PACKAGE_mm6108-spi-firmware=m
 CONFIG_PACKAGE_kmod-morse=n
-CONFIG_PACKAGE_kmod-dot11ah=n
+CONFIG_PACKAGE_kmod-dot11ah=m
 CONFIG_PACKAGE_kmod-mm8108=n
 CONFIG_PACKAGE_mm8108-firmware=n
 CONFIG_TARGET_DEVICE_PACKAGES_bcm27xx_bcm2710_DEVICE_bcm2710_mm6108-spi="-wpad-basic-mbedtls"
