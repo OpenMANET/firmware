@@ -224,3 +224,53 @@ After the bench tests, both Ravens returned to authorized, protected
 each direction. Both host boot IDs were retained. The independent
 management links were up and the workstation's default route still
 used its onboard Wi-Fi.
+
+## Native channel bandwidth fields
+
+The WM routine at `0xe0062d74` groups the narrow widths with the
+20 MHz RFIC bandwidth configuration. Live reads on the primary
+radio confirmed that RFIC offsets `0x0160`, `0x0b00` and `0x0b04`
+matched at native 5 MHz and 20 MHz. A 40 MHz channel centered on
+2447 MHz changed bits 31:30 at `0x0160`, bits 29:24 at `0x0b00`,
+and bits 7:6 at `0x0b04`. The working 5240 MHz setup used the 20 MHz
+values for those fields. It also differed from 2447 MHz outside
+those fields. RFIC bit 29 at offset `0x0160` was set on chains 2 and
+3, and bit 15 at `0x0b04` was clear on the active 5 GHz chains.
+
+After a fresh native 5 MHz calibration for each case, all eight
+values of `0x83081000[22:20]` produced four identifiable HE headers
+at 2.5 MS/s per setting. Clearing RFIC `0x0b04` bit 15 on the two
+2.4 GHz chains yielded four additional headers at 2.5 MS/s, and the
+repeated baseline yielded four. Setting RFIC `0x0160` bit 29 on those
+chains yielded no attributable HE header at either 2.5 or 5 MS/s.
+This held with that bit applied by itself and with the tested RFIC
+and baseband settings copied from the 5240 MHz active path.
+
+The reverse test on the active 5240 MHz radio set RFIC `0x0b04`
+bit 15 on chains 2 and 3. All four probes still decoded at 5 MS/s.
+Clearing RFIC `0x0160` bit 29 yielded no identifiable target at
+either narrow waveform clock, with or without the `0x0b04` change.
+Returning to the stock bits after calibration recovered the 5 MS/s
+control. The `0x0160` change suppressed the target on both radios
+and did not produce the other radio's waveform clock.
+
+## Firmware image startup control
+
+Two images used the temporary loader override on manet06. Each had
+a unique build timestamp in the trailer and a valid file CRC.
+[Connac2 trailer format](https://github.com/hauke/mtk-fw-re)
+
+The trailer-only image preserved every downloaded byte. It registered
+both PHYs and passed three protected 900-byte mesh pings. Adding a
+single nonzero byte to the padding after the last routine of the
+`0xe0022800` region caused initialization
+to time out before the PHYs registered. The stock image recovered
+through the same driver load, with the loader override cleared.
+
+The failure is reproducible without changing executable instructions.
+The file CRC check therefore does not demonstrate that a modified
+region can start on this Raven. Connac firmware reverse-engineering
+notes describe checks at the ends of downloaded regions on MT7981.
+The corresponding MT7915 region words did not match the tested CRC
+formulations, so this run does not establish which validation or
+initialization check failed. [Firmware structure slides](https://nullcon.net/wp-content/uploads/2026/04/Unlock-hidden-Superpowers-in-MediaTek-WiFi-Chips.pdf#page=10)
