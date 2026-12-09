@@ -1,0 +1,22 @@
+Subject: [PATCH] wifi: mt76: mt7915: scale OFDM response timeouts at 5 MHz
+
+Quarter-rate OFDM takes four times as long on air. The normal OFDM
+CCA and PLCP timeouts expire before a quarter-rate ACK can be recognized.
+Scale both base timeouts for the MT7915 5 MHz chandef and retain the
+existing propagation allowance from the coverage class.
+
+--- a/mt7915/mac.c
++++ b/mt7915/mac.c
+@@ -1143,8 +1143,10 @@
+ 	u32 val, reg_offset;
+ 	u32 cck = FIELD_PREP(MT_TIMEOUT_VAL_PLCP, 231) |
+ 		  FIELD_PREP(MT_TIMEOUT_VAL_CCA, 48);
+-	u32 ofdm = FIELD_PREP(MT_TIMEOUT_VAL_PLCP, 60) |
+-		   FIELD_PREP(MT_TIMEOUT_VAL_CCA, 28);
++	unsigned int ofdm_scale = is_mt7915(&dev->mt76) &&
++		phy->mt76->chandef.width == NL80211_CHAN_WIDTH_5 ? 4 : 1;
++	u32 ofdm = FIELD_PREP(MT_TIMEOUT_VAL_PLCP, 60 * ofdm_scale) |
++		   FIELD_PREP(MT_TIMEOUT_VAL_CCA, 28 * ofdm_scale);
+ 	u8 band = phy->mt76->band_idx;
+ 	int eifs_ofdm = 84, sifs = 10, offset;
+ 	bool a_band = !(phy->mt76->chandef.chan->band == NL80211_BAND_2GHZ);
