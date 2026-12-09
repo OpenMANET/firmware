@@ -1,9 +1,9 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=mt76
-PKG_RELEASE=6
+PKG_RELEASE=7
 OPENMANET_WIFI_DIR:=$(TOPDIR)/feeds/openmanet/drivers/wifi
-PKG_FILE_DEPENDS:=$(OPENMANET_WIFI_DIR)/mt76-patches $(OPENMANET_WIFI_DIR)/files/90-mt7915-mesh-beamforming
+PKG_FILE_DEPENDS:=$(OPENMANET_WIFI_DIR)/files/90-mt7915-mesh-beamforming
 
 PKG_LICENSE:=BSD-3-Clause-Clear
 PKG_LICENSE_FILES:=

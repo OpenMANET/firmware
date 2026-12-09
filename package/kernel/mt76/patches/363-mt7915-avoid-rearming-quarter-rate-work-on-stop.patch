@@ -1,0 +1,40 @@
+Subject: [PATCH] wifi: mt76: mt7915: avoid rearming quarter-rate work on stop
+
+Device teardown sets qr.stopping before removing the PHYs. Serialize
+quarter-rate timer starts and beacon starts with that transition so
+callbacks cannot arm them after the synchronous cancellation.
+
+--- a/mt7915/quarter.c
++++ b/mt7915/quarter.c
+@@ -110,7 +110,7 @@
+ 
+ 	lockdep_assert_held(&dev->mt76.mutex);
+ 	spin_lock_irqsave(&dev->qr.lock, flags);
+-	if (!interval && dev->qr.beacon_vif != mvif) {
++	if (dev->qr.stopping || (!interval && dev->qr.beacon_vif != mvif)) {
+ 		spin_unlock_irqrestore(&dev->qr.lock, flags);
+ 		return;
+ 	}
+@@ -118,8 +118,10 @@
+ 	dev->qr.beacon_interval = interval * 1024U;
+ 	spin_unlock_irqrestore(&dev->qr.lock, flags);
+ 	cancel_delayed_work_sync(&dev->qr.beacon_work);
+-	if (interval && dev->qr.enabled)
++	spin_lock_irqsave(&dev->qr.lock, flags);
++	if (interval && dev->qr.enabled && !dev->qr.stopping)
+ 		schedule_delayed_work(&dev->qr.beacon_work, 0);
++	spin_unlock_irqrestore(&dev->qr.lock, flags);
+ }
+ 
+ void mt7915_qr_init(struct mt7915_dev *dev)
+@@ -159,6 +161,10 @@
+ 	unsigned long flags;
+ 
+ 	spin_lock_irqsave(&dev->qr.lock, flags);
++	if (dev->qr.stopping) {
++		spin_unlock_irqrestore(&dev->qr.lock, flags);
++		return;
++	}
+ 	dev->qr.saved_pll = mt76_rr(dev, MT7915_PHY_PLL_MODE) & GENMASK(1, 0);
+ 	dev->qr.saved_mac = mt76_rr(dev, MT7915_MAC_CLOCK) & GENMASK(1, 0);
+ 	dev->qr.saved_pta_control = mt76_rr(dev, MT7915_QR_PTA_CONTROL);
