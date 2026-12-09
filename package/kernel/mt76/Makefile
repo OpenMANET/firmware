@@ -1,7 +1,9 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=mt76
-PKG_RELEASE=5
+PKG_RELEASE=6
+OPENMANET_WIFI_DIR:=$(TOPDIR)/feeds/openmanet/drivers/wifi
+PKG_FILE_DEPENDS:=$(OPENMANET_WIFI_DIR)/mt76-patches $(OPENMANET_WIFI_DIR)/files/90-mt7915-mesh-beamforming
 
 PKG_LICENSE:=BSD-3-Clause-Clear
 PKG_LICENSE_FILES:=
@@ -237,6 +239,11 @@ define KernelPackage/mt7915e
   DEPENDS+=@PCI_SUPPORT +kmod-mt76-connac +kmod-hwmon-core +kmod-thermal +@DRIVER_11AX_SUPPORT +@KERNEL_RELAY
   FILES:= $(PKG_BUILD_DIR)/mt7915/mt7915e.ko
   AUTOLOAD:=$(call AutoProbe,mt7915e)
+endef
+
+define KernelPackage/mt7915e/install
+	$(INSTALL_DIR) $(1)/etc/uci-defaults
+	$(INSTALL_BIN) $(OPENMANET_WIFI_DIR)/files/90-mt7915-mesh-beamforming $(1)/etc/uci-defaults/
 endef
 
 define KernelPackage/mt7916-firmware
