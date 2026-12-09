@@ -1,0 +1,31 @@
+Subject: [PATCH] wifi: mt76: mt7915: program the legacy OFDM mode at 5 MHz
+
+For a single usable legacy OFDM rate, select the OFDM mode as well as
+its rate index. RATE_PARAM_FIXED_MCS alone leaves the mode implicit.
+Index the negotiated OFDM rate set after excluding CCK on 2.4 GHz.
+
+--- a/mt7915/mcu.c
++++ b/mt7915/mcu.c
+@@ -1460,6 +1460,22 @@
+ 	enum nl80211_band band = chandef->chan->band;
+ 	struct sta_phy phy = {};
+ 	int ret, nrates = 0;
++
++	/* Legacy mask indices include the four CCK rates on 2.4 GHz.
++	 * The fixed-rate MCU command expects a mode-relative OFDM MCS. */
++	if (is_mt7915(&dev->mt76) && chandef->width == NL80211_CHAN_WIDTH_5) {
++		u32 legacy = mask->control[band].legacy & sta->deflink.supp_rates[band];
++
++		if (band == NL80211_BAND_2GHZ)
++			legacy >>= 4;
++		if (hweight32(legacy) == 1) {
++			phy.type = MT_PHY_TYPE_OFDM;
++			phy.mcs = __ffs(legacy);
++			phy.nss = 1;
++			return mt7915_mcu_set_fixed_rate_ctrl(dev, vif, sta, wcid,
++							      &phy, RATE_PARAM_FIXED);
++		}
++	}
+ 
+ #define __sta_phy_bitrate_mask_check(_mcs, _gi, _ht, _he)			\
+ 	do {									\
