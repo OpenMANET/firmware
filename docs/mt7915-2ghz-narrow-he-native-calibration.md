@@ -85,7 +85,58 @@ headers still decoded at 2.5 MS/s. At PLL selector 2 the decoder
 found no target headers in the separate profile run, so that run
 does not classify the emitted clock.
 
-The evidence points to tracing the band-specific HE transmit path.
-Collect a matched transmit-vector and PHY request trace for the same
-HE packet at 2447 and 5240 MHz, then use that trace to identify where
-the selected waveform clock and nominal transmit duration diverge.
+## Matched transmit traces at 2447 and 5240 MHz
+
+One Raven injected matching HE SU and ER SU action frames at MCS 0
+using each MT7915 radio. The baseband was calibrated with the native
+5 MHz request and one RX path at 2447 MHz. The 5240 MHz control used
+the existing host clock setup. All five target HE headers decoded at
+2.5 MS/s on 2447 MHz and at 5 MS/s on 5240 MHz. Both bands reported
+the same L-SIG length, HE format, MCS, DCM and BW values for each
+matching packet. The driver's transmit descriptor word 6 was identical
+by format. The other descriptor differences were the queue index, band
+selection and spatial extension index. The transmit-vector register
+also differed only in its low bit for these matched packets.
+
+The 900-byte frames show the waveform clock and the burst length
+diverging on 2447 MHz. Times are estimates from the B210 energy envelope.
+
+| Center frequency | Format | Measured clock | L-SIG airtime | RF burst |
+| --- | --- | --- | --- | --- |
+| 2447 MHz | HE SU | 2.5 MS/s | 7.328 ms | 4.696 ms |
+| 2447 MHz | HE ER SU | 2.5 MS/s | 7.392 ms | 4.712 ms |
+| 5240 MHz | HE SU | 5 MS/s | 3.664 ms | 3.656 ms |
+| 5240 MHz | HE ER SU | 5 MS/s | 3.696 ms | 3.688 ms |
+
+With host clock scaling enabled on both bands, the 900-byte HE SU and
+ER SU PHY transmit requests stayed high for 4.62 and 4.71 ms on 2447 MHz
+and 3.75 and 3.68 ms on 5240 MHz. The durations agree with the respective
+RF bursts within the precision of the register polling. The B210 still
+decoded the 2447 MHz HE headers at 2.5 MS/s. These were injected action
+frames and establish PHY timing only.
+
+Setting bit 28 of `0x83081000` or selecting the 5240 MHz radio's path
+profile in `0x8308b000` did not yield an attributable HE header at
+either 5 or 2.5 MS/s. The baseline profile produced all five target
+headers at 2.5 MS/s. The altered profiles therefore leave the clock
+unclassified. Forcing a successful 40 MHz firmware calibration with
+primary channel 6 and center channel 8, followed by host quarter-rate
+clock scaling, produced all five HE headers at 2.5 MS/s. The measured
+900-byte RF bursts were 4.680 ms for HE SU and 4.696 ms for HE ER SU.
+
+The native 10 MHz request with two TX paths and one RX path timed out
+in MCU command `0x08ed`. The one-RX lookup key for the attempted
+configuration is present in the RX CSD table. The firmware restarted
+before transmitting test frames, so the run does not identify the
+failing calibration stage or classify the clock. After loading the
+HT STBC test driver, both Ravens returned to authorized 2447 MHz
+5 MHz peering and passed three 900-byte pings in each direction. The
+host boot IDs and independent management access were retained.
+
+The WM code near `0xe0083412` programs the path selectors together with
+shared clock control and four repeated per-chain registers at
+`0x8300d008`, `0x8301d008`, `0x8302d008` and `0x8303d008`. Compare
+readbacks of that group on the matched 2447 and 5240 MHz runs. This
+can identify settings that were omitted when the isolated path
+selector was tested. Reuse the B210 frame clock and airtime checks
+before proceeding to protected HE mesh data and sounding.
