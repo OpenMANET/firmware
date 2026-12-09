@@ -1,0 +1,121 @@
+Subject: [PATCH] supplicant: allow a 5 MHz legacy mesh channel
+
+--- a/wpa_supplicant/config_ssid.h
++++ b/wpa_supplicant/config_ssid.h
+@@ -1061,6 +1061,9 @@
+ 	 */
+ 	int mesh_rssi_threshold;
+ 
++	/* Use 5 MHz legacy OFDM on this mesh network. */
++	int mesh_quarter_rate;
++
+ 	/**
+ 	 * wps_disabled - WPS disabled in AP mode
+ 	 *
+--- a/wpa_supplicant/config.c
++++ b/wpa_supplicant/config.c
+@@ -2728,6 +2728,7 @@
+ 	{ INT_RANGE(no_auto_peer, 0, 1) },
+ 	{ INT_RANGE(mesh_fwding, 0, 1) },
+ 	{ INT_RANGE(mesh_rssi_threshold, -255, 1) },
++	{ INT_RANGE(mesh_quarter_rate, 0, 1) },
+ #else /* CONFIG_MESH */
+ 	{ INT_RANGE(mode, 0, 4) },
+ #endif /* CONFIG_MESH */
+--- a/wpa_supplicant/config_file.c
++++ b/wpa_supplicant/config_file.c
+@@ -837,6 +837,7 @@
+ 	INT_DEF(dot11MeshConfirmTimeout, DEFAULT_MESH_CONFIRM_TIMEOUT);
+ 	INT_DEF(dot11MeshHoldingTimeout, DEFAULT_MESH_HOLDING_TIMEOUT);
+ 	INT_DEF(mesh_rssi_threshold, DEFAULT_MESH_RSSI_THRESHOLD);
++	INT(mesh_quarter_rate);
+ #endif /* CONFIG_MESH */
+ 	INT(wpa_ptk_rekey);
+ 	INT(wpa_deny_ptk0_rekey);
+--- a/wpa_supplicant/wpa_supplicant.c
++++ b/wpa_supplicant/wpa_supplicant.c
+@@ -3283,6 +3283,13 @@
+ 	freq->vht_enabled = 0;
+ 	freq->he_enabled = 0;
+ 	freq->eht_enabled = 0;
++
++#ifdef CONFIG_MESH
++	if (ssid->mode == WPAS_MODE_MESH && ssid->mesh_quarter_rate) {
++		freq->channel = channel;
++		return;
++	}
++#endif /* CONFIG_MESH */
+ 
+ 	if (!is_6ghz)
+ 		freq->ht_enabled = ibss_mesh_can_use_ht(wpa_s, ssid, mode);
+--- a/wpa_supplicant/mesh.c
++++ b/wpa_supplicant/mesh.c
+@@ -280,6 +280,11 @@
+ 		wpa_s->mgmt_group_cipher = wpa_s->mesh_rsn->mgmt_group_cipher;
+ 	}
+ 
++	if (ssid->mesh_quarter_rate) {
++		params->freq.bandwidth = 5;
++		params->freq.center_freq1 = params->freq.freq;
++	}
++
+ 	params->ies = ifmsh->mconf->rsn_ie;
+ 	params->ie_len = ifmsh->mconf->rsn_ie_len;
+ 	params->basic_rates = ifmsh->basic_rates;
+@@ -387,6 +392,8 @@
+ 	struct hostapd_data *bss;
+ 	struct hostapd_config *conf;
+ 	struct mesh_conf *mconf;
++	int ofdm_rates[] = { 60, 90, 120, 180, 240, 360, 480, 540, -1 };
++	int basic_rates_ofdm[] = { 60, 120, 240, -1 };
+ 	int basic_rates_erp[] = { 10, 20, 55, 60, 110, 120, 240, -1 };
+ 	int rate_len;
+ 	int frequency;
+@@ -510,7 +517,18 @@
+ 	if (conf->noscan)
+ 		ssid->noscan = 1;
+ 
+-	if (ssid->mesh_basic_rates == NULL) {
++	if (ssid->mesh_quarter_rate) {
++		conf->supported_rates = os_memdup(ofdm_rates, sizeof(ofdm_rates));
++		if (!conf->supported_rates)
++			goto out_free;
++	}
++
++	if (ssid->mesh_quarter_rate && !ssid->mesh_basic_rates) {
++		conf->basic_rates = os_memdup(basic_rates_ofdm,
++					      sizeof(basic_rates_ofdm));
++		if (!conf->basic_rates)
++			goto out_free;
++	} else if (ssid->mesh_basic_rates == NULL) {
+ 		/*
+ 		 * XXX: Hack! This is so an MPM which correctly sets the ERP
+ 		 * mandatory rates as BSSBasicRateSet doesn't reject us. We
+@@ -529,6 +547,13 @@
+ 		while (1) {
+ 			if (ssid->mesh_basic_rates[rate_len] < 1)
+ 				break;
++			if (ssid->mesh_quarter_rate &&
++			    !hostapd_rate_found(ofdm_rates,
++						ssid->mesh_basic_rates[rate_len])) {
++				wpa_msg(wpa_s, MSG_ERROR,
++					"5 MHz mesh requires OFDM basic rates");
++				goto out_free;
++			}
+ 			rate_len++;
+ 		}
+ 		conf->basic_rates = os_calloc(rate_len + 1, sizeof(int));
+--- a/src/drivers/driver_nl80211.c
++++ b/src/drivers/driver_nl80211.c
+@@ -5059,6 +5059,11 @@
+ 		if (nla_put_u32(msg, NL80211_ATTR_CENTER_FREQ1_OFFSET, freq->center_freq1_offset))
+ 			return -ENOBUFS;
+ 		if (freq->s1g_primary_2mhz && nla_put_flag(msg, NL80211_ATTR_S1G_PRIMARY_2MHZ))
++			return -ENOBUFS;
++	} else if (freq->bandwidth == 5) {
++		if (nla_put_u32(msg, NL80211_ATTR_CHANNEL_WIDTH,
++				NL80211_CHAN_WIDTH_5) ||
++		    nla_put_u32(msg, NL80211_ATTR_CENTER_FREQ1, freq->center_freq1))
+ 			return -ENOBUFS;
+ 	} else if (freq->vht_enabled ||
+ 	    ((freq->he_enabled || freq->eht_enabled) && !is_24ghz)) {
