@@ -388,3 +388,63 @@ firmware logged the failed search and asserted in
 on-air transmit probe. The command width and the calibration
 width differ here, so the command value cannot be used to infer
 which CSD row was searched.
+
+## Continuous RF test pattern on both PHYs
+
+The stock WM accepted continuous RF test requests for OFDM and
+HE SU. In the HE SU case, the active test-vector word was
+`0x01248818`. The unmodified generator emitted a 1.25 MHz comb
+on both PHYs. At 2447 MHz, asking the RF test command for width
+code 5 left that same comb in place. In the firmware, the
+continuous transmitter's width selector at `0xe00832f6` passes
+codes 1 through 3 and gives code 5 the same selector as code 0.
+The HE ER SU request also returned success, but its vector was
+`0x01240018`, the fallback in the mode dispatch. At 2447 MHz
+it emitted a single carrier. This test mode cannot validate an
+ER SU packet.
+
+Forcing modem selector 6 inside the active HE SU RF test changed
+the spectral spacing. This test uses the pattern generator
+without a queued packet or a MAC transmit deadline. The B210
+sampled both RF bands at 20 MS/s.
+
+| Center | Normal test pattern | Forced selector 6 | Relative pattern clock |
+| --- | ---: | ---: | ---: |
+| 2447 MHz | 1.25 MHz, 16 samples | 156.25 kHz, 128 samples | 1/8 |
+| 5240 MHz | 1.25 MHz, 16 samples | 312.5 kHz, 64 samples | 1/4 |
+
+The difference persisted with both PHYs calibrated at 20 MHz before
+sending the same narrow RF test command. In this matched run, the
+active values for the test vector, modem, PLL, stream clock map
+and MAC clock were `0x01248818`, `0x86000000`, `0x80010008`,
+`0x08cc5410` and `0x00000000`, respectively, on both PHYs.
+Of the 15 registers read alongside the test vector, modem and
+PLL, 14 matched. The remaining difference was `0x026d55d7` versus `0xa24d55d7`
+at the active PHY's offset `0x8200`.
+
+The RF test pattern reproduces the two-to-one clock difference
+seen in packet captures. It isolates the difference from the
+packet scheduler and from the initial choice of 5 MHz or 20 MHz
+calibration. The comb repeat interval measures the test waveform
+clock relative to its control. The test does not carry a PLCP, a
+payload, or a peer response.
+
+On both PHYs, modem selectors 4, 5 and 6 left the narrow comb
+with the same 128- or 64-sample period as selector 6. PLL selectors
+0, 1 and 2 with modem selector 6 also retained those periods,
+though the spectral images changed on 5 GHz. Modem selectors 2,
+3 and 7 and PLL selector 3 did not yield a usable centered comb
+for this comparison.
+
+With the transmitter already producing the narrow HE SU pattern,
+the bench inverted bits 21, 29 and 31 of the PHY's offset
+`0x8200` individually and then together. Each write read back in
+the active period, and the combined write exchanged the two
+PHYs' observed values. Every 2447 MHz capture still repeated
+every 128 samples and every 5240 MHz capture every 64. The three
+bits therefore do not account for the divide ratio in the
+continuous transmitter.
+
+After the runs, manet05 and manet06 re-established protected
+2447 MHz 5 MHz HT STBC peering with the same boot IDs and
+independent management interfaces.
