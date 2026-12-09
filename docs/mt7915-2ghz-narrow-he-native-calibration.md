@@ -124,14 +124,13 @@ primary channel 6 and center channel 8, followed by host quarter-rate
 clock scaling, produced all five HE headers at 2.5 MS/s. The measured
 900-byte RF bursts were 4.680 ms for HE SU and 4.696 ms for HE ER SU.
 
-The native 10 MHz request with two TX paths and one RX path timed out
-in MCU command `0x08ed`. The one-RX lookup key for the attempted
-configuration is present in the RX CSD table. The firmware restarted
-before transmitting test frames, so the run does not identify the
-failing calibration stage or classify the clock. After loading the
-HT STBC test driver, both Ravens returned to authorized 2447 MHz
-5 MHz peering and passed three 900-byte pings in each direction. The
-host boot IDs and independent management access were retained.
+The initial native 10 MHz request with two TX paths and one RX path
+timed out in MCU command `0x08ed`, before transmitting test frames.
+The follow-up firmware trace below identifies the calibration failure.
+After loading the HT STBC test driver, both Ravens returned to
+authorized 2447 MHz 5 MHz peering and passed three 900-byte pings in
+each direction. The host boot IDs and independent management access
+were retained.
 
 ## Active-radio baseband settings
 
@@ -376,3 +375,16 @@ to the single-band 20 MHz monitor case. The B210 identified both
 HE SU probes at 20 MS/s. No target HE ER SU header was recovered
 in that control. The protected 2447 MHz 5 MHz HT STBC baseline
 passed three 900-byte pings in each direction after the tests.
+
+## Firmware trace of the 10 MHz request
+
+On the native 2.4 GHz PHY with DBDC enabled, the channel-switch
+handler logged the incoming 10 MHz command width as `BW[4]`.
+It entered `halPhyCalSwChCal` at 2447 MHz with the internal
+`BW[6]` value, two TX paths and one RX path. That tuple computes
+RX CSD key 44, which is absent from the April 2024 table. The
+firmware logged the failed search and asserted in
+`hal_cal_bb.c:1377`. MCU command `0x08ed` timed out before any
+on-air transmit probe. The command width and the calibration
+width differ here, so the command value cannot be used to infer
+which CSD row was searched.
