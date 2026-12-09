@@ -274,3 +274,38 @@ notes describe checks at the ends of downloaded regions on MT7981.
 The corresponding MT7915 region words did not match the tested CRC
 formulations, so this run does not establish which validation or
 initialization check failed. [Firmware structure slides](https://nullcon.net/wp-content/uploads/2026/04/Unlock-hidden-Superpowers-in-MediaTek-WiFi-Chips.pdf#page=10)
+
+## PHY assignment and boot recovery
+
+The Raven's EEPROM selects 2.4 GHz for band index 0 and 5 GHz for
+band index 1. The MCU channel command carries the band index and
+the requested RF band as separate fields. A lab driver initially
+advertised both frequencies on each PHY. The standard 2447 MHz
+20 MHz control timed out before it could transmit, so the crossed
+channel attempt in that run did not measure a waveform. The
+firmware kept retrying and held the wireless configuration lock.
+The Raven remained reachable over the independent management
+network and was rebooted to recover the radio. [MT7915D band selection](https://lists.openwall.net/linux-kernel/2022/06/08/298)
+
+After boot, the stock shared wireless stack passed three protected
+900-byte mesh pings in each direction at 2447 MHz and 20 MHz. At
+5 MHz the B210 decoded valid beacons from both Ravens, but SAE
+peering did not establish. Reloading the existing lab mac80211,
+mt76-connac and MT7915 modules on manet06 restored authorized
+5 MHz HT STBC peering and all six reciprocal 900-byte pings. The
+onboard management Wi-Fi and HaLow paths were restored without
+changing the workstation's default route.
+
+A second lab driver kept one band per PHY. With the stock assignment,
+the B210 identified ordinary 20 MS/s HE SU and ER SU at 2447 MHz
+on PHY 0. In the swapped configuration, the MCU acknowledged a
+volatile EEPROM buffer with the two band assignments exchanged, and
+Linux exposed 2447 MHz on PHY 1. Bringing that PHY's monitor up timed
+out on MCU command `0x4eed`, the `SET_RX_PATH` initialization command.
+The driver never reached the tagged transmit step. This reproduces
+an initialization failure with one band per PHY and leaves the
+crossed PHY's transmit clock unmeasured.
+
+The existing lab driver brought both Ravens back to authorized
+2447 MHz 5 MHz HT STBC peering without another host reboot. Both
+directions again passed three 900-byte pings.
