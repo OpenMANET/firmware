@@ -351,3 +351,28 @@ Both test runs ended without a host reboot. Each Raven re-established
 authorized 2447 MHz 5 MHz HT STBC peering and passed three 900-byte
 pings to its peer. Both HaLow management interfaces remained up and
 the workstation kept its default route over onboard Wi-Fi.
+
+## Single-band calibration on the native 2.4 GHz PHY
+
+On manet06, the diagnostic driver disabled DBDC at `0x820c2008[31]`
+before requesting native 5 MHz calibration. The stock WM reported
+`BW[5]`, `DbdcEn[0]` and `DbdcIdx[0]` at 2447 MHz. It reported
+two RX paths in single-band mode despite the one-path request. The
+dual-band runs before and after it reported one RX path. The logged
+tuples correspond to CSD key 18 in single-band mode and 42 in
+dual-band mode. Both are present in the April 2024 WM.
+
+The B210 decoded all four HE probes in each of the three phases at
+2.5 MS/s. Each phase included two HE SU and two HE ER SU frames.
+Zero probes decoded at 5 MS/s. The 900-byte HE SU burst lasted
+about 4.68 ms in all three phases. HE ER SU lasted 4.70 to 4.71 ms.
+The L-SIG airtimes at the measured clock were 7.328 and 7.392 ms.
+Changing to single-band calibration left the sample clock and the
+early end of the long frames in place.
+
+The first 20 MHz capture did not exercise the HE override, which
+was restricted to 5 MHz. A corrected run extended that override
+to the single-band 20 MHz monitor case. The B210 identified both
+HE SU probes at 20 MS/s. No target HE ER SU header was recovered
+in that control. The protected 2447 MHz 5 MHz HT STBC baseline
+passed three 900-byte pings in each direction after the tests.
