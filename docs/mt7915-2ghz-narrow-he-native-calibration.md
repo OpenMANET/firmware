@@ -167,7 +167,60 @@ The WM routine also pairs changes to bit 21 with writes to RFIC
 offset `0x01f0`. Live reads via `RF_REG_ACCESS` on the restored
 5 MHz HT STBC link returned `0x00105008` for chains 0 and 1 and
 `0x00102408` for chains 2 and 3. Offsets `0x0064` and `0x00c0`
-matched across all four chains in this readback. The RFIC profile
-remains a candidate. A matched readback on the actively transmitting
-5240 MHz radio can establish which RFIC settings follow the active
-path before testing any coupled changes.
+matched across all four chains in this readback.
+
+## Coupled RFIC and baseband test
+
+On the same Raven with 5240 MHz active, all four RFIC paths read
+`0x00102408` at offset `0x01f0`. With 2447 MHz active under native
+5 MHz calibration, paths 0 and 1 read `0x00105008`. No other values
+differed in the sampled offsets `0x0064`, `0x00c0`, `0x0578` and
+`0x0c38`. These values read back the same before and after capture.
+
+The test used a fresh 2447 MHz calibration for each of three cases.
+It set bits 15:8 of RFIC offset `0x01f0` to `0x24` on paths 0 and 1
+by itself, with bit 21 cleared in `0x83088200`, and with all previously
+identified active baseband differences plus PLL selector 2. The writes
+read back before and after each capture. All 15 target HE headers from
+the altered cases decoded at 2.5 MS/s. The 900-byte frames still had
+2,176 B210 samples per data symbol at 20 MS/s and lasted approximately
+4.66 to 4.73 ms. The matching 5240 MHz control had 1,088 samples per
+symbol and the expected full airtime. The RFIC and baseband settings
+tested together did not account for the extra division.
+
+## HE modulation controls
+
+In the first modulation run, a 96-byte HE SU probe with DCM decoded
+at 2.5 MS/s at 2447 MHz and 5 MS/s at 5240 MHz. After the 900-byte
+DCM attempt, the transmit-vector register retained the HE SU value
+even though the driver queued other formats. The remaining captures
+from that sequence did not establish what the other formats emit.
+The follow-up used a fresh channel calibration before each short probe.
+
+All nine 96-byte probes decoded on both bands. At 2447 MHz every
+header decoded at 2.5 MS/s. At 5240 MHz every header decoded at
+5 MS/s. The run included HE SU MCS 0 and MCS 1, HE SU with DCM,
+an HE SU two-stream descriptor, and ER SU in both supported tone
+configurations with and without DCM. The ER SU 106-tone DCM probe
+lasted about 3.512 ms on 2447 MHz, compared with 4.992 ms indicated
+by L-SIG at the measured clock. The same probe on 5240 MHz lasted
+the expected 2.496 ms. The alternate ER SU format still showed the
+extra division and early cutoff.
+
+## 2.4 GHz center frequency controls
+
+The Raven completed the stock firmware's native 5 MHz calibration
+with one RX path at 2412, 2437, 2447 and 2462 MHz. At each center
+the bench used modem selector 6 and PLL selector 0. Across the four
+centers and a final repeat at 2447 MHz, the B210 decoded 24 target
+HE headers at 2.5 MS/s and zero at 5 MS/s. A short ER SU header at
+2437 MHz did not decode. The ten 900-byte HE SU and ER SU frames
+had 2,176 B210 samples per data symbol. Their bursts lasted about
+4.68 to 4.73 ms, compared with 7.328 and 7.392 ms indicated by
+L-SIG at the measured clock.
+
+After the bench tests, both Ravens returned to authorized, protected
+2447 MHz 5 MHz HT STBC peering and passed three 900-byte pings in
+each direction. Both host boot IDs were retained. The independent
+management links were up and the workstation's default route still
+used its onboard Wi-Fi.
