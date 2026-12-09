@@ -115,8 +115,8 @@ RF bursts within the precision of the register polling. The B210 still
 decoded the 2447 MHz HE headers at 2.5 MS/s. These were injected action
 frames and establish PHY timing only.
 
-Setting bit 28 of `0x83081000` or selecting the 5240 MHz radio's path
-profile in `0x8308b000` did not yield an attributable HE header at
+Setting bit 28 of `0x83081000` or selecting path profile 3 in
+`0x8308b000` did not yield an attributable HE header at
 either 5 or 2.5 MS/s. The baseline profile produced all five target
 headers at 2.5 MS/s. The altered profiles therefore leave the clock
 unclassified. Forcing a successful 40 MHz firmware calibration with
@@ -133,10 +133,41 @@ HT STBC test driver, both Ravens returned to authorized 2447 MHz
 5 MHz peering and passed three 900-byte pings in each direction. The
 host boot IDs and independent management access were retained.
 
-The WM code near `0xe0083412` programs the path selectors together with
-shared clock control and four repeated per-chain registers at
-`0x8300d008`, `0x8301d008`, `0x8302d008` and `0x8303d008`. Compare
-readbacks of that group on the matched 2447 and 5240 MHz runs. This
-can identify settings that were omitted when the isolated path
-selector was tested. Reuse the B210 frame clock and airtime checks
-before proceeding to protected HE mesh data and sounding.
+## Active-radio baseband settings
+
+The WM code near `0xe0083412` programs path selectors, shared clock
+control and four per-chain registers. In live readbacks from the same
+Raven, `0x8300d008`, `0x8301d008`, `0x8302d008` and `0x8303d008`
+all read `0x00001c10` in both matched runs. The corresponding `d06c`
+registers all read `0x000000c0`. Each active radio used path profile 1
+(`0x44000000`). Path profile 3 (`0xcc000000`) was on the idle radio.
+
+The active lane read `0x026d55d7` at `0x83088200` on 2447 MHz and
+`0xa24d55d7` at `0x83098200` on 5240 MHz. The differing bits are
+21, 29 and 31. A fresh positive control yielded all five target HE
+headers at 5 MS/s on 5240 MHz. The 2447 MHz baseline yielded five at
+2.5 MS/s. Changing bit 21 first yielded no attributable HE header,
+and later settings and the final baseline readbacks also lacked a
+target HE header. This first sequence could not isolate individual
+bits because restoring the register values alone failed to reproduce
+the original control.
+
+Repeating native 5 MHz calibration before every case recovered the
+controls. The calibrated modem register read `0x87000000` each time.
+The run changed only the modem selector to 6 before applying the
+case's register mask. The B210 decoded 39 target HE headers at
+2.5 MS/s and zero at 5 MS/s. Ten were from the bracketing baselines
+and 29 were from the six altered settings. Those settings covered the
+three bits individually, all three together, and all three with the
+5 GHz modem flag at each tested PLL setting. The 900-byte HE SU
+bursts lasted approximately 4.68 to 4.71 ms. The L-SIG still indicated
+7.328 ms at the measured clock.
+
+The WM routine also pairs changes to bit 21 with writes to RFIC
+offset `0x01f0`. Live reads via `RF_REG_ACCESS` on the restored
+5 MHz HT STBC link returned `0x00105008` for chains 0 and 1 and
+`0x00102408` for chains 2 and 3. Offsets `0x0064` and `0x00c0`
+matched across all four chains in this readback. The RFIC profile
+remains a candidate. A matched readback on the actively transmitting
+5240 MHz radio can establish which RFIC settings follow the active
+path before testing any coupled changes.
