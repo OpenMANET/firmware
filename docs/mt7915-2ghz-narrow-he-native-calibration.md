@@ -509,3 +509,76 @@ bit on the running HE SU pattern did not correct its clock.
 After testing each Raven, the protected 2447 MHz 5 MHz HT STBC
 mesh resumed and passed reciprocal 900-byte pings. Neither
 Raven rebooted, and both independent management links were up.
+
+## HE guard interval and training field controls
+
+The test driver sent HE SU and HE ER SU MCS 0 frames at each
+of four HE-LTF and guard-interval settings. The B210 decoded the
+GI/LTF field from CRC-valid HE-SIG-A and independently measured
+the cyclic prefix in the 900-byte probes.
+[HE SU and HE ER SU timing parameters](https://jp.mathworks.com/help/wlan/ref/wlanhesuconfig.html)
+
+| HE-LTF and nominal guard interval | HE-SIG-A code | Data symbol at 2447 MHz | Data symbol at 5240 MHz |
+| --- | ---: | ---: | ---: |
+| 1× and 0.8 µs | 0 | 2,176 samples | 1,088 samples |
+| 2× and 0.8 µs | 1 | 2,176 samples | 1,088 samples |
+| 2× and 1.6 µs | 2 | 2,304 samples | 1,152 samples |
+| 4× and 3.2 µs | 3 | 2,560 samples | 1,280 samples |
+
+The table uses 20 MS/s B210 captures. Each row recovered at least
+one long probe on each band. In the 2× and 1.6 µs case the long
+5 GHz ER SU probe did not decode, while the 5 GHz HE SU long probe
+and both long 2.4 GHz probes decoded. In total, 18 of 20 target
+headers decoded on 2.4 GHz, all at 2.5 MS/s. The 5 GHz controls
+recovered 19 of 20 target headers at 5 MS/s. The inferred FFT
+interval stayed at 2,048 samples on 2.4 GHz and 1,024 on 5 GHz.
+The longer cyclic prefixes leave the HE clock division in place.
+
+Both 900-byte frames at the longest guard interval still cut
+off on 2.4 GHz. HE SU lasted approximately 5.320 ms of the
+8.608 ms indicated by L-SIG at the measured clock. HE ER SU
+lasted 5.352 ms of 8.672 ms. On 5 GHz the matching transmissions
+lasted the indicated 4.304 ms and 4.336 ms.
+
+The continuous RF test also exercised the HE trigger-based
+mode, which takes a separate WM branch and uses vector
+`0x0124a018` instead of `0x01248818`. Both unscaled
+test patterns repeated every 16 samples on both PHYs. With
+modem selector 6, both repeated every 128 samples on 2.4 GHz
+and every 64 samples on 5 GHz. The asymmetric clock also occurs
+in the HE trigger-based test generator.
+
+The 4× HE-LTF request with a 0.8 µs guard interval automatically
+set both the DCM and STBC signaling bits and GI/LTF code 3.
+Together these signal the short guard interval without applying
+DCM or STBC to the data field. The long 2.4 GHz SU and ER SU
+probes both measured 2,176 samples per data symbol, and the long
+5 GHz SU control measured 1,088. An actual STBC-only HE SU
+request also decoded on both bands and kept those periods.
+Explicitly setting both rate bits as well yielded only a short
+HE SU header on each band. The 5 GHz ER SU long probe with 4×
+HE-LTF and the short guard interval did not decode in this run.
+[HE-SIG-A field definitions](https://data.epo.org/publication-server/rest/v1.2/publication-dates/2025-12-03/patents/EP4657975NWA2/document.pdf#page=23)
+
+There was also a consistent timing relation in the long HE SU
+traces. After subtracting the L-SIG airtime calculated at 5 MS/s
+from the actual 2.4 GHz RF duration, all of the 900-byte SU
+probes in the timing sweep had about 1.016 to 1.048 ms left.
+The earlier 380-byte matched probe gave the same 1.048 ms
+difference. The shorter 96-byte probes ended near their
+L-SIG airtime at 2.5 MS/s. This relation identifies where the
+observed truncation begins as airtime grows. The traces do
+not identify the hardware rule that ends the transmission.
+
+In a follow-up continuous test, bit 7 at PHY offset `0xa040`
+read set in HE SU and cleared in HT. Setting it during HT
+left the period at 64 samples on both bands. Clearing it in
+HE SU left the 5 GHz waveform at 64 samples. On 2.4 GHz that
+case did not yield a sustained comb. Clearing it together with
+bit 11 of the vector at `0xa008` produced a sustained 128-sample
+comb on 2.4 GHz and a 64-sample comb on 5 GHz. This provided
+no alternate HE clock at a measurable center frequency.
+
+Both Ravens resumed the protected 2447 MHz 5 MHz HT STBC link
+after the runs. Each passed three 900-byte pings to the peer.
+The host boot IDs and independent management paths were retained.
