@@ -1,0 +1,19 @@
+Subject: [PATCH] mt7915: calibrate the full-rate channel before scaling its clocks
+
+The MT7915 firmware times out on a native 5 MHz request with two active
+chains. Use the 20 MHz calibration profile for the requested center.
+The PHY and MAC dividers establish the true width after CHANNEL_SWITCH.
+
+--- a/mt7915/mcu.c
++++ b/mt7915/mcu.c
+@@ -2851,6 +2851,10 @@
+ 	else
+ 		req.switch_reason = CH_SWITCH_NORMAL;
+ 
++	/* The host applies the quarter-rate clocks after firmware calibration. */
++	if (is_mt7915(&dev->mt76) && chandef->width == NL80211_CHAN_WIDTH_5)
++		req.bw = CMD_CBW_20MHZ;
++
+ 	if (cmd == MCU_EXT_CMD(CHANNEL_SWITCH))
+ 		req.rx_path = hweight8(req.rx_path);
+ 
