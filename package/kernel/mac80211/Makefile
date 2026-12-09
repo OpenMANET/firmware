@@ -11,7 +11,8 @@ include $(INCLUDE_DIR)/kernel.mk
 PKG_NAME:=mac80211
 
 PKG_VERSION:=6.12.61
-PKG_RELEASE:=1
+PKG_RELEASE:=2
+PKG_FILE_DEPENDS:=$(TOPDIR)/feeds/openmanet/drivers/wifi/mac80211-patches
 PKG_LICENSE:=GPL-2.0-only
 PKG_LICENSE_FILES:=COPYING
 
