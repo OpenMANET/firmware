@@ -1,0 +1,70 @@
+Subject: [PATCH] wifi: mt76: report MT7915 quarter-rate OFDM airtime
+
+Expose the effective legacy bitrate to mac80211 mesh airtime metrics and
+station queries. Report the actual channel width in receive metadata.
+
+--- a/mt76_connac.h
++++ b/mt76_connac.h
+@@ -280,6 +280,17 @@
+ 	}
+ }
+ 
++/* MT7915 uses the ordinary OFDM rate table with a quarter-rate clock. */
++static inline void mt7915_adjust_quarter_rate(struct mt76_phy *phy,
++					     struct rate_info *rate)
++{
++	if (is_mt7915(phy->dev) && rate->legacy &&
++	    phy->chandef.width == NL80211_CHAN_WIDTH_5) {
++		rate->legacy = DIV_ROUND_UP(rate->legacy, 4);
++		rate->bw = RATE_INFO_BW_5;
++	}
++}
++
+ static inline u8 mt76_connac_chan_bw(struct cfg80211_chan_def *chandef)
+ {
+ 	static const u8 width_to_bw[] = {
+--- a/mt76_connac_mac.c
++++ b/mt76_connac_mac.c
+@@ -730,6 +730,8 @@
+ 		stats->tx_bw[0]++;
+ 		break;
+ 	}
++	if (mode == MT_PHY_TYPE_OFDM)
++		mt7915_adjust_quarter_rate(mphy, &rate);
+ 	wcid->rate = rate;
+ 
+ 	return true;
+--- a/mt7915/mcu.c
++++ b/mt7915/mcu.c
+@@ -3981,6 +3981,8 @@
+ 		rate->bw = RATE_INFO_BW_20;
+ 		break;
+ 	}
++	if (res->mode == MT_PHY_TYPE_OFDM)
++		mt7915_adjust_quarter_rate(mphy, rate);
+ 
+ out:
+ 	dev_kfree_skb(skb);
+--- a/mt7915/main.c
++++ b/mt7915/main.c
+@@ -1227,6 +1227,7 @@
+ 	if (txrate->legacy || txrate->flags) {
+ 		if (txrate->legacy) {
+ 			sinfo->txrate.legacy = txrate->legacy;
++			sinfo->txrate.bw = txrate->bw;
+ 		} else {
+ 			sinfo->txrate.mcs = txrate->mcs;
+ 			sinfo->txrate.nss = txrate->nss;
+--- a/mt7915/mac.c
++++ b/mt7915/mac.c
+@@ -471,6 +471,10 @@
+ 		}
+ 	}
+ 
++	if (is_mt7915(&dev->mt76) &&
++	    mphy->chandef.width == NL80211_CHAN_WIDTH_5)
++		status->bw = RATE_INFO_BW_5;
++
+ 	amsdu_info = FIELD_GET(MT_RXD4_NORMAL_PAYLOAD_FORMAT, rxd4);
+ 	status->amsdu = !!amsdu_info;
+ 	if (status->amsdu) {
