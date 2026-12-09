@@ -1,0 +1,17 @@
+Subject: [PATCH] mt7915: honor a newer TX turnaround timer expiration
+
+--- a/mt7915/quarter.c
++++ b/mt7915/quarter.c
+@@ -42,7 +42,11 @@
+ 	enum hrtimer_restart ret = HRTIMER_NORESTART;
+ 
+ 	spin_lock_bh(&dev->qr.lock);
+-	if (dev->qr.stopping || (!dev->qr.count && !dev->qr.responding))
++	/* RX or TX may have rearmed the timer before this callback
++	 * acquired the lock. The queued expiration owns the next poll.
++	 */
++	if (hrtimer_is_queued(timer) || dev->qr.stopping ||
++	    (!dev->qr.count && !dev->qr.responding))
+ 		goto out;
+ 	if (dev->qr.responding) {
+ 		active = mt76_rr(dev, MT7915_MIB_TX_BUSY) & GENMASK(23, 0);
