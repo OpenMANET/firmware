@@ -98,6 +98,7 @@ drv_mac80211_init_iface_config() {
 
 	# mesh
 	config_add_string mesh_id
+	config_add_boolean mesh_5mhz_he
 	config_add_int $MP_CONFIG_INT
 	config_add_boolean $MP_CONFIG_BOOL
 	config_add_string $MP_CONFIG_STRING

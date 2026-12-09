@@ -1,0 +1,240 @@
+Subject: [PATCH] wifi: mt76: mt7915: support 5 GHz quarter-rate HE mesh
+
+--- a/mt7915/quarter.c
++++ b/mt7915/quarter.c
+@@ -1,30 +1,36 @@
+ // SPDX-License-Identifier: BSD-3-Clause-Clear
++#include <linux/moduleparam.h>
+ #include "mt7915.h"
+ #include "mcu.h"
+ 
+ /* The PHY and MAC dividers are shared between both MT7915 radios.
+- * Band 0 receives on center with mode 0 and transmits on center with
++ * The selected radio receives on center with mode 0 and transmits on center with
+  * mode 6. Use the per-attempt transmit request to keep carrier sense
+  * on center until the hardware is ready to transmit. The request
+  * covers both queued packets and automatic MAC responses.
+  */
+-#define MT7915_PHY_BAND0_MODE 0x83081000
++#define MT7915_PHY_MODE (mt7915_mesh_qr_band1 ? 0x83091000 : 0x83081000)
++#define MT7915_QR_PTA(ofs) ((mt7915_mesh_qr_band1 ? 0x820f3000 : 0x820e3000) + (ofs))
+ #define MT7915_PHY_PLL_MODE   0x830a3000
+ #define MT7915_MAC_CLOCK      0x820b00a0
+-#define MT7915_QR_PTA_CONTROL 0x820e3200
++#define MT7915_QR_PTA_CONTROL MT7915_QR_PTA(0x200)
+ #define MT7915_QR_PTA_ENABLE BIT(0)
+-#define MT7915_QR_PTA_LIMIT 0x820e321c
++#define MT7915_QR_PTA_LIMIT MT7915_QR_PTA(0x21c)
+ #define MT7915_QR_PTA_TIMEOUT GENMASK(31, 24)
+-#define MT7915_QR_PTA_TEST_CONTROL 0x820e325c
++#define MT7915_QR_PTA_TEST_CONTROL MT7915_QR_PTA(0x25c)
+ #define MT7915_QR_PTA_INTERNAL BIT(31)
+ #define MT7915_QR_PTA_TEST_FLAGS (BIT(31) | GENMASK(8, 0))
+-#define MT7915_QR_PTA_REQUEST 0x820e3260
++#define MT7915_QR_PTA_REQUEST MT7915_QR_PTA(0x260)
+ #define MT7915_QR_PTA_TX_REQUEST BIT(0)
+ #define MT7915_QR_POLL_US 4
+ 
++bool mt7915_mesh_qr_band1;
++module_param_named(mesh_qr_band1, mt7915_mesh_qr_band1, bool, 0444);
++MODULE_PARM_DESC(mesh_qr_band1, "Enable experimental 5 GHz HE quarter-rate mesh at 5240 MHz");
++
+ static void qr_mode(struct mt7915_dev *dev, bool tx)
+ {
+-	mt76_rmw(dev, MT7915_PHY_BAND0_MODE, GENMASK(27, 24), tx ? 6U << 24 : 0);
++	mt76_rmw(dev, MT7915_PHY_MODE, GENMASK(27, 24), tx ? 6U << 24 : 0);
+ 	dev->qr.mode_tx = tx;
+ }
+ 
+@@ -76,8 +82,8 @@
+ 		goto out;
+ 
+ 	vif = container_of((void *)mvif, struct ieee80211_vif, drv_priv);
+-	tsf = __mt7915_get_tsf(mt76_hw(dev), mvif);
+-	skb = ieee80211_beacon_get(mt76_hw(dev), vif, 0);
++	tsf = __mt7915_get_tsf(mvif->phy->mt76->hw, mvif);
++	skb = ieee80211_beacon_get(mvif->phy->mt76->hw, vif, 0);
+ 	if (skb) {
+ 		info = IEEE80211_SKB_CB(skb);
+ 		info->control.vif = vif;
+@@ -85,7 +91,7 @@
+ 		beacon = (void *)skb->data;
+ 		beacon->u.beacon.timestamp = cpu_to_le64(tsf);
+ 		skb_set_queue_mapping(skb, IEEE80211_AC_VO);
+-		mt76_tx(&dev->mphy, NULL, &mvif->sta.wcid, skb);
++		mt76_tx(mvif->phy->mt76, NULL, &mvif->sta.wcid, skb);
+ 	}
+ 
+ 	interval = dev->qr.beacon_interval;
+--- a/mt7915/mt7915.h
++++ b/mt7915/mt7915.h
+@@ -423,6 +423,26 @@
+ 		return NULL;
+ 
+ 	return phy->priv;
++}
++
++extern bool mt7915_mesh_qr_band1;
++
++static inline bool
++mt7915_qr_selected_phy(struct mt7915_dev *dev, struct mt7915_phy *phy)
++{
++	return phy == (mt7915_mesh_qr_band1 ? mt7915_ext_phy(dev) : &dev->phy);
++}
++
++static inline bool
++mt7915_qr_chandef(struct mt7915_dev *dev, struct mt7915_phy *phy,
++		  const struct cfg80211_chan_def *chandef)
++{
++	if (!mt7915_qr_selected_phy(dev, phy))
++		return false;
++	if (!mt7915_mesh_qr_band1)
++		return chandef->width == NL80211_CHAN_WIDTH_5;
++	return chandef->chan && chandef->width == NL80211_CHAN_WIDTH_5 &&
++	       chandef->chan->center_freq == 5240;
+ }
+ 
+ static inline u32 mt7915_check_adie(struct mt7915_dev *dev, bool sku)
+--- a/mt7915/main.c
++++ b/mt7915/main.c
+@@ -27,7 +27,7 @@
+ 	bool running;
+ 	int ret;
+ 
+-	if (phy != &dev->phy && dev->qr.reserved)
++	if (!mt7915_qr_selected_phy(dev, phy) && dev->qr.reserved)
+ 		return -EBUSY;
+ 
+ 	running = mt7915_dev_running(dev);
+@@ -122,7 +122,7 @@
+ 
+ 	mt76_testmode_reset(phy->mt76, true);
+ 
+-	if (phy == &dev->phy && dev->qr.reserved) {
++	if (mt7915_qr_selected_phy(dev, phy) && dev->qr.reserved) {
+ 		mt7915_qr_leave(dev);
+ 		dev->qr.reserved = false;
+ 	}
+@@ -337,7 +337,7 @@
+ 	struct ieee80211_vif *vif;
+ 	int ret;
+ 
+-	if (phy == &dev->phy)
++	if (mt7915_qr_selected_phy(dev, phy))
+ 		mt7915_qr_leave(dev);
+ 
+ 	if (dev->cal) {
+@@ -351,9 +351,9 @@
+ 		goto out;
+ 
+ 	if (is_mt7915(&dev->mt76) &&
+-	    phy == &dev->phy && mphy->chandef.width == NL80211_CHAN_WIDTH_5)
++	    mt7915_qr_chandef(dev, phy, &mphy->chandef))
+ 		mt7915_qr_enter(dev);
+-	if (phy == &dev->phy && mvif && was_quarter != dev->qr.enabled) {
++	if (mt7915_qr_selected_phy(dev, phy) && mvif && was_quarter != dev->qr.enabled) {
+ 		vif = container_of((void *)mvif, struct ieee80211_vif, drv_priv);
+ 		mt7915_mcu_add_beacon(mphy->hw, vif, vif->bss_conf.enable_beacon,
+ 				      BSS_CHANGED_BEACON_ENABLED);
+@@ -474,8 +474,9 @@
+ static int mt7915_config_channel(struct mt7915_phy *phy)
+ {
+ 	struct mt7915_dev *dev = phy->dev;
+-	struct mt7915_phy *secondary = mt7915_ext_phy(dev);
+-	enum nl80211_chan_width width = phy->mt76->hw->conf.chandef.width;
++	struct mt7915_phy *other = phy == &dev->phy ? mt7915_ext_phy(dev) : &dev->phy;
++	struct cfg80211_chan_def *chandef = &phy->mt76->hw->conf.chandef;
++	enum nl80211_chan_width width = chandef->width;
+ 	int ret;
+ 
+ 	if (!is_mt7915(&dev->mt76))
+@@ -484,12 +485,13 @@
+ 	if (width == NL80211_CHAN_WIDTH_10)
+ 		return -EOPNOTSUPP;
+ 
+-	if (width == NL80211_CHAN_WIDTH_5) {
+-		if (phy != &dev->phy)
+-			return -EOPNOTSUPP;
++	if (width == NL80211_CHAN_WIDTH_5 && !mt7915_qr_chandef(dev, phy, chandef))
++		return -EOPNOTSUPP;
++
++	if (mt7915_qr_chandef(dev, phy, chandef)) {
+ 
+ 		mutex_lock(&dev->mt76.mutex);
+-		if (secondary && test_bit(MT76_STATE_RUNNING, &secondary->mt76->state)) {
++		if (other && test_bit(MT76_STATE_RUNNING, &other->mt76->state)) {
+ 			/* mac80211 caches the candidate before calling .config. */
+ 			phy->mt76->hw->conf.chandef = phy->mt76->chandef;
+ 			mutex_unlock(&dev->mt76.mutex);
+@@ -500,7 +502,7 @@
+ 	}
+ 
+ 	ret = mt76_update_channel(phy->mt76);
+-	if (phy == &dev->phy) {
++	if (mt7915_qr_selected_phy(dev, phy)) {
+ 		mutex_lock(&dev->mt76.mutex);
+ 		dev->qr.reserved = dev->qr.enabled;
+ 		mutex_unlock(&dev->mt76.mutex);
+@@ -718,7 +720,7 @@
+ 	if (changed & BSS_CHANGED_HE_BSS_COLOR)
+ 		mt7915_update_bss_color(hw, vif, &info->he_bss_color);
+ 
+-	if (phy == &dev->phy && vif->type == NL80211_IFTYPE_MESH_POINT &&
++	if (mt7915_qr_selected_phy(dev, phy) && vif->type == NL80211_IFTYPE_MESH_POINT &&
+ 	    (changed & (BSS_CHANGED_BEACON_ENABLED | BSS_CHANGED_BEACON_INT)))
+ 		mt7915_qr_beacon(dev, (void *)vif->drv_priv,
+ 				 info->enable_beacon ? info->beacon_int : 0);
+--- a/mt7915/mcu.c
++++ b/mt7915/mcu.c
+@@ -1487,7 +1487,8 @@
+ 	if (is_mt7915(&dev->mt76) && vif->type == NL80211_IFTYPE_MESH_POINT) {
+ 		u32 legacy = mask->control[band].legacy & sta->deflink.supp_rates[band];
+ 
+-		if (chandef->width == NL80211_CHAN_WIDTH_5) {
++		if (chandef->width == NL80211_CHAN_WIDTH_5 &&
++		    !(mt7915_mesh_qr_band1 && sta->deflink.he_cap.has_he)) {
+ 			if (band == NL80211_BAND_2GHZ)
+ 				legacy >>= 4;
+ 			if (!legacy)
+@@ -2082,7 +2083,7 @@
+ 	int len = MT7915_MAX_BSS_OFFLOAD_SIZE;
+ 	bool ext_phy = phy != &dev->phy;
+ 
+-	if (phy == &dev->phy && vif->type == NL80211_IFTYPE_MESH_POINT &&
++	if (mt7915_qr_selected_phy(dev, phy) && vif->type == NL80211_IFTYPE_MESH_POINT &&
+ 	    READ_ONCE(dev->qr.enabled))
+ 		en = 0;
+ 
+--- a/mt7915/init.c
++++ b/mt7915/init.c
+@@ -389,6 +389,10 @@
+ 	wiphy->flags |= WIPHY_FLAG_HAS_CHANNEL_SWITCH;
+ 	if (is_mt7915(mdev) && phy == &dev->phy)
+ 		wiphy->flags |= WIPHY_FLAG_SUPPORTS_5_MHZ;
++	if (is_mt7915(mdev) && mt7915_mesh_qr_band1 &&
++	    phy->mt76->band_idx == MT_BAND1)
++		wiphy->flags |= WIPHY_FLAG_SUPPORTS_5_MHZ |
++				WIPHY_FLAG_SUPPORTS_5_MHZ_HE;
+ 	wiphy->mbssid_max_interfaces = 16;
+ 
+ 	wiphy_ext_feature_set(wiphy, NL80211_EXT_FEATURE_BSS_COLOR);
+@@ -725,7 +729,7 @@
+ 	/* init wiphy according to mphy and phy */
+ 	mt7915_init_wiphy(phy);
+ 
+-	ret = mt76_register_phy(mphy, true, mt76_rates,
++	ret = mt76_register_phy(mphy, true, dev->legacy_rates,
+ 				ARRAY_SIZE(mt76_rates));
+ 	if (ret)
+ 		return ret;
+--- a/mt7915/mac.c
++++ b/mt7915/mac.c
+@@ -1173,7 +1173,7 @@
+ 	u32 cck = FIELD_PREP(MT_TIMEOUT_VAL_PLCP, 231) |
+ 		  FIELD_PREP(MT_TIMEOUT_VAL_CCA, 48);
+ 	unsigned int ofdm_scale = is_mt7915(&dev->mt76) &&
+-		phy->mt76->chandef.width == NL80211_CHAN_WIDTH_5 ? 4 : 1;
++		mt7915_qr_selected_phy(dev, phy) && READ_ONCE(dev->qr.enabled) ? 4 : 1;
+ 	u32 ofdm = FIELD_PREP(MT_TIMEOUT_VAL_PLCP, 60 * ofdm_scale) |
+ 		   FIELD_PREP(MT_TIMEOUT_VAL_CCA, 28 * ofdm_scale);
+ 	u8 band = phy->mt76->band_idx;

@@ -1,0 +1,48 @@
+Subject: [PATCH] wifi: mac80211: advertise HE on capable 5 MHz mesh links
+
+--- a/include/net/cfg80211.h
++++ b/include/net/cfg80211.h
+@@ -5134,6 +5134,7 @@
+ 	WIPHY_FLAG_NOTIFY_REGDOM_BY_DRIVER	= BIT(24),
+ 	WIPHY_FLAG_CHANNEL_CHANGE_ON_BEACON     = BIT(25),
+ 	WIPHY_FLAG_SUPPORTS_5_MHZ		= BIT(26),
++	WIPHY_FLAG_SUPPORTS_5_MHZ_HE		= BIT(27),
+ };
+ 
+ /**
+--- a/net/mac80211/mesh.c
++++ b/net/mac80211/mesh.c
+@@ -571,6 +571,15 @@
+ 	return 0;
+ }
+ 
++static bool mesh_he_blocked_on_5mhz(struct ieee80211_sub_if_data *sdata)
++{
++	const struct cfg80211_chan_def *chandef = &sdata->vif.bss_conf.chanreq.oper;
++
++	return chandef->width == NL80211_CHAN_WIDTH_5 &&
++	       (!(sdata->local->hw.wiphy->flags & WIPHY_FLAG_SUPPORTS_5_MHZ_HE) ||
++		chandef->chan->band != NL80211_BAND_5GHZ);
++}
++
+ int mesh_add_he_cap_ie(struct ieee80211_sub_if_data *sdata,
+ 		       struct sk_buff *skb, u8 ie_len)
+ {
+@@ -581,7 +590,7 @@
+ 		return -EINVAL;
+ 
+ 	if (sdata->vif.bss_conf.chanreq.oper.width == NL80211_CHAN_WIDTH_20_NOHT ||
+-	    sdata->vif.bss_conf.chanreq.oper.width == NL80211_CHAN_WIDTH_5 ||
++	    mesh_he_blocked_on_5mhz(sdata) ||
+ 	    sdata->vif.bss_conf.chanreq.oper.width == NL80211_CHAN_WIDTH_10)
+ 		return 0;
+ 
+@@ -603,7 +612,7 @@
+ 	he_cap = ieee80211_get_he_iftype_cap(sband, NL80211_IFTYPE_MESH_POINT);
+ 	if (!he_cap ||
+ 	    sdata->vif.bss_conf.chanreq.oper.width == NL80211_CHAN_WIDTH_20_NOHT ||
+-	    sdata->vif.bss_conf.chanreq.oper.width == NL80211_CHAN_WIDTH_5 ||
++	    mesh_he_blocked_on_5mhz(sdata) ||
+ 	    sdata->vif.bss_conf.chanreq.oper.width == NL80211_CHAN_WIDTH_10)
+ 		return 0;
+ 
