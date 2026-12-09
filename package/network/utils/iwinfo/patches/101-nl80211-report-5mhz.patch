@@ -1,0 +1,60 @@
+Subject: [PATCH] iwinfo: expose the nl80211 5 MHz capability and active width
+
+--- a/include/iwinfo.h
++++ b/include/iwinfo.h
+@@ -217,6 +217,7 @@
+ 	IWINFO_HTMODE_EHT80_80,
+ 	IWINFO_HTMODE_EHT160,
+ 	IWINFO_HTMODE_EHT320,
++	IWINFO_HTMODE_5MHZ,
+ 
+ 	/* keep last */
+ 	IWINFO_HTMODE_COUNT
+@@ -241,6 +242,7 @@
+ #define IWINFO_HTMODE_EHT80_80   (1 << IWINFO_HTMODE_EHT80_80)
+ #define IWINFO_HTMODE_EHT160     (1 << IWINFO_HTMODE_EHT160)
+ #define IWINFO_HTMODE_EHT320     (1 << IWINFO_HTMODE_EHT320)
++#define IWINFO_HTMODE_5MHZ       (1 << IWINFO_HTMODE_5MHZ)
+ 
+ extern const char * const IWINFO_HTMODE_NAMES[IWINFO_HTMODE_COUNT];
+ 
+--- a/iwinfo_lib.c
++++ b/iwinfo_lib.c
+@@ -102,6 +102,7 @@
+ 	"EHT80+80",
+ 	"EHT160",
+ 	"EHT320",
++	"5MHz",
+ };
+ 
+ const char * const IWINFO_FREQ_FLAG_NAMES[IWINFO_FREQ_FLAG_COUNT] = {
+--- a/iwinfo_nl80211.c
++++ b/iwinfo_nl80211.c
+@@ -3523,6 +3523,9 @@
+ 	struct nlattr **attr = nl80211_parse(msg);
+ 	struct nlattr *bands[NL80211_BAND_ATTR_MAX + 1];
+ 	struct nlattr *band;
++
++	if (attr[NL80211_ATTR_SUPPORT_5_MHZ])
++		m->ht |= IWINFO_HTMODE_5MHZ;
+ 
+ 	if (attr[NL80211_ATTR_WIPHY_BANDS])
+ 	{
+@@ -3700,6 +3703,9 @@
+ 		else
+ 			*buf = IWINFO_HTMODE_VHT160;
+ 		break;
++	case NL80211_CHAN_WIDTH_5:
++		*buf = IWINFO_HTMODE_5MHZ;
++		break;
+ 	case NL80211_CHAN_WIDTH_320:
+ 		*buf = IWINFO_HTMODE_EHT320;
+ 		break;
+@@ -3708,7 +3714,6 @@
+ 	case NL80211_CHAN_WIDTH_4:
+ 	case NL80211_CHAN_WIDTH_8:
+ 	case NL80211_CHAN_WIDTH_16:
+-	case NL80211_CHAN_WIDTH_5:
+ 	case NL80211_CHAN_WIDTH_10:
+ 	case NL80211_CHAN_WIDTH_20_NOHT:
+ 		*buf = IWINFO_HTMODE_NOHT;
