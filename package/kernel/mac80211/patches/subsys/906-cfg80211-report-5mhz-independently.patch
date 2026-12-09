@@ -1,0 +1,48 @@
+Subject: [PATCH] cfg80211: allow drivers to advertise 5 MHz independently
+
+--- a/include/net/cfg80211.h
++++ b/include/net/cfg80211.h
+@@ -5103,6 +5103,7 @@
+  *	set this flag to update channels on beacon hints.
+  * @WIPHY_FLAG_SUPPORTS_NSTR_NONPRIMARY: support connection to non-primary link
+  *	of an NSTR mobile AP MLD.
++ * @WIPHY_FLAG_SUPPORTS_5_MHZ: Device supports 5 MHz channels.
+  * @WIPHY_FLAG_DISABLE_WEXT: disable wireless extensions for this device
+  */
+ enum wiphy_flags {
+@@ -5132,6 +5133,7 @@
+ 	WIPHY_FLAG_HAS_CHANNEL_SWITCH		= BIT(23),
+ 	WIPHY_FLAG_NOTIFY_REGDOM_BY_DRIVER	= BIT(24),
+ 	WIPHY_FLAG_CHANNEL_CHANGE_ON_BEACON     = BIT(25),
++	WIPHY_FLAG_SUPPORTS_5_MHZ		= BIT(26),
+ };
+ 
+ /**
+--- a/net/wireless/nl80211.c
++++ b/net/wireless/nl80211.c
+@@ -2939,9 +2939,13 @@
+ 		if (nl80211_send_coalesce(msg, rdev))
+ 			goto nla_put_failure;
+ 
++		if ((rdev->wiphy.flags & (WIPHY_FLAG_SUPPORTS_5_10_MHZ |
++					  WIPHY_FLAG_SUPPORTS_5_MHZ)) &&
++		    nla_put_flag(msg, NL80211_ATTR_SUPPORT_5_MHZ))
++			goto nla_put_failure;
++
+ 		if ((rdev->wiphy.flags & WIPHY_FLAG_SUPPORTS_5_10_MHZ) &&
+-		    (nla_put_flag(msg, NL80211_ATTR_SUPPORT_5_MHZ) ||
+-		     nla_put_flag(msg, NL80211_ATTR_SUPPORT_10_MHZ)))
++		    nla_put_flag(msg, NL80211_ATTR_SUPPORT_10_MHZ))
+ 			goto nla_put_failure;
+ 
+ 		if (rdev->wiphy.max_ap_assoc_sta &&
+@@ -3496,7 +3500,8 @@
+ 		return -EINVAL;
+ 	}
+ 
+-	if ((chandef->width == NL80211_CHAN_WIDTH_5 ||
++	if (((chandef->width == NL80211_CHAN_WIDTH_5 &&
++	      !(rdev->wiphy.flags & WIPHY_FLAG_SUPPORTS_5_MHZ)) ||
+ 	     chandef->width == NL80211_CHAN_WIDTH_10) &&
+ 	    !(rdev->wiphy.flags & WIPHY_FLAG_SUPPORTS_5_10_MHZ)) {
+ 		NL_SET_ERR_MSG(extack, "5/10 MHz not supported");
