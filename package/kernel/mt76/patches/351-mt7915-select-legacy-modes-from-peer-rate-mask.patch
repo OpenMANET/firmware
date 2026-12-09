@@ -1,0 +1,26 @@
+Subject: [PATCH] wifi: mt76: mt7915: derive legacy modes from the masked rates
+
+An OFDM-only mesh peer can advertise fewer than five legacy rates on
+2.4 GHz. Populate the CCK and OFDM mode flags from their corresponding
+rate bits when constructing STA_REC_RA.
+
+--- a/mt7915/mcu.c
++++ b/mt7915/mcu.c
+@@ -1569,13 +1569,12 @@
+ 		ra->rate_len = hweight32(supp_rate);
+ 
+ 		if (band == NL80211_BAND_2GHZ) {
+-			ra->supp_mode = MODE_CCK;
+ 			ra->supp_cck_rate = supp_rate & GENMASK(3, 0);
+-
+-			if (ra->rate_len > 4) {
++			ra->supp_ofdm_rate = supp_rate >> 4;
++			if (ra->supp_cck_rate)
++				ra->supp_mode |= MODE_CCK;
++			if (ra->supp_ofdm_rate)
+ 				ra->supp_mode |= MODE_OFDM;
+-				ra->supp_ofdm_rate = supp_rate >> 4;
+-			}
+ 		} else {
+ 			ra->supp_mode = MODE_OFDM;
+ 			ra->supp_ofdm_rate = supp_rate;
