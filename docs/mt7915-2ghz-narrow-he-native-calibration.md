@@ -448,3 +448,64 @@ continuous transmitter.
 After the runs, manet05 and manet06 re-established protected
 2447 MHz 5 MHz HT STBC peering with the same boot IDs and
 independent management interfaces.
+
+## Per-chain settings and PHY transmit modes
+
+On manet06 the lab driver requested each antenna bit individually,
+then both antenna bits on the active PHY. These are firmware
+antenna-mask requests. The bench did not independently identify the
+physical antenna emitting each burst. All seven narrow HE SU
+captures per band retained a repeat interval of 128 samples at
+2447 MHz and 64 at 5240 MHz at the B210's 20 MS/s capture rate.
+
+The active chains read `0x000000a0` at offset `0xd06c` on 2.4 GHz
+and `0x000000c0` on 5 GHz. The firmware's channel setup writes the
+field at bits [6:3] in its bandwidth branches. Requests for the
+values 1, 2, 4 and 8 read back in that field during the active
+test. They left the repeat interval unchanged on both bands.
+The other measured difference, at per-chain offset `0xd0ac`,
+is a coefficient derived from the RF center frequency. The WM
+routine at `0xe0060066` scales it for some channel widths.
+Exchanging the measured `0x00217a00` and `0x000fa200`
+coefficients across bands, then halving the native coefficient,
+also left the HE SU pattern period unchanged on both bands.
+
+A separate comparison used the same RF test command width and
+overrode both PHYs to modem selector 6 for each modulation.
+The active vector words confirmed the requested firmware modes.
+The B210 measured the following repeat intervals in samples at
+20 MS/s. The ordinary unscaled pattern repeated every 16 samples
+in the controls that produced an attributable comb.
+
+| RF generator mode | manet06 at 2447 MHz | manet06 at 5240 MHz | manet05 at 2447 MHz |
+| --- | ---: | ---: | ---: |
+| OFDM | 64 | 64 | 64 |
+| HT | 64 | 64 | 64 |
+| VHT | 64 on repeat | 64 | 64 in both captures |
+| HE SU | 128 | 64 | 128 in both captures |
+
+Manet05 and manet06 used the same unmodified April 2024 WM
+binary, and both cards reported PCI revision 0. The first manet06
+VHT narrow capture lacked a sustained comb, so the comparison uses
+the repeat. The first manet05 full-width OFDM control lacked an
+attributable comb. Its narrow OFDM run showed 312.5 kHz spacing,
+and the other full-width modes supplied the 16-sample controls. The additional
+divide by two under matched PHY settings follows the HE SU
+mode on both Ravens. The RF tests measure the test generator's
+clock. Quarter-rate HE data and sounding on the 2.4 GHz mesh
+remain to be verified.
+
+The continuous HE SU setup sets bit 11 of the test vector at
+PHY offset `0xa008`. Clearing it after starting the generator
+changed `0x01248818` to `0x01248018` on both PHYs. The HE SU
+repeat intervals stayed at 128 samples on 2.4 GHz and 64 on
+5 GHz. The reverse change in the HT vector, from `0x01242018`
+to `0x01242818`, altered both spectra. On 2.4 GHz the
+HT pattern then repeated every 48 samples. On 5 GHz it retained
+the 64-sample period but showed additional spectral images.
+Bit 11 can affect the running HT test pattern. Clearing that
+bit on the running HE SU pattern did not correct its clock.
+
+After testing each Raven, the protected 2447 MHz 5 MHz HT STBC
+mesh resumed and passed reciprocal 900-byte pings. Neither
+Raven rebooted, and both independent management links were up.
