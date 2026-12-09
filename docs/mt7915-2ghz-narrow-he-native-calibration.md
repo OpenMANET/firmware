@@ -309,3 +309,45 @@ crossed PHY's transmit clock unmeasured.
 The existing lab driver brought both Ravens back to authorized
 2447 MHz 5 MHz HT STBC peering without another host reboot. Both
 directions again passed three 900-byte pings.
+
+## Firmware trace on the swapped PHY
+
+With the April 2024 WM RF calibration log enabled, the stock firmware
+reached 2412 MHz during PHY 1 startup and asserted in
+`hal_cal_bb.c:1377`. The preceding trace reports
+`Search Key for CSD Rx Failed` for 2.4 GHz, 20 MHz, two receive chains,
+and DBDC index 1. The computed lookup key is 104. The logged
+`K[38]` is the failed search position at the end of the table.
+
+The WM table has 38 keys. The relevant DBDC entries are:
+
+| PHY and RF band | Width | One RX chain | Two RX chains |
+| --- | ---: | --- | --- |
+| PHY 0, 2.4 GHz | 20 MHz | 32 present | 40 present |
+| PHY 0, 2.4 GHz | 5 MHz | 42 present | 50 absent |
+| PHY 1, 5 GHz | 20 MHz | 97 present | 105 present |
+| PHY 1, 2.4 GHz | 20 MHz | 96 absent | 104 absent |
+| PHY 1, 2.4 GHz | 5 MHz | 106 absent | 114 absent |
+
+The key packs the RF band, the firmware bandwidth code shifted by 1,
+the zero-based receive-chain count shifted by 3, the DBDC enable bit
+at bit 5, and the DBDC index at bit 6. The stock image contains the
+table at `0xe00888c4`. The December 2021 and September 2022 WM images
+contain the same 38 keys. MediaTek's public OpenWrt feed contains
+byte-identical April 2024 WM firmware to the lab copy, as do the
+three public branches of MediaTek’s softmac mt76 repo.
+[MediaTek softmac firmware](https://github.com/mediatek/softmac_mt76/blob/f1ea401a7bed712db2d08286f9c6a030fde2fae7/firmware/mt7915_wm.bin) · [MediaTek public firmware](https://github.com/mediatek/mtk-openwrt-feeds/blob/dfc56591740c5d1ffa2f7a650d5ce77ba43be84f/autobuild/autobuild_5.4_mac80211_release/package/kernel/mt76/src/firmware/mt7915_wm.bin)
+
+A second run initialized PHY 1 at 5240 MHz and 20 MHz using the same
+swapped logical assignment. This passed `SET_RX_PATH` and brought
+the test interface up. The following channel switch to 2412 MHz
+reported the same CSD assertion and timed out. This rules out
+initializing on 5 GHz first as a way to transmit on the swapped
+2.4 GHz PHY with this firmware. No crossed-PHY 2.4 GHz waveform was
+measured. The calibrated PHY 0 path remains available and its HE
+transmit clock at native 5 MHz still needs to be resolved.
+
+Both test runs ended without a host reboot. Each Raven re-established
+authorized 2447 MHz 5 MHz HT STBC peering and passed three 900-byte
+pings to its peer. Both HaLow management interfaces remained up and
+the workstation kept its default route over onboard Wi-Fi.
