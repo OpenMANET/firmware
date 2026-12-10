@@ -2206,3 +2206,52 @@ Manet06 and the workstation retained their management
 and internet routes. The spare adapter returned to
 managed mode. Manet05's independent address did not
 answer.
+
+### Repeatable 5 MS/s receive and MAC clock bit crossover
+
+A repeated round recovered tagged 5 MS/s HE SU frames
+using both the branch's existing quarter-rate receive path
+and native 5 MHz calibration with modem selector 0. This
+corrects the zero count for the branch's receive path in
+the first round. The repeat also revealed that several
+short captures ended before tcpdump wrote the packets
+reported by its capture filter. A short interleaved
+crossover using the same buffered capture likewise wrote
+no tagged frames and could not distinguish the bit settings.
+
+The corrected crossover enabled immediate capture mode.
+It held native 5 MHz calibration with one RX path,
+modem selector 0, PLL selector 2 and MAC selector 2 on
+manet06. The only receiver change between arms was
+`0x820b00a0[3]`. The word read back as `0x00000002`
+with the bit clear or `0x0000000a` with it set. Transmit
+gain and the order of the two bit settings and two
+stimuli were interleaved across four repeats. Each cell
+used 48 transmissions of the corresponding waveform.
+
+| B210 gain setting | HE SU, bit clear | HE SU, bit set | Legacy, bit clear | Legacy, bit set |
+| ---: | ---: | ---: | ---: | ---: |
+| 50 | 0 | 0 | 0 | 0 |
+| 70 | 5 | 6 | 31 | 32 |
+| 86 | 17 | 21 | 38 | 42 |
+| 89 | 15 | 22 | 43 | 42 |
+| Total of 192 per column | 37 | 49 | 112 | 116 |
+
+Every captured HE frame matched the complete 924-byte
+MAC header and action body of the offline-verified
+5 MS/s source, with the receive FCS stripped. All 64
+capture sessions reported zero kernel drops. Neither
+state of MAC bit 3 prevented quarter-rate HE SU reception.
+The branch's existing receive path also had positive
+HE captures in the separate repeat. These are B210
+broadcast replays. The Ravens still need a transmitter
+that emits HE at 5 MS/s, followed by protected mesh
+delivery, ACK and sounding validation.
+
+Manet06 was reachable on its onboard management route.
+Manet05's last known management address did not answer
+and manet06's existing mesh had no associated peer.
+The short passive 2447 MHz capture identified traffic
+from manet06 and yielded no frame attributable to
+manet05. The result does not establish manet05's power
+state.
