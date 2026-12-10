@@ -862,3 +862,13 @@ at 2.5 MS/s with the native 5 MHz setup ended at the same
 40-symbol point and yielded the same 555-byte prefix. Bits after
 the end of the burst are unavailable, including the FCS. The
 5240 MHz control retained 64 data symbols.
+
+Using channel estimates from the matching longer probe, the
+decoder also recovered a complete 96-byte HE SU action payload
+at 5 MS/s from 5240 MHz and at 2.5 MS/s from 2447 MHz. Both
+124-byte MPDUs included their original valid frame checksums.
+The 2447 MHz frame used the stock WM's native 5 MHz channel
+setup with one receive path and modem selector 6. This
+establishes that the slower transmitter can finish a short
+HE SU packet even though the 900-byte packet is cut off. The
+receiver in this check was the B210 with offline decoding.
