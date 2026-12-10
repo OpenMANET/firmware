@@ -748,3 +748,52 @@ HE symbol clock persisted.
 Both Ravens rejoined the protected 2447 MHz 5 MHz HT STBC
 mesh. Three 900-byte pings passed in each direction and
 independent management remained reachable.
+
+## RF test bandwidth and generator start
+
+The bench sent the firmware a proper 40 MHz continuous RF test
+request on each calibrated HT40+ channel. At 2.4 GHz the primary
+and center were channels 6 and 8. At 5 GHz they were channels
+44 and 46. The WM log confirmed bandwidth code 1 and the test
+vector held width code 1. The ordinary HE SU comb repeated
+every 16 samples at 20 MS/s on both bands. With modem
+selector 6 applied after the firmware start, both the HE SU
+and HT test patterns repeated every 128 samples on both bands.
+Clearing the active HE SU vector's width bits left 128 samples
+on both bands. An ordinary HE SU test after the same width-bit
+clear, with the modem left in its firmware-selected state,
+still yielded a 16-sample period.
+
+For comparison, the confirmed traces from the 20 MHz channel
+setup gave a 128-sample narrow HE SU period at 2447 MHz and a
+64-sample period at 5240 MHz. The 5 GHz setups use different
+center frequencies. The 40 MHz result establishes the
+continuous generator's dependence on its setup. The 128-sample
+comb alone cannot determine the clock of an ordinary 40 MHz
+packet or isolate which part of the setup caused it.
+
+A follow-up waited for the requested vector and the generator
+start bit before writing any registers. The test used active
+readbacks at `0x830ac004`, `0x830ac058` and PHY offset
+`0x8200`. During the 5 GHz 40 MHz RF test, clearing the first
+two words and exchanging bit 31 of the third left the
+128-sample period. These were tested individually and together.
+Exchanging the three values together at 2.4 GHz with the 40 MHz
+test also gave 128 samples. In the confirmed 20 MHz setup the
+RF test already set the first two words to the expected
+alternate values, so only the bit-31 write changed hardware
+in that comparison. The narrow HE SU periods remained 128
+and 64 samples at 2447 and 5240 MHz, respectively.
+
+A further diagnostic cleared and reapplied the generator start
+bit at PHY offset `0xa004` with the settings in place. The
+usable captures had a narrow comb followed by a single tone.
+They did not show a separated second comb with which to
+measure the rearmed state. One 5 GHz 40 MHz combined test
+timed out waiting for the initial start bit prior to the
+register intervention. The gate test does not establish
+whether these fields are latched at start.
+
+Both Ravens returned to protected 2447 MHz 5 MHz HT STBC
+peering and passed three 900-byte pings in each direction.
+The independent management paths remained up.
