@@ -3120,14 +3120,15 @@ drivers after the test.
 ### Integrated opt-in driver path
 
 The firmware patches add the MT7915 module option
-`mesh_qr_he_2ghz=1`. Use it with `mesh_su_txbf=1` to test
-explicit beamforming. The mode requires a dedicated monitor on
-the companion PHY at 5240 MHz and 20 MHz before the 2447 MHz,
-5 MHz mesh starts. The driver performs the 5220 MHz, native
-one-RX-path 2447 MHz, and 5240 MHz calibration sequence and
-programs the quarter-rate SIFS. It allows normal firmware rate
-control for negotiated HE peers. The `mesh_qr_stbc` option
-can remain enabled for compatible HT peers.
+`mesh_qr_he_2ghz=1`. Use it with `mesh_su_txbf=1` and
+`mesh_qr_stbc=0` on both Ravens for explicit beamforming.
+The mode requires a dedicated monitor on the companion PHY
+at 5240 MHz and 20 MHz before the 2447 MHz, 5 MHz mesh starts.
+The driver performs the 5220 MHz, native one-RX-path 2447 MHz,
+and 5240 MHz calibration sequence, programs the quarter-rate
+SIFS and lets firmware select rates for negotiated HE peers.
+Use `mesh_qr_he_2ghz=0` and `mesh_qr_stbc=1` for the
+existing 2.4 GHz, 5 MHz HT STBC configuration.
 
 The 2.4 GHz HE capability has its own driver flag and is limited
 to 2447 MHz at 5 MHz. Both the driver and mac80211 patches are
@@ -4219,3 +4220,55 @@ and the module started with forced status disabled.
 The run does not isolate which startup condition
 changed the result. Both Ravens returned to their boot
 drivers and independently reachable management paths.
+
+### HT advertisement comparison with the branch modules
+
+The MT7915 series applied to the pinned mt76 source,
+and the narrow-channel mac80211 and cfg80211 changes
+built against the 6.6.138 Raven kernel. The bench
+loaded the resulting mac80211 module on both Ravens.
+It retained the boot cfg80211 module because manet06's
+independent onboard management uses it. The tested
+MT7915 module was rebuilt from the branch with one lab
+compatibility change. It also set the older combined
+5/10 MHz flag so the boot cfg80211 would permit
+a 5 MHz channel. It contained no beamforming lab
+controls or forced transmit-status instrumentation.
+
+All three tests used automatic HE rates, the protected
+2447 MHz, 5 MHz mesh and the integrated calibration
+sequence. The module option varied across fresh
+associations. The beacon captures confirmed that HT
+Capabilities appeared in both endpoints' beacons with
+STBC on, in neither endpoint's beacons with STBC off,
+and only in manet06's beacons in the asymmetric run.
+
+| HT STBC advertisement | Sender | UDP datagrams delivered | Peer HE frames with TxBF set | B210 non-NDP HE headers with TxBF set |
+| --- | --- | ---: | ---: | ---: |
+| Both Ravens | manet06 | 240/240 | 0/21 | 0/64 |
+| Both Ravens | manet05 | 240/240 | 0/136 | 0/265 |
+| Neither Raven | manet06 | 240/240 | 240/240 | 279/279 |
+| Neither Raven | manet05 | 239/240 | 240/240 | 314/314 |
+| Manet06 only | manet06 | 117/120 | 0/120 | 0/167 |
+| Manet06 only | manet05 | 120/120 | 0/31 | 0/71 |
+
+The peer HE column counts distinct protected sequences
+with a known HE TxBF indication. Peer monitor receipt
+can differ from IP delivery. B210 counts include
+retry attempts. With STBC disabled, the FCS-validated
+Block Ack bitmaps from the first burst in each
+direction covered every one of the 120 beamformed
+sequences at the peer. Both captures contained
+sounding reports paired with their announcements
+and with intervening HE NDPs.
+
+A single HT advertiser coincided with a clear TxBF
+bit in both directions. This comparison supports
+separate HT STBC and HE beamforming configurations
+on the current firmware. It does not identify the
+firmware decision that suppresses beamforming with
+an HT advertisement. The exact branch cfg80211
+module was built, while these RF tests used the
+shipped cfg80211 and the compatibility bit. Both
+Ravens returned to their boot drivers and separate
+management paths after the tests.
