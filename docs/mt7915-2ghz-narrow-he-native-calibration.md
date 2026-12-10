@@ -3962,3 +3962,59 @@ A retry with tracing enabled around the companion
 monitor commands stopped at the onboard SSH check.
 Neither the longer paired traffic test nor the traced
 companion setup ran in that retry.
+
+### Peer table and sustained traffic after the manet05 reflash
+
+The Dec 6 Raven image put manet05 on kernel 6.6.138.
+The boot mac80211 and MT7915 modules had the same
+SHA-256 hashes on both Ravens. After a subsequent
+manet05 reboot, the mesh IPv6 path allowed recovery.
+The boot configuration had removed the interface
+named `lan` and used a different mesh IPv4 address.
+A dedicated `labwired` interface reestablished wired
+management at 192.0.2.254/30, and the mesh IPv4
+address was restored to 10.41.57.4. Manet06 used
+its onboard Wi-Fi for management during the test.
+
+Both Ravens used the same test MT7915 module and the
+same patched mac80211 binary. Neither peer used the
+earlier one-stream receive-advertisement override.
+Both companion monitors configured successfully and
+both peers established the protected 2447 MHz, 5 MHz
+mesh with the swapped test MAC addresses. Each sender
+delivered all seven warm-up pings, then sent 120
+900-byte UDP datagrams spaced 20 ms apart.
+
+| Physical sender | Delivered datagrams | Unique sequences confirmed by B210 Block Acks | Peer HE frames with TxBF set | B210 non-NDP HE headers with TxBF set |
+| --- | ---: | ---: | ---: | ---: |
+| manet05 | 120/120 | 120/120 | 0/120 | 0/153 |
+| manet06 | 120/120 | 120/120 | 0/120 | 0/146 |
+
+The peer captures contained all 120 isolated sequences
+in each direction as one-stream HE data. The B210
+counts include retries. Manet06 reported HE mode,
+raw BF status 1 and zero ACK errors on all 120
+transmit completions. Manet05's per-packet transmit
+trace was missing, and the receiving firewall and
+over-the-air Block Ack bitmaps independently verified
+its full burst. The B210 matched 19 compressed feedback
+reports to NDP announcements and intervening HE NDPs,
+ten addressed to physical manet06 and nine to manet05.
+
+The authenticated peer occupied hardware entry 3 on
+both transmitters. Before the isolated bursts, word 3
+was `0xe0000009` on both sides. After each burst it was
+`0xe00000c9` on both sides. All reads returned
+`TBF_HE=1`, `PFMU_IDX=0` and ignore-feedback clear.
+Thus both stations had an HE beamforming profile
+assigned in the hardware peer table throughout this
+test. The readback establishes the association and
+the per-peer enable bit. The B210 and peer captures
+showed no TxBF indication on the sustained HE data.
+
+The runner returned a nonzero status during cleanup.
+Independent SSH checks afterward verified both boot
+drivers, no active bench markers and restored mesh
+interfaces. The management path to manet05 remained
+available over Ethernet and manet06 remained available
+over onboard Wi-Fi.
