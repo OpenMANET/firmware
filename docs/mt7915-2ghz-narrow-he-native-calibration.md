@@ -2063,3 +2063,39 @@ Manet06's onboard management and the workstation
 internet route remained reachable after removal of
 the lab module. Manet05's management address remained
 unreachable for protected mesh and sounding tests.
+
+### PHY FIFO clock bit and long HE payloads
+
+The vendor PHY control header describes bit 12 of the
+PHY system control word as the RX asynchronous FIFO
+clock selection, with nominal 160 and 320 MHz choices.
+Firmware temporarily raises this bit at the corresponding
+live word `0x830a3000` during normal native calibration.
+The bench held each value through transmission after
+direct DPD-bypass switches, leaving all other bits in
+the word and the fixed HE descriptor the same. The
+PLL words read back as `0x8001000a` and `0x8001100a`
+after the probes.
+
+The B210 decoded all 21 expected HE headers. Both
+settings gave 2.5 MS/s at 5220 MHz and 5 MS/s at
+5240 MHz. Native 2447 MHz calibration with one RX
+path gave 2.5 MS/s for both settings and in the closing
+repeat. The 2447 MHz long probes each measured 2,176
+capture samples per HE data symbol.
+
+The payload decoder recovered all 900 expected body
+bytes and verified the received FCS at 5240 MHz for
+both bit settings. At 2447 MHz the long burst lasted
+about 4.696 ms in all three cases, against 7.328 ms
+advertised in L-SIG. The decoder recovered 40 active
+symbols and 555 consecutive expected body bytes at
+2447 MHz under both tested bit settings, including
+all 234 bytes after the equalizer's training section.
+There was no received FCS in either recovered fragment.
+This unchanged cutoff accompanies the unchanged symbol
+rate in the 2.4 GHz controls.
+
+Manet06's onboard management and the workstation's
+internet route remained reachable. Manet05 still did
+not answer on its management address.
