@@ -3705,3 +3705,16 @@ These are raw bytes from the feedback reports. Their
 directional difference provides a way to check whether a
 controlled change to the RF path also changes the HE20
 beamforming decision.
+
+In the earlier 5 MHz SIFS sweep, the B210 captured 26
+two-column reports matched by NDPA addresses, dialog
+token and intervening NDP. Manet05 supplied 22 of those
+reports. Its raw signed second-stream bytes ranged from
+-66 to 31, with a median of -48.5 and 20 negative
+values. Manet06 supplied four reports, all in the closing
+arm. Its second-stream bytes ranged from -127 to -31.
+The positive readings from manet05 in the HE20 captures
+therefore do not carry over to most two-column reports
+captured at 5 MHz. The earlier sweep used different
+sounding timing and uneven numbers of reports from each
+radio, which limits comparisons between directions.
