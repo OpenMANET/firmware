@@ -3651,3 +3651,57 @@ The directional difference persists at 20 MHz with a
 one-stream peer and available sounding feedback. The
 quarter-rate data adds a separate discrepancy between
 raw BF status 1 and a clear on-air TxBF indication.
+
+### Swapping the mesh MAC addresses
+
+The Ravens exchanged their temporary mesh MAC addresses at
+2447 MHz while keeping their physical locations, antennas,
+management addresses, and mesh IPs. Manet05 continued to
+advertise a one-stream MCS 0–7 receive map. Both runs used
+ordinary automatic transmit descriptors. In the table,
+the directions refer to the physical Ravens.
+
+| Channel width | Direction | Protected HE data received with TxBF known | TxBF set | Applied eBF counter increase |
+| --- | --- | ---: | ---: | ---: |
+| 20 MHz | manet05 to manet06 | 13 | 13 | 13 |
+| 20 MHz | manet06 to manet05 | 26 | 0 | 0 |
+| 5 MHz | manet05 to manet06 | 14 | 0 | 19 |
+| 5 MHz | manet06 to manet05 | 18 | 0 | 33 |
+
+Seven protected pings passed in each direction at both
+widths. In the isolated manet06 to manet05 burst, all
+12 datagrams were delivered with zero hardware ACK errors
+at each width. At 20 MHz the twelve completed as HE SU
+MCS 7, and the B210 resolved their twelve data headers
+with TxBF clear at 20 MS/s. At 5 MHz four completed as
+HE SU at MCS 3, 2, 1 and 0 with raw BF status 1. The
+remaining eight completed as legacy OFDM. The B210
+resolved ten HE SU data headers, including retry attempts,
+at 5 MS/s, all with TxBF clear.
+
+The HE20 directional split followed the physical radios and
+their RF paths after the MAC swap. In the 5 MHz run the
+applied-eBF counters increased on both transmitters while
+every protected HE data header captured by the peer
+monitors had TxBF clear. This run did not reproduce the
+earlier 5 MHz data with TxBF set from manet05.
+
+CRC-valid HE compressed beamforming action frames from the
+HE20 B210 captures show a repeatable difference in the raw
+signed Average SNR bytes. Each observed report described a
+two-row, two-column matrix, even though manet05 advertised
+a one-stream data receive map.
+
+| Mapping | Reporting radio | First stream byte | Second stream byte |
+| --- | --- | ---: | ---: |
+| Original, burst 1 | manet05 | 77 | 38 |
+| Original, burst 2 | manet05 | 81 | 42 |
+| Swapped | manet05 | 80 | 42 |
+| Original, burst 1 | manet06 | 82 | -42 |
+| Original, burst 2 | manet06 | 96 | -30 |
+| Swapped | manet06 | 81 | -44 |
+
+These are raw bytes from the feedback reports. Their
+directional difference provides a way to check whether a
+controlled change to the RF path also changes the HE20
+beamforming decision.
