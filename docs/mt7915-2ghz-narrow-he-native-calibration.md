@@ -3923,3 +3923,42 @@ Manet06 did establish its local 5 MHz interface.
 Manet05 lost management again before the retry. No
 beamforming-enabled 5 MHz table read was collected
 during this attempt.
+
+### Reading back the firmware apply command
+
+The archived WM apply handler at `0xe00363b0` calls
+`0xe006dc24` with the selected station index and the
+explicit beamforming argument. For the earlier
+explicit-only request, this routine calls the
+operation pointer at `0x001e0060` with the station
+index followed by the values 1, 1, 1 and 0. It maps a
+zero return from the operation to success. This adds
+a specific observation for the next live test. A
+successful apply reply establishes that the operation
+returned zero. A wireless-table read shows whether the
+station's HE flag or profile index changed in hardware
+before and after that command.
+
+On MT7915, the applied-eBF PPDU statistic is accumulated
+from the band's ETBF transmit-apply counter. It does not
+identify a station or a sequence number. The debugfs
+`NC` and `NR` values are likewise accumulated register
+samples in the host driver. The dimensions of an
+individual sounding report come from its on-air
+compressed feedback header.
+
+Manet06 could still reach manet05's 2.4 GHz mesh MAC at
+layer 2 during parts of the management outage. Its
+BATMAN translation table listed manet05's management
+bridge MAC under both the 2.4 GHz mesh originator and
+the older wlh0 originator. The selected record was for
+wlh0 during the captured outage, and pings to the
+bridge's private IPv6 address failed. Those observations
+show that seeing the mesh peer is insufficient to
+establish IP management reachability. They do not
+establish the cause of the management outage.
+
+A retry with tracing enabled around the companion
+monitor commands stopped at the onboard SSH check.
+Neither the longer paired traffic test nor the traced
+companion setup ran in that retry.
