@@ -1085,3 +1085,83 @@ The test used manet06's independent onboard interface. The
 original boot driver and radio configuration were verified
 after the captures. This test measured transmitted waveforms
 and did not verify protected 5 MHz peering or sounding.
+
+## Register and waveform comparison at 5220 and 5240 MHz
+
+The bench alternated 5220 and 5240 MHz twice with 20 MHz WM
+calibration and identical transmit descriptors. Of 103
+baseband and 16 RFIC register readbacks, only the active
+per-chain DFE coefficients differed after applying the same
+host clock selectors. At offsets `0x8302d0ac` and
+`0x8303d0ac`, the values were `0x000fb200` at 5220 MHz
+and `0x000fa200` at 5240 MHz. The raw PLL selector before
+the host override also differed on the first 5220 MHz pass.
+That change did not recur when returning to 5220 MHz.
+
+Swapping the two DFE fields at bits [25:8] in either direction
+left the two clocks unchanged. The B210 decoded all six
+target headers after the swaps. The 900-byte HE SU probes
+still had 2,176 samples per data symbol at 5220 MHz and 1,088
+at 5240 MHz. At native 2447 MHz, applying the 5240 MHz
+coefficient to both 2.4 GHz chains still gave nine CRC-valid
+HE headers at 2.5 MS/s in the repeat. The coefficient writes
+read back after transmission.
+
+The firmware's continuous HE SU generator reproduced the same
+split. With modem selector 6, the comb repeated every 128 B210
+samples at 5220 MHz and every 64 at 5240 MHz. This held with
+PLL selectors 0 and 2. The active TX vector matched, and 21
+of 23 active register values matched. The two differing
+values were the same DFE coefficients tested above. The
+2447 MHz generator repeated every 128 samples at PLL selector
+0. Its selector-2 capture did not yield an attributable comb.
+The frequency dependence therefore persists outside the MAC
+packet scheduler.
+
+The WM lookup at `0xe006349c` returns the index of a CSD key.
+The caller uses that index to read one 52-byte row at
+`0xe008810c`. The row selects addresses and values through
+compressed tables. In the April 2024 image, key 42, the
+native 2.4 GHz 5 MHz state with one receive path, expands to
+180 register writes. Key 105, the 5 GHz 20 MHz state with
+two receive paths, expands to 124. Only four destination
+addresses are shared. A key alias would still select the
+original row's PHY and chain register addresses.
+
+Reading the 123 CSD destinations outside the first snapshot
+revealed one additional difference, `0x8309f104[17]`.
+The register read `0x81f6b01f` at 5220 MHz and `0x81f4b01f`
+at 5240 MHz. The source CSD row programs the same initial
+word for both. The subsequent WM frequency calculation at
+`0xe005ff00` writes this field and sets two fields in
+`0x83096010`. The latter read `0x013a013a` at 5220 MHz and
+`0x01390139` at 5240 MHz.
+
+Exchanging `0x8309f104[17]` by itself, then exchanging it
+together with the two 12-bit fields in `0x83096010`, left
+2.5 MS/s at 5220 MHz and 5 MS/s at 5240 MHz. Ten target
+headers passed CRC across these four treatments. The
+readbacks after transmission matched the alternate settings.
+At 2447 MHz, setting and clearing the corresponding bit in
+`0x8308f104` yielded five CRC-valid target headers at
+2.5 MS/s across both settings.
+
+Finally, the bench exchanged the DFE coefficients and all
+three frequency fields together. Each treated channel
+matched the opposite channel's entire 242-register snapshot
+before transmission. A separate readback confirmed the
+paired fields in `0x83096010`. The B210 still recovered
+three headers at 2.5 MS/s from 5220 MHz and three at 5 MS/s
+from 5240 MHz, including both HE formats at each centre.
+The long probes had 2,176 and 1,088 samples per HE data
+symbol, respectively. At 5240 MHz the decoder recovered the
+complete 900-byte payload and verified its received FCS.
+At 2447 MHz, clearing the corresponding
+bit and applying the 5240 MHz DFE coefficients together also
+left 2.5 MS/s. The long probe there measured 2,176 samples
+per symbol.
+
+All register and waveform tests used the MT7915 on manet06
+with separate onboard management. The stock driver, boot
+mesh and access point returned after the last run. The
+protected 5 MHz mesh link and sounding remain unverified.
