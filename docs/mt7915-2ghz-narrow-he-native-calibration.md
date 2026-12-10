@@ -2831,3 +2831,38 @@ quarter-rate HE SU traffic. The test used monitor
 injection with registered MAC addresses. Protected
 802.11s data, sounding and beamforming still need
 separate validation.
+
+### Protected mesh startup with the 5240 MHz companion monitor
+
+The two-Raven SAE trial used temporary supplicant
+instances and isolated test addresses. It first
+attempted a 2447 MHz, 5 MHz mesh with the 5240 MHz,
+20 MHz companion monitor already running. Manet06's
+join failed with `-EBUSY`. The driver's quarter-rate
+channel configuration rejects a 5 MHz chandef when
+the other PHY is running.
+
+A temporary, opt-in driver exception admitted only
+the 2447 MHz narrow channel with a 5240 MHz, 20 MHz
+companion monitor. Both interfaces then reported a
+2447 MHz, 5 MHz mesh channel. The B210 captured
+six FCS-valid 5 MS/s beacons from manet06. It
+identified no test beacon from manet05 in that short
+capture. The test recorded no authorized peers and
+did not proceed to forced HE unicast.
+
+Manet05 rebooted during the peer check. Its new
+`dmesg-ramoops-0` records another asynchronous
+SError at 354.62 seconds into that boot. This
+trace includes `mt7915_rmw` and `qr_poll`, with
+the register mask and value corresponding to a
+switch to transmit modem selector 6. This is
+distinct from the stock-driver trace, which
+interrupted the interrupt-mask path. Neither trace
+identifies the originating PCIe transaction.
+
+Manet06 returned to its boot radios and retained
+its separate management route. The companion
+exception was used only in the temporary lab
+modules. Protection, peer authorization and data
+delivery remain unverified for this two-PHY setup.
