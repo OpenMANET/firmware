@@ -3388,17 +3388,17 @@ logs the beamformer profile fields, the beamformee feedback
 policy and the firmware update result with the peer MAC and
 WCID. Both Raven versions built with the expected 6.6.138 and
 6.6.144 module versions. The diagnostic logs the profile
-requested by the host. The return code establishes whether
-firmware accepted the station-record update. A successful
-update alone does not show which steering matrix firmware
-subsequently applied to a PPDU.
+requested by the host. The return code establishes whether the driver received a
+matching MCU reply. The normal MT7915 response parser does
+not expose the station-record command's firmware status or
+which steering matrix firmware subsequently applied to a PPDU.
 
 Manet05 briefly regained management through manet06 and its
 onboard Wi-Fi but lost both paths again before the paired
 diagnostic could start. The diagnostic modules were built
 locally and were not loaded onto either Raven.
 
-### Both peers accepted the same HE beamforming station record
+### Matching HE beamforming station records
 
 The first live station-record diagnostic on the rebooted
 manet05 used an older lab mac80211 module. It was staged
@@ -3412,9 +3412,9 @@ an asymmetric software setup.
 
 Both lab modules were then replaced with the integrated
 mac80211 builds and checked against their local SHA-256
-hashes. Both peers negotiated HE. Firmware accepted both
-beamformer and beamformee station-record updates. The
-requests matched at band 0, antenna mask 3, 20 MHz firmware
+hashes. Both peers negotiated HE. The driver received matching MCU
+replies for both beamformer and beamformee station-record
+updates. The requests matched at band 0, antenna mask 3, 20 MHz firmware
 width class, two rows, two columns, zero total memory
 request and one 20 MHz memory unit. Both beamformee
 records had identity and ignore-feedback disabled. The host
@@ -3488,9 +3488,9 @@ only the host's matrix-memory request on manet06. The
 two-row, one-column HE station record requested one
 unit in both the total-memory and 20 MHz memory fields.
 In the preceding run the 20 MHz field was also one and
-the total-memory field was zero. Firmware accepted the
-updated station record. The request and return code do
-not expose the matrix firmware allocated.
+the total-memory field was zero. The driver received a matching MCU reply for the updated
+station record. The request and return code do not expose
+the matrix firmware allocated.
 
 Both directions passed all seven protected pings.
 Manet05 counted both isolated requests from manet06.
@@ -3506,3 +3506,36 @@ PPDUs during the run. The explicit memory request did
 not resolve the difference between hardware status and
 the on-air data header. The diagnostic memory override
 remains outside the integrated driver patches.
+
+### Firmware command to apply explicit beamforming to a peer
+
+The MT7915 WM image on both Ravens matched the archived
+2024-04-29 image by SHA-256. Its extended command 0x1e
+dispatches action 2 to the handler containing the
+`BFApplyControlWrapper` diagnostic. The handler takes
+the peer index from payload bytes 1 and 6 and the
+explicit-beamforming request from byte 2. Action 3 takes
+a peer index from different offsets and enters the PFMU
+allocation path in this image. The lab applied action 2
+to manet05's live peer entry on manet06 after the mesh
+was authorized and returning sounding feedback.
+
+The first run delivered two isolated protected requests
+before and two after the command on the same association.
+The matched manet06 completions returned raw BF status 1
+and zero ACK errors. The six valid HE SU data headers
+decoded by the B210 at 5 MS/s had TxBF clear, three before
+and three after. The four corresponding data records in
+the peer capture also had it clear.
+
+The repeat collected the command's eight-byte firmware
+reply, `1e00000000000000`, with a zero status field.
+The isolated requests on either side of the command
+arrived as single-stream HE SU MCS 2 with zero ACK
+errors. Both the receiving Raven and the B210 showed
+TxBF clear before and after. Both runs retained the
+one-stream MCS 0–7 cap on manet05 and passed all seven
+900-byte protected pings in each direction. This command
+succeeds on the current firmware, and the test still
+leaves reverse-direction beamforming on protected data
+unverified.
