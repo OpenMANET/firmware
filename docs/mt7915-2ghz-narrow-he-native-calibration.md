@@ -4018,3 +4018,48 @@ drivers, no active bench markers and restored mesh
 interfaces. The management path to manet05 remained
 available over Ethernet and manet06 remained available
 over onboard Wi-Fi.
+
+### Toggling the HE beamforming flag on an associated peer
+
+A lab-only module issued the firmware's explicit beamforming
+apply command for manet06's associated peer, hardware
+entry 3. The two Ravens stayed in the same protected
+2447 MHz, 5 MHz association. Manet06 transmitted at a
+fixed 7 dBm and sent 120 UDP datagrams in each phase.
+The phases ran in order without rejoining the mesh.
+
+Firmware returned success for all three requests. The
+hardware table read immediately after apply and again
+after the traffic showed word 3 at `0xe00000c9`,
+`0x000000c9` and `0xe00000c9`, respectively. The
+HE beamforming flag followed the request. The PFMU
+index remained zero and ignore-feedback stayed clear.
+
+| Apply request | Hardware HE BF flag | Datagrams received | HE SU completions | Peer HE data with TxBF set | B210 non-NDP HE headers with TxBF set | Band eBF counter increase |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Enable | 1 | 120/120 | 120 | 0/120 | 0/148 | 151 |
+| Disable | 0 | 115/120 | 74 | 0/74 | 0/165 | 165 |
+| Re-enable | 1 | 120/120 | 25 | 0/25 | 0/78 | 78 |
+
+The B210 counts include retries. Transmit status
+reported raw BF status 1 on every HE completion,
+including all 74 with the peer flag clear. The
+disabled phase had one hardware ACK error. The HE
+feedback counter increased by five, six and six
+during the respective burst windows. The band eBF
+counter has no per-peer attribution and its increase
+overlapping the disabled phase does not establish
+steering on this peer's data. A future positive
+result needs an on-air data observation alongside
+the firmware and hardware readback.
+
+The first phase used more HE data than the last phase
+despite identical flag readback. The sequential run
+does not isolate the effect of the toggle on rate
+selection. Among the captured MCS 11 data in the
+first two phases, median peer RSSI was -24 dBm in
+both, and the B210 legacy training-field energy
+differed by 0.04 dB. Neither measurement resolves
+the per-antenna steering weights. Both Ravens
+returned to their boot drivers and independent
+management was available after the test.
