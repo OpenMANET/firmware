@@ -2021,3 +2021,45 @@ and 2447 MHz and 5 MS/s at 5240 MHz. Manet06's onboard
 management and the workstation's internet route remained
 reachable after the lab driver was removed. Manet05's
 independent address did not answer.
+
+### Writable PHY clock table bits at 2447 MHz
+
+The vendor header describes broad writable fields in
+the PHY clock tables. Live readback at the WM block
+showed a narrower implemented subset. Attempting to
+set the low 16 bits of `0x830a3014` returned
+`0x00000003`. Attempting to set all bits of
+`0x830a3010` returned `0x00030000`. The first run
+stopped on the readback mismatch. Subsequent tests
+recorded the effective values and used only the
+observed writable bits for the calibration-time test.
+
+The bench requested native 5 MHz calibration at
+2447 MHz with one RX path and kept the same modem,
+PLL and MAC settings for all probes. It tested the
+observed writable bits separately and together after
+calibration, then tested both set before the direct
+native calibration. The trace and post-TX readbacks
+confirmed the latter settings remained in place.
+
+| Clock table treatment | `0x830a3010` | `0x830a3014` | Long-probe cyclic prefix period |
+| --- | --- | --- | ---: |
+| Defaults | `0x00000000` | `0x00000002` | 2,176 samples |
+| Second word set | `0x00000000` | `0x00000003` | 2,176 samples |
+| First word set | `0x00030000` | `0x00000002` | 2,176 samples |
+| Both set after calibration | `0x00030000` | `0x00000003` | 2,176 samples |
+| Both set before calibration | `0x00030000` | `0x00000003` | 2,176 samples |
+
+The B210 recovered both HE SU probe headers and
+the ER SU header at 2.5 MS/s with both words set
+before calibration. The defaults and second-word
+treatment also yielded HE SU headers at 2.5 MS/s.
+The first-word and both-after treatments had no
+matching header and were classified by the candidate
+symbol period in the long captures. The writable
+table bits did not produce a 5 MS/s HE header.
+
+Manet06's onboard management and the workstation
+internet route remained reachable after removal of
+the lab module. Manet05's management address remained
+unreachable for protected mesh and sounding tests.
