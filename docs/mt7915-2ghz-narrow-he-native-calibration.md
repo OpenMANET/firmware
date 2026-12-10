@@ -582,3 +582,65 @@ no alternate HE clock at a measurable center frequency.
 Both Ravens resumed the protected 2447 MHz 5 MHz HT STBC link
 after the runs. Each passed three 900-byte pings to the peer.
 The host boot IDs and independent management paths were retained.
+
+## RF band and logical PHY crossover
+
+Moving 5 GHz to PHY 0 with both bands enabled failed on manet06
+before transmit. The WM accepted the volatile EEPROM swap and
+logged `SET_RX_PATH` for PHY 0 at 5180 MHz and 20 MHz. It then
+asserted in `hal_cal_bb.c:1339` on the transmit CSD lookup.
+The failure tuple was `band=1, pa_config=0, channel=2, wfid=0,
+dbdc_en=1, dbdc_idx=1`. Using the packed fields in the lookup
+at `0xe00633f4`, that tuple gives key 153. The log's `K[28]`
+is the failed search index. Key 153 is absent from the 28-entry
+table at `0xe0089954`. The corresponding single-band key 9 and
+the normal 5 GHz dual-band keys 177 and 189 are present.
+[MT7915 band selection in mt76](https://github.com/openwrt/mt76/blob/master/mt7915/eeprom.c)
+
+With the swapped assignment and DBDC disabled before monitor
+startup, the WM completed 5240 MHz, 20 MHz calibration on PHY 0.
+Its trace reported `DbdcEn[0], DbdcIdx[0]`. The first captures,
+using the driver's usual PHY 0 mask 1, contained no attributable
+test pattern. A follow-up exercised the transmit antenna masks
+explicitly. The PHY chain-control readbacks tracked each requested
+mask.
+
+| PHY 0 center and mode | Masks with a sustained HE SU comb | Forced selector 6 repeat |
+| --- | --- | ---: |
+| 2447 MHz, single band | `0x1`, `0x2`, `0x3`, `0xf` | 128 samples |
+| 5240 MHz, single band | `0x4`, `0x8`, `0xc`, `0xf` | 64 samples |
+
+The captures used 20 MS/s. The repeat periods correspond to
+156.25 kHz and 312.5 kHz comb spacing, respectively. The normal
+PHY 1, 5240 MHz control also gave a 64-sample narrow period.
+At 2447 MHz on PHY 0 the same single-band setup gave 64 samples
+in HT and 128 samples in both HE SU and the HE trigger-based
+generator. The initial full-width mask-1 capture at 2447 MHz
+did not classify, but masks 2, 3 and 15 gave the full-width
+16-sample comb.
+
+The same logical PHY can therefore generate the quarter-rate
+HE test pattern at 5 GHz. The two-to-one difference remains
+associated with the RF band and its emitting chain group,
+whose effects are still coupled in these tests. Selecting the
+5 GHz antenna masks during 2.4 GHz calibration did not yield
+an attributable 2.4 GHz HE comb. The crossover did not resolve
+the 2.4 GHz HE payload or mesh beamforming.
+
+The 2447 and 5240 MHz single-band TX CSD rows address mostly
+per-chain tables. Their six changed words in the shared PHY DFE
+bank are at offsets `0xe738` through `0xe750` and identified
+as legacy, HT and VHT power-control fields in
+`bn0_phydfe_ctrl.h`.
+
+The firmware also writes bit 16 at `0x830a3000`, bit 15 at the
+PHY's offset `0x8238`, and bit 1 at PHY 1 offset `0x8550` during
+channel setup. A follow-up changed these fields in the active
+continuous HE SU generator, including exchanging the low
+two-bit `0x8550` field between the PHYs' values. The requested
+writes read back. Inverting the shared bit by itself and
+inverting all three fields together left a 128-sample period
+on 2.4 GHz and 64 on 5 GHz. The individual `0x8238` and
+`0x8550` changes left 5 GHz at 64 samples. Their individual
+2.4 GHz captures lacked sustained combs and do not establish
+the output clock for those settings.
