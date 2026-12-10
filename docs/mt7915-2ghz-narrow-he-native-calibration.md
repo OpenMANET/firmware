@@ -2895,3 +2895,41 @@ beacons were absent from the capture.
 
 Manet06 returned to its boot radios and its
 independent management path remained reachable.
+
+### Both Ravens beacon at 5 MHz, but their boot mesh stacks lack the compatibility fix
+
+An isolated manet05 trial set 7 dBm before starting
+its 2447 MHz, 5 MHz SAE mesh. The B210 decoded six
+FCS-valid beacons at 5 MS/s from manet05, and the
+boot ID stayed fixed through the capture. An earlier
+failed trial left another asynchronous SError at
+44.65 seconds into boot, interrupted in the mt76
+transmit completion path.
+
+A paired retry set both radios to 7 dBm. The B210
+decoded 14 beacons from manet05 and 12 from manet06,
+all at 5 MS/s with the same mesh ID and valid FCS.
+Both supplicants reported that their mesh groups
+started. Neither reported a peer or reached the
+authorized-data stage during the test. The isolation
+and paired results establish that the radios can
+both transmit the required mesh beacons. They do
+not establish that transmit power caused the earlier
+interruption.
+
+The bench copied the installed `mac80211` modules
+from kernels 6.6.138 and 6.6.144 and disassembled
+`mesh_matches_local`. Both proceed directly from
+deriving the peer channel definition to
+`cfg80211_chandef_compatible`. The branch-built
+module checks for a local 5 MHz chandef and treats
+a legacy peer's inferred 20 MHz non-HT definition
+as 5 MHz before the compatibility check. The
+boot modules lack that branch, which is supplied
+by `905-mac80211-mesh-match-5mhz-legacy-peer.patch`.
+
+Kernel-matched patched modules were staged on both
+Ravens. Replacing the shared `mac80211` module
+would interrupt manet05's HaLow path, so the
+patched-stack trial requires its onboard management
+to be reachable independently.
