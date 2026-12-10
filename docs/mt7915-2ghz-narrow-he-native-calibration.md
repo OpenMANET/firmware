@@ -644,3 +644,61 @@ on 2.4 GHz and 64 on 5 GHz. The individual `0x8238` and
 `0x8550` changes left 5 GHz at 64 samples. Their individual
 2.4 GHz captures lacked sustained combs and do not establish
 the output clock for those settings.
+
+## Upper modem selectors and active RF register reads
+
+The bench forced each of the upper eight values of PHY modem
+bits [27:24] after starting the continuous HE SU generator.
+Selector 6 served as the narrow reference. Selectors 8 through
+14 all reproduced its 128-sample period at 2447 MHz and
+64-sample period at 5240 MHz in the 20 MS/s B210 captures.
+Selector 15 produced no attributable comb on either band.
+The upper bit extends the set of readable selector values,
+but these values yielded no additional narrow HE clock.
+
+A packet test on the native 2447 MHz PHY used the stock WM's
+5 MHz calibration with one receive path before each selector.
+It decoded 20 of the 24 probes for selectors 8 through 15.
+All 20 target headers had valid HE-SIG-A CRC at 2.5 MS/s.
+These included HE SU and HE ER SU, all seven identifiable
+upper selectors and one 900-byte HE SU probe per selector 8
+through 14. Selector 15 yielded no attributable header.
+Five of six bracketing selector-6 probes also decoded at
+2.5 MS/s. None of the 30 probes decoded at 5 MS/s. All seven
+long probes for selectors 8 through 14 ended between 4.680
+and 4.696 ms, compared with 7.328 ms indicated by L-SIG.
+
+To look for mode-dependent RFIC programming, the driver queried
+13 RF offsets on the transmitting chain while requesting continuous
+HT and HE SU at the ordinary and narrow modem settings. All queries
+returned valid command results. On each individual band all 13
+values were identical across the four test states. The two bands'
+readbacks differed at `0x0160`, `0x01f0`, `0x0a1c` and
+`0x0b04`. The measured words at `0x0a1c` were
+`0x01010101` and `0xfffffefe`, respectively. These are MCU
+RF access offsets. The register's operation on the Raven has
+not been established.
+
+The instrumented runs sometimes emitted a tone after the initial
+comb. A delayed single-read run on 2.4 GHz recovered a 128-sample
+comb followed by a tone. The matching control without the read
+recovered the same comb and no sustained tone. The configurations
+also differ in the timing of the stop command, so the source of
+the later tone is unresolved. The RF readbacks do not establish
+the register state of an untouched transmitter. The unqueried
+selector and packet captures above supplied the clock measurements.
+
+The only sampled mode-dependent baseband words apart from the
+test vector were at PHY offsets `0xa00c`, `0xa014`, `0xa018`,
+`0xa01c` and `0xa040`. In bounded continuous tests, swapping
+the first four words together between the HT and HE SU values
+left HT at 64 samples on both bands and HE SU at 128 on 2.4 GHz
+and 64 on 5 GHz. The individual `0xa00c`, `0xa018` and
+`0xa01c` changes also left the 2.4 GHz HE SU period at 128.
+Changing `0xa014` alone on 2.4 GHz suppressed the identifiable
+comb in the repeat. These are generator controls and the tested
+writes provided no quarter-rate 2.4 GHz HE candidate.
+
+Both Ravens resumed the authorized 2447 MHz 5 MHz HT STBC mesh.
+Three reciprocal 900-byte pings passed in each direction, and
+the independent management links remained up.
