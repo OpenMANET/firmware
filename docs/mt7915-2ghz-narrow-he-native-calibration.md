@@ -3573,3 +3573,35 @@ all clear. In each readback trial, the later isolated
 request from manet06 used legacy OFDM and was delivered
 with zero ACK errors. The B210 isolated captures therefore
 provided no additional HE data header for testing TxBF.
+
+### Explicit beamforming in an automatic-rate transmit descriptor
+
+A lab-only build set `MT_TXD6_TX_EBF` on protected unicast
+data sent by manet06 to the negotiated HE peer. The test
+kept firmware rate control active and verified that
+`MT_TXD2_FIX_RATE` remained clear. A runtime switch
+allowed opening, flagged and closing tests on the same
+protected 2.4 GHz, 5 MHz association.
+
+In the one-packet run, all six isolated ICMP requests
+were delivered. Both flagged packets completed at
+legacy OFDM. The B210 decoded three MCS 0 HE attempts
+in one flagged capture, all with TxBF clear.
+
+The follow-up sent twelve 900-byte UDP datagrams per
+phase, spaced 30 milliseconds apart. The receiving IP
+firewall counted 12 of 12 in each phase. All 36
+corresponding transmissions completed without hardware
+ACK errors. The flagged phase queued twelve descriptors
+with eBF enabled and fixed rate disabled. Five completed
+in HE SU with raw BF status 1. Manet05 decoded those
+five as MCS 2, 3 or 7, all with TxBF clear. The B210
+decoded 22 HE SU data headers for the flagged burst at
+5 MS/s, all with TxBF clear. That count includes
+attempts that did not become the completed PPDU. The
+opening and closing captures yielded 10 and 13 HE data
+headers, respectively, also with TxBF clear.
+
+The controlled descriptor request did not recover the
+on-air TxBF indication even when firmware chose HE SU
+and the peer acknowledged and delivered the data.
