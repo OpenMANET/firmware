@@ -3539,3 +3539,37 @@ one-stream MCS 0–7 cap on manet05 and passed all seven
 succeeds on the current firmware, and the test still
 leaves reverse-direction beamforming on protected data
 unverified.
+
+### Beamforming profile readback after sounding
+
+The same MT7915 WM image implements beamformer tag read as
+action 5 and subcarrier data read as action 7 under extended
+command 0x1e. The lab used both as read-only queries after
+the protected 2447 MHz, 5 MHz mesh had exchanged traffic
+and sounding feedback. Both Ravens responded on band 0.
+
+In both trials, slot 0 had a populated tag with bit 28 of
+its first word clear. Slots 1–3 all had that bit set.
+Disassembly of the same firmware shows that the function
+reporting `BFInvalidPfmuTag` sets bit 28 when invalidating
+a tag. In the tag-only trial the first tag words for slot
+0 were `0x40816400` on manet05 and `0x00816400` on
+manet06. The bench had one protected peer per radio.
+
+The second trial queried slot 0 at subcarrier indices 0,
+4, 16, 32 and 64. Both Ravens returned successful MCU
+replies with 140-byte data payloads and the requested
+subcarrier index. All five returned entries had nonzero
+data that varied by subcarrier and by Raven. This confirms
+that a valid, populated transmit profile existed on
+manet06 after quarter-rate sounding. The readback does
+not identify which profile or matrix the transmitter used
+for a particular protected PPDU.
+
+Both directions passed seven protected 900-byte pings in
+the coefficient-read trial. The manet05 receive capture
+recorded 13 HE data headers from manet06 with TxBF known,
+all clear. In each readback trial, the later isolated
+request from manet06 used legacy OFDM and was delivered
+with zero ACK errors. The B210 isolated captures therefore
+provided no additional HE data header for testing TxBF.
