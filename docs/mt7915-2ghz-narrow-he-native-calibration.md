@@ -2150,3 +2150,59 @@ a watchdog change to the OpenMANET driver patch.
 Manet06's onboard management and the workstation
 internet route were reachable after the test. Manet05
 remained unreachable on its management address.
+
+### Manet06 decoded a 2.4 GHz HE SU replay at 5 MS/s
+
+The bench used the complete 2.5 MS/s, 900-byte HE SU
+capture from the extended watchdog test. It removed
+the measured carrier offset and decimated the IQ by
+two with an anti-aliasing filter, keeping the B210
+playback rate at 20 MS/s. The offline decoder validated
+the resulting 5 MS/s HE header, all 900 body bytes
+and the original FCS after quantization. The original
+20 MS/s HE SU capture also passed the payload and FCS
+checks. A separately stretched 20 MS/s source yielded
+a valid 5 MS/s header but failed the offline payload
+FCS check, so the receiver comparison used the
+verified decimated source.
+
+The first over-the-air pass used two high gain settings
+and yielded no tagged frames, including the ordinary
+20 MHz positive control. A spare USB adapter captured
+24 of 60 tagged legacy20 transmissions in a separate
+B210 gain sweep. The Raven repeat used four gain
+settings and delivered five legacy20 and three HE20
+frames at the standard 20 MHz receiver setting.
+All three HE20 captures contained the expected 900
+body bytes without the FCS trailer.
+
+| Manet06 receiver setup at 2447 MHz | Tagged legacy5 frames | Tagged 5 MS/s HE SU frames |
+| --- | ---: | ---: |
+| Native 5 MHz, modem selector 7 | 0 of 48 | 0 of 48 |
+| Native 5 MHz, forced modem selector 6 | 0 of 48 | 0 of 48 |
+| Branch quarter-rate receive path, modem selector 0 | 4 of 48 | 0 of 48 |
+| Native 5 MHz, modem selector 0 and PLL/MAC low selectors 2 | 4 of 48 | 1 of 48 |
+
+The last setup used one RX path and reported a 5 MHz
+monitor channel. It held `0x83081000 = 0x80000000`,
+`0x830a3000 = 0x8001000a`, and
+`0x820b00a0 = 0x0000000a`. The quarter-rate receive
+path held the same modem and PLL words and a MAC word
+of `0x00000002`. It also used a different firmware
+calibration width. The test therefore does not isolate
+the effect of MAC bit 3 from the calibration difference.
+
+The captured 5 MS/s frame had a HE radiotap record
+with no bad-FCS flag. All 924 bytes of its MAC header
+and action body matched the offline-verified waveform.
+The receiving monitor capture did not include the four
+FCS bytes. This demonstrates hardware decoding of one
+tagged 5 MS/s HE SU frame at 2.4 GHz. Only the B210
+emitted the quarter-rate waveform in this test. The
+frame was a broadcast action probe, with no protected
+mesh delivery, ACK or sounding exchange.
+
+Manet06 and the workstation retained their management
+and internet routes. The spare adapter returned to
+managed mode. Manet05's independent address did not
+answer.
