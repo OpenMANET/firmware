@@ -2933,3 +2933,32 @@ Ravens. Replacing the shared `mac80211` module
 would interrupt manet05's HaLow path, so the
 patched-stack trial requires its onboard management
 to be reachable independently.
+
+### The patched mesh stack establishes protected 5 MHz peering
+
+Manet05 was reachable over HaLow through manet06. Its onboard
+`brcmfmac` Wi-Fi was down after reboot. Bringing it up with the
+temporary management configuration restored direct SSH and allowed
+both Ravens to unload HaLow while replacing their shared
+`mac80211` modules. Both onboard Wi-Fi sessions stayed available
+through the trial.
+
+With the kernel-matched patched modules and temporary MT7915 lab
+drivers, both Ravens joined 2447 MHz at 5 MHz and 7 dBm with a 5240
+MHz HT20 companion monitor. Both reported `ESTAB`, authenticated
+and authorized under SAE. With the HE override off, each Raven
+received all three replies to 900-byte pings across the mesh.
+
+After the companion warm-up and mesh calibration, the fixed-bandwidth
+HE SU probe produced zero replies to five pings in each direction.
+Both peers remained authenticated and authorized. Manet06 logged five
+transmit ACK timeouts. Each local monitor captured its own five
+failed transmit-status reports and no frames from the opposite peer.
+The trial had no B210 waveform capture, so the monitor reports do not
+show whether the protected HE SU packets went out at quarter rate.
+
+Both Ravens returned to their boot kernel modules. Direct SSH on
+both onboard interfaces and HaLow reachability from manet06 to
+manet05 were verified afterward. The next measurement is an external
+capture of a protected HE SU packet and the ACK window, using the
+native one-path lab settings that succeeded with injected frames.
