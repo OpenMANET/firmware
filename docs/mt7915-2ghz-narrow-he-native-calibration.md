@@ -2342,3 +2342,51 @@ driver change.
 Manet06's independent management and the workstation
 internet route remained reachable. Manet05 did not
 answer on its independent address.
+
+### Quarter-rate HE alongside a 5 GHz companion
+
+The lab held PHY 0 at 2447 MHz after native 5 MHz
+calibration with one RX path. Normal Linux monitor-channel
+switches on PHY 1 changed the rate of the PHY 0 HE SU
+and HE ER SU probes.
+
+| PHY 1 primary and width | PHY 1 RF centre | PHY 0 rate |
+| --- | ---: | ---: |
+| 5240 MHz, 20 MHz, initial warm control | 5240 MHz | 5 MS/s |
+| 5180 MHz, 80 MHz, Raven boot configuration | 5210 MHz | 2.5 MS/s |
+| 5240 MHz, 80 MHz | 5210 MHz | 2.5 MS/s |
+| 5180 MHz, 20 MHz | 5180 MHz | 2.5 MS/s |
+| 5240 MHz, 20 MHz, normal Linux retune | 5240 MHz | 5 MS/s |
+
+The final Linux retune recovered the rate without
+recalibrating PHY 0. The B210 recovered the expected
+900-byte HE SU body and a valid received FCS. Both
+80 MHz switches used the same centre, including the
+one with primary channel 48. Those switches also ran
+an intermediate 5180 MHz, 20 MHz calibration. This
+test does not isolate which part of the 80 MHz
+transition changed the shared state.
+
+A second run kept the companion on 5240 MHz at
+20 MHz. Clearing the PHY 1 modem selector in
+`0x83091000` changed only the 5 GHz waveform in the
+following capture sequence. PHY 0 stayed on modem
+selector 6 and the shared PLL/MAC selectors stayed
+at 2. Neither PHY was retuned between captures.
+
+| Capture order | Probe configuration | B210 result |
+| --- | --- | --- |
+| 1 | 2447 MHz quarter-rate HE SU | 5 MS/s, 900 bytes and valid received FCS |
+| 2 | 5240 MHz normal-rate HE SU | 20 MS/s, 900 bytes and valid received FCS |
+| 3 | 2447 MHz quarter-rate HE SU | 5 MS/s, 900 bytes and valid received FCS |
+| 4 | 5240 MHz with modem selector 6 again | 5 MS/s header, payload FCS unverified |
+| 5 | 2447 MHz quarter-rate HE SU | 5 MS/s, 900 bytes and valid received FCS |
+
+The short HE ER SU probes also decoded at the
+corresponding rates through the PHY header. This
+demonstrates coexistence of complete 20 MHz and 5 MHz
+HE SU transmissions on the two PHYs at the tested
+centres. These were sequential broadcast probes.
+Protected traffic, concurrent service and the Raven's
+usual 80 MHz configuration still require validation
+before using the sequence in the production driver.
