@@ -2447,3 +2447,43 @@ both runs and remained independently reachable.
 Manet05 appeared in the boot mesh neighbor table but
 could not be reached through its independent SSH
 address. No driver change was installed on manet05.
+
+### The direct 80 MHz calibration also clears the fast state
+
+The earlier Linux transition to 80 MHz included an
+intermediate 5180 MHz, 20 MHz calibration. To isolate
+the final request, the lab held both Linux monitor
+channel definitions fixed and issued one PHY 1 WM
+`CHANNEL_SWITCH` request directly. It used primary
+channel 48, centre channel 42 (5210 MHz), 80 MHz
+bandwidth and two RX paths. The 2447 MHz PHY 0
+calibration stayed in place. A direct normal PHY 1
+switch to 5240 MHz at 20 MHz separated each 80 MHz
+treatment and served as the recovery control.
+
+| PHY 1 request | 2447 MHz probe rate | 900-byte HE SU probe |
+| --- | ---: | --- |
+| Initial 5240 MHz, 20 MHz calibration | 5 MS/s | Valid received FCS |
+| Direct 5210 MHz, 80 MHz, DPD bypass | 2.5 MS/s | First 555 bytes matched |
+| Direct 5240 MHz, 20 MHz, normal | 5 MS/s | Valid received FCS |
+| Direct 5210 MHz, 80 MHz, normal | 2.5 MS/s | First 555 bytes matched |
+| Direct 5240 MHz, 20 MHz, normal | 5 MS/s | Valid received FCS |
+| Direct 5210 MHz, 80 MHz, DPD bypass, repeat | 2.5 MS/s | First 555 bytes matched |
+| Direct 5240 MHz, 20 MHz, normal, repeat | 5 MS/s | Valid received FCS |
+
+Both 80 MHz requests produced a 5210 MHz, bandwidth
+code 2 calibration in the WM log. The bypass case used
+DPD mode 9 and returned in about 30 ms. The normal
+case used mode 0 and returned in about 475 ms. The
+2.4 GHz modem and shared PLL and MAC words matched
+after the 80 MHz treatments. The direct 80 MHz
+calibration can therefore demote the clock on its own,
+even when the Linux intermediate retune and the
+firmware's normal DPD mode are omitted. This trial
+changed centre and width together. It did not measure
+5 GHz traffic with the direct request active.
+
+Manet06 returned to its boot radios and preserved its
+independent management route. Manet05 reappeared as a
+mesh neighbor, while attempts at independent SSH and
+SSH through that mesh failed.
