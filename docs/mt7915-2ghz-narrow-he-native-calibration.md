@@ -2608,3 +2608,55 @@ delivery, sounding and beamformed data unverified.
 Manet06 returned to the boot driver and remained
 reachable over independent management. Manet05's
 independent SSH address did not respond.
+
+### Manet05 decoded 5 MS/s HE SU and HE ER SU from manet06
+
+Management to manet05 ran through manet03's access
+point and the HaLow mesh, independently of both
+MT7915 test interfaces. Manet06's onboard Wi-Fi
+carried its management session. The Raven test
+modules matched each node's running kernel, 6.6.138
+on manet06 and 6.6.144 on manet05.
+
+Manet06 sent broadcast action probes at 2447 MHz
+using native 5 MHz calibration with one RX path,
+the 5240 MHz companion warm-up and a fixed transmit
+modem selector of 6. Manet05 used a 5 MHz monitor
+with its own one-path native calibration, receive
+modem selector 0, PLL selector 2 and MAC word
+`0x0000000a`. The B210 recorded matching 5 MS/s
+headers for HE SU and HE ER SU, and decoded the
+900-byte HE SU probe with valid received FCS.
+
+Manet05 captured all 15 narrow probes, including
+13 long and one short HE SU probe and one short
+HE ER SU probe. No bad-FCS flags or capture drops
+were reported. Each of the 13 long frames matched
+all 924 MAC header and action body bytes from the
+B210 decode, with the FCS stripped. The short
+frames also had the expected 96-byte action bodies.
+The 20 MHz control sent 15 legacy OFDM probes, and
+manet05 captured all 15 with the expected bodies.
+
+Both Ravens returned to their boot radio
+configuration. This test verifies over-the-air
+HE SU and HE ER SU reception between the Ravens.
+The broadcast frames did not exercise MAC ACK
+acceptance, protected peering or beamforming.
+
+### Manet05 management interruptions and saved panic
+
+Manet05 was reachable through manet03 over HaLow
+during part of the test window. Its onboard Wi-Fi
+was disconnected and Ethernet had no carrier.
+Across an interruption, the kernel boot ID changed
+and uptime reset. The saved `dmesg-ramoops-0`
+records an ARM64 asynchronous SError and kernel
+panic 122.22 seconds into a stock 6.6.144 boot. The
+interrupted stack contains `mt76_set_irq_mask`
+and `mt7915_dual_hif_set_irq_mask` while the
+`napi/phy1-5` thread was running. The saved trace
+predates the paired test module. It does not identify
+the originating transaction or establish whether
+the fault is in the driver, the endpoint or its
+PCIe connection.
