@@ -797,3 +797,48 @@ whether these fields are latched at start.
 Both Ravens returned to protected 2447 MHz 5 MHz HT STBC
 peering and passed three 900-byte pings in each direction.
 The independent management paths remained up.
+
+## Packet timing after 20 MHz and 40 MHz channel setup
+
+On the 5 GHz radio of manet06, the 20 MHz control used
+5240 MHz. For the 40 MHz setup the primary channel was 5220 MHz
+and the center was 5230 MHz. The driver forced modem selector 6
+and sent fixed-20 MHz MCS 0 action probes with identical
+transmit descriptor rate and width fields across the two setups.
+Each case included 96-byte and 900-byte HE SU payloads and
+one 96-byte HE ER SU payload. The six header decodes in the
+20 MHz setup had valid HE-SIG-A CRC at 5 MS/s. With the 40 MHz
+setup all six decoded at 2.5 MS/s after digitally correcting
+the receiver's known 5 MHz tuning offset. The on-air headers in
+both setups carried the same bandwidth, GI/LTF and L-SIG
+fields for their corresponding probe.
+
+The cyclic prefix of each 900-byte HE SU capture independently
+confirmed the corresponding symbol interval. The burst length
+was measured within the occupied channel. Both clocks were
+crossed with a paired change of the low two bits of the
+PHY PLL selector at `0x830a3000` and the MAC clock register
+at `0x820b00a0`.
+
+| Channel setup | PLL and MAC selectors | Waveform clock | Samples per HE data symbol at 20 MS/s | In-band burst | L-SIG airtime |
+| --- | --- | --- | ---: | ---: | ---: |
+| 5240 MHz, 20 MHz | 0 and 0 | 5 MS/s | 1,088 | 1.920 ms | 3.664 ms |
+| 5240 MHz, 20 MHz | 2 and 2 | 5 MS/s | 1,088 | 3.656 ms | 3.664 ms |
+| 5230 MHz, 40 MHz | 0 and 0 | 2.5 MS/s | 2,176 | 1.928 ms | 7.328 ms |
+| 5230 MHz, 40 MHz | 2 and 2 | 2.5 MS/s | 2,176 | 4.672 ms | 7.328 ms |
+
+The radio can reproduce the slower waveform and shortened long
+frame seen at 2.4 GHz while still operating in the 5 GHz band.
+The paired PLL and MAC setting changed the cutoff and left
+the waveform clock in place. The measurements do not distinguish
+which of the two selectors affects the cutoff. The 40 MHz setup
+also changed the RF center within the band. The two setups
+left different readbacks at the modem, PLL and PHY offset
+`0x8200[31]` before the lab applied its clock controls.
+
+Both Ravens' management addresses and the management hop
+stopped answering during the 5 GHz sequence before the 2.4 GHz
+repeat. A passive 700 ms B210 capture at 2447 MHz afterward
+decoded seven distinct FCS-valid 5 MHz beacons from manet05.
+It did not establish manet06's state or a protected link between
+the two. The workstation retained its existing internet route.
