@@ -3144,9 +3144,8 @@ Attempting to retune the companion while the mesh was active
 returned `-EBUSY` and it stayed at 5240 MHz.
 
 Manet05's independent SSH and HaLow SSH paths were intermittent
-during this check. The integrated build still needs a two-Raven
-protected data and sounding run. The two-Raven beamformed data
-capture above came from the earlier experimental driver.
+during this initial check. The two-Raven validation below used
+the integrated driver after onboard SSH was restored.
 
 Single-radio regression captures on manet06 covered three
 existing configurations. At 2447 MHz and 20 MHz, OFDM basic
@@ -3158,3 +3157,36 @@ At 2447 MHz and 5 MHz with the new option off, seven valid
 5 MS/s beacons advertised HT receive STBC. These are beacon
 and channel controls. They do not exercise the integrated
 driver's two-peer data paths.
+
+### Two-Raven validation of the integrated driver
+
+Both Ravens joined the protected SAE mesh at 2447 MHz and 5 MHz
+with the branch's integrated MT7915 and mac80211 changes.
+Both peers reported `ESTAB`, authenticated and authorized. All
+seven 900-byte pings succeeded in each direction, and both pings
+sent during separate B210 captures also got replies.
+
+The B210 independently decoded 5 MS/s HE SU headers with TxBF
+set during the protected exchange. It also decoded FCS-valid
+legacy ACK and Block Ack control frames at 5 MS/s, including
+Block Acks addressed to both Ravens. Manet06's peer monitor
+received six complete protected HE data frames from manet05
+with TxBF set and no bad-FCS indication. Manet05's peer monitor
+received 16 protected HE data frames from manet06 with TxBF
+clear. The hardware applied-eBF counters advanced by 20 and 23
+on manet05 and manet06. The received HE feedback counters
+advanced by 40 and 54 respectively. The manet06 counter does
+not identify which frames were beamformed. The observed
+protected beamformed data direction is manet05 to manet06.
+
+The paired controls used the same integrated modules.
+
+| Configuration | 900-byte ping replies from each Raven | Receive capture |
+| --- | --- | --- |
+| 2447 MHz, 5 MHz, HE opt-in off and HT STBC opt-in on | 7 of 7 each way | Protected HT MCS 0 and the advertised receive-STBC capability |
+| 2447 MHz, ordinary HE20 | 6 of 7 each way | Protected HE SU, including beamformed traffic from manet05 |
+| 5240 MHz, 5 MHz, existing band-1 opt-in | 7 of 7 each way | Protected HE SU with TxBF set in both directions |
+
+The HT monitor records identify MCS 0 and do not expose the
+on-air STBC field. Both HE20 endpoints missed the first ping.
+The six subsequent pings passed in each direction.
