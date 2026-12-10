@@ -4161,3 +4161,61 @@ final transmit-log collection. The captures and
 counters were already saved, and separate checks
 verified the boot drivers, management and ordinary
 mesh interfaces immediately afterward.
+
+### Bidirectional integrated HE beamforming with transmit status toggled
+
+The first attempt rebooted manet06 while the loader
+removed the boot wireless modules. The persistent
+kernel log recorded a translation fault in
+`batadv_meshif_is_valid` during a netdevice notifier,
+with mac80211 the last unloaded module. Wired
+management on manet05 allowed recovery over its
+ordinary mesh to manet06. Manet06's onboard management
+connection and scoped SSH firewall rule were restored.
+The retry explicitly detached the BATMAN hard
+interfaces before bringing down the wireless interfaces
+and unloading the module stack. Both loaders completed.
+
+Both Ravens ran the integrated HE driver at 2447 MHz,
+5 MHz, with the same experimental module used for the
+late-calibration test. In this trial no late calibration
+command was issued. The setup used automatic rates,
+enabled the existing HT STBC option and held each
+transmitter at 7 dBm. It started with forced per-frame
+TX status disabled, verified the module parameter on
+both radios, enabled it for the middle bursts, and
+disabled it again for the final bursts. All bursts
+used the same authorized SAE association and hardware
+entry 3. Both hardware tables had the HE beamforming
+flag set and PFMU index 0 throughout.
+
+| Forced TX status | Sender | Protected UDP datagrams delivered | Peer HE frames with TxBF set | B210 non-NDP HE headers with TxBF set |
+| --- | --- | ---: | ---: | ---: |
+| Off | manet06 | 120/120 | 119/119 | 169/169 |
+| Off | manet05 | 120/120 | 120/120 | 155/155 |
+| On | manet06 | 120/120 | 120/120 | 140/140 |
+| On | manet05 | 120/120 | 120/120 | 147/147 |
+| Off again | manet06 | 119/120 | 118/118 | 157/157 |
+| Off again | manet05 | 120/120 | 120/120 | 137/137 |
+
+Direct sampling at 5 MS/s recovered 905 data headers
+with TxBF set across the six bursts, including retry
+attempts. The peers independently reported TxBF set
+on all 717 received data sequences with a known HE
+TxBF indication. Three other received sequences had
+no HE TxBF indication. For the first burst in each
+direction, FCS-validated B210 Block Ack bitmaps covered
+all 120 received sequences. The two corresponding
+captures contained sounding exchanges addressed to
+both beamformers. The decoded feedback matches with
+both an announcement and an intervening HE NDP
+totaled nine for manet05 and 161 for manet06.
+
+The success persisted through the runtime TX status
+toggle in this association. Startup conditions differed
+from the earlier clear-TxBF runs. Manet06 had rebooted,
+the loader detached the boot mesh interfaces first,
+and the module started with forced status disabled.
+The run does not isolate which startup condition
+changed the result. Both Ravens returned to their boot
+drivers and independently reachable management paths.
