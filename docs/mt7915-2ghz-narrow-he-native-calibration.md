@@ -2099,3 +2099,54 @@ rate in the 2.4 GHz controls.
 Manet06's onboard management and the workstation's
 internet route remained reachable. Manet05 still did
 not answer on its management address.
+
+### MAC–PHY watchdog causes the long-packet cutoff
+
+A payload sweep from 96 to 1,100 bytes kept the
+descriptor's HE SU format, MCS and GI/LTF fixed.
+At 5240 MHz the 5 MS/s bursts followed the advertised
+L-SIG airtime. At 2447 and 5220 MHz the 2.5 MS/s
+bursts used the same cutoff rule with both low
+selectors set to 2. The longer probes ended near their
+5 MS/s L-SIG duration plus 1,024 microseconds. At
+2447 MHz, setting both low selectors to zero reduced
+the packet-dependent part of the limit by another
+factor of four. For example, the 900-byte probe ended
+after 1.944 ms with both selectors zero and 4.680 ms
+with both at 2. The two examples are consistent
+with deadlines of 0.916 ms plus 1.024 ms and
+3.664 ms plus 1.024 ms respectively. The scope
+of the rule is the controlled injection setup.
+
+The vendor `bn0_wf_tmac_top.h` describes the TMAC
+`TWCR0` watchdog as packet TX time plus an extra
+timeout in 64-microsecond units. At `0x820e4194`,
+its enable bit was set and the default extra field
+was 16. The bench retained the enable bit and changed
+only the low byte after direct native 5 MHz calibration
+with one RX path at 2447 MHz. It kept the previous
+narrow modem and low selectors of 2.
+
+| Extra field | Margin | 900-byte burst | Payload recovered |
+| ---: | ---: | ---: | --- |
+| 16 | 1.024 ms | 4.696 ms | 555 matching bytes, FCS unavailable |
+| 8 | 0.512 ms | 4.184 ms | Partial body, FCS unavailable |
+| 64 | 4.096 ms | 7.320 ms | All 900 bytes and valid received FCS |
+
+Reducing the margin by 512 microseconds shortened
+the burst by 512 microseconds. Increasing the margin
+let the 900-byte burst finish at its advertised
+7.328 ms within the measurement resolution. The B210
+decoded all three trial sets at 2.5 MS/s, including
+HE SU and HE ER SU headers. The watchdog explains
+the premature cutoff independently of the remaining
+transmit clock problem. The extended-margin result
+is a complete 2.5 MS/s HE SU action frame. Protected
+peer delivery, ACKs, sounding and a complete 5 MS/s
+frame on 2.4 GHz remain unverified.
+
+The trial used the temporary lab driver and did not add
+a watchdog change to the OpenMANET driver patch.
+Manet06's onboard management and the workstation
+internet route were reachable after the test. Manet05
+remained unreachable on its management address.
