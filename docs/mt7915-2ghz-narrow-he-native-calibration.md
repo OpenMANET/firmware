@@ -1220,3 +1220,52 @@ The stock driver, boot radio configuration and separate
 management path on manet06 were verified after the tests.
 These results cover single-radio transmissions. Protected
 5 MHz mesh delivery and sounding were still unverified.
+
+## Retune callbacks and synthesizer programming
+
+A read-only lab driver used the PCI layer-2 remap explicitly
+for the WM's low SRAM addresses. Normal register access
+treats those addresses as host BAR offsets. The RF read, RF
+write and channel-calibration callbacks at `0x0001e0b0`,
+`0x0001e0b4` and `0x0001e0d0` pointed to `0x00020f8e`,
+`0x00020f9c` and `0x000210d6`, respectively, at 5220, 5240
+and 2447 MHz. The ROM wrappers indirect through another
+table. The resolved targets were `0x0000e2fc` for RF reads,
+`0x0000e4c4` for RF writes and `0xe0010534` for calibration.
+
+The calibration call from the WM passes operation 1 and
+suboperation 10. Those dispatch to code that conditionally
+invokes the synthesizer routine at `0xe001b3ee`. The live
+instruction windows in this path matched bytes in the stock
+ROM patch image. The 5220, 5225, 5230, 5235 and 5240 MHz
+centres all select the same two coarse lookup entries in
+this routine. It also computes frequency-dependent values
+and writes them to RF register groups including `0x0c6c`,
+`0x0c70` and `0x0c7c` or `0x0ca8`, `0x0cac` and `0x0cb8`,
+depending on the selected path. These groups were outside
+the previous 28-offset RF snapshot.
+
+The stock WM accepted 20 MHz calibration centred at 5225
+and 5235 MHz through `SET_RX_PATH`. The B210 decoded both
+HE SU and HE ER SU at 2.5 MS/s at 5225 MHz, and HE SU at
+2.5 MS/s at 5235 MHz. The long frames at both centres had
+2,176 samples per symbol. Returning to 5240 MHz gave
+1,088 samples per symbol and valid headers at 5 MS/s.
+
+The bench also used the firmware's scan-bypass-DPD reason
+on full channel-switch requests. The WM logged DPD mode 9
+at both 5240 MHz under 20 MHz calibration and at native
+2447 MHz under 5 MHz calibration with one receive path.
+The B210 decoded three target headers on each channel.
+Both HE formats remained at 5 MS/s at 5240 MHz and at
+2.5 MS/s at 2447 MHz.
+
+Manet06 stopped answering after two diagnostic processes
+overlapped on the shared debugfs register selector. The
+spare adapter still received fresh beacons from its mesh
+radio, and the workstation retained its internet route.
+The cause of the management outage was unverified. A lab
+driver with a read-only synthesizer snapshot now compiles.
+It sends explicit addresses to the RF query while holding
+the radio lock, so it does not use the shared selector.
+Its device test awaits management recovery.
