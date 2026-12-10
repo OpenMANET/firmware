@@ -1664,3 +1664,51 @@ by the shared mask-and-copy routine.
 Manet06 returned to its boot driver with its onboard
 management route reachable. Manet05's independent
 management address still did not answer.
+
+### Calibration register tables and readback
+
+In the four isolated direct switches above, the WM context word
+at `0xe00d310c` still held the preceding centre after the new
+calibration and before and after TX. The 5220 MHz switches
+left 5240000 in that word and emitted HE at 2.5 MS/s.
+The 5240 MHz switches left 5220000 there and emitted HE
+at 5 MS/s. The synthesizer word at RF selector 3, offset
+`0x0ca8`, and the B210 headers both followed the new request.
+The final value of the context word therefore does not predict
+the rate across these switches. The snapshots do not show
+whether the value changed temporarily during calibration.
+
+Two callers of the sampled mask-and-copy routine take their
+destination and mask pairs from live WM tables. The baseband
+caller at `0xe0011956` uses the nine pairs at `0x00209a24`
+or `0x00209a6c`. The RF caller at `0xe0011c36` uses the
+18 pairs at `0x002097e4` or `0x00209874`. Both choose
+a table using context byte 2, and both take coefficient
+streams from offsets into a caller-supplied buffer. The
+program-counter samples identify the shared routine and do
+not establish which caller or coefficient buffer was active.
+
+Reading both table variants returned RF offsets `0x0a00`,
+`0x0a04`, `0x0a08`, `0x0a18`, `0x0a1c`, `0x0a20`
+and their counterparts at offset +`0xa0`. The baseband
+tables name `0x830076b0` through `0x830076b8` and
+`0x83007db0` through `0x83007db8`, in four-byte steps,
+before adjustment for the hardware path.
+
+A read-only extension of the lab snapshot covered all 36
+registers from these tables on the two paths for each band.
+All 36 were identical after calibration and before and after
+TX across the 5220, 5240 and repeat 5220 MHz controls.
+The B210 decoded HE SU and HE ER SU headers at 2.5, 5 and
+2.5 MS/s respectively. The native 2447 MHz run collected
+all register snapshots and transmitter traces, but the B210
+capture yielded no matching HE header at either rate.
+These measurements exclude a persistent difference in the
+sampled register values as an explanation for the 5 GHz
+control split. Transient writes and the other callers of
+the shared routine remain open.
+
+Manet06 returned to its boot driver and its onboard Wi-Fi
+management route answered. Manet05's independent address
+still did not answer, so this pass could not test protected mesh
+delivery or sounding on the peer.
