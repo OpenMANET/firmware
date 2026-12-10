@@ -3446,3 +3446,37 @@ positive packets at 0.984–0.990. The ratio distinguishes
 some transmitted training patterns. These controls show
 that it cannot independently identify explicit
 beamforming on this bench.
+
+### Firmware rate control with a one-stream MCS 0–7 peer
+
+A lab-only manet05 build advertised one HE receive stream
+with MCS 0–7 on the 2.4 GHz bench mesh. It retained its usual
+transmit capabilities. Both Ravens used the verified integrated
+mac80211 modules. The beacons independently confirmed the
+restricted receive MCS map on manet05 and the unrestricted
+two-stream receive map on manet06. Manet06 sent a two-row,
+one-column HE beamformer station record to firmware and
+continued using automatic rate control.
+
+Both peers passed seven 900-byte protected pings. Manet05's
+input firewall counted both isolated requests from manet06.
+Manet05 captured 16 protected HE data frames with a known
+TxBF field from manet06, all clear, across MCS 0, 1, 5, 6
+and 7. The isolated completions at sequence 14 and 15 used
+MCS 6 and 5, respectively, with raw BF status 1 and zero
+ACK errors. Manet05 recorded the same sequences and MCS
+values with TxBF clear. Manet06's received HE feedback and
+applied-eBF counters increased by 85 and 38 during the
+run. Lowering the rate ceiling preserved sounding, data
+delivery and ACKs. It did not recover the reverse data
+TxBF indication.
+
+For this run the B210 captured at 10 MS/s over USB 2 and
+the decoder decimated by two to analyze the 5 MHz waveform.
+The decoder first recovered the expected CRC-valid TxBF
+bits from two clear and two set control frames resampled
+from the earlier captures. The live reverse captures
+recovered three CRC-valid HE SU data headers at 5 MS/s,
+all with TxBF clear. Both forward captures likewise
+contained only TxBF-clear data headers. All four captures
+completed without the earlier USB overflow.
