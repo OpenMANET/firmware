@@ -4326,3 +4326,63 @@ interfaces also needed reactivation after the explicit
 shutdown used for the module swap. The Ravens peered
 again on their regular mesh and passed pings between
 the management bridge addresses.
+
+### Comparing full initialization and a radio-only reload
+
+Both Ravens used the exact branch cfg80211, mac80211
+and MT7915 binaries with HT STBC disabled. The second
+arm removed the test interfaces and reloaded mac80211
+and MT7915 while leaving cfg80211 resident. Its kernel
+text address remained the same on each Raven.
+Manet06's onboard management stayed connected through
+the radio-only reload. Both arms established fresh
+protected peering.
+
+| Initialization | Sender | Delivered UDP datagrams | Peer HE data with TxBF set | B210 data headers with TxBF set |
+| --- | --- | ---: | ---: | ---: |
+| Full branch stack | manet06 | 120/120 | 114/114 | 167/167 |
+| Full branch stack | manet05 | 120/120 | 0/120 | 0/146 |
+| Radio-only reload | manet06 | 120/120 | 0/120 | 0/173 |
+| Radio-only reload | manet05 | 120/120 | 0/116 | 0/156 |
+
+During the full-stack arm, the B210 Block Ack
+bitmaps covered all 114 beamformed sequences that
+manet05 received. A further three received sequences
+without an HE indication also appeared in those
+bitmaps. In the radio-only arm the B210 recovered
+Block Acks covering all 120 received sequences in
+each direction. The hardware tables in both arms
+reported the HE beamforming flag set and profile
+index 0.
+
+The B210 matched sounding announcements, CRC-valid
+HE NDP headers and FCS-valid compressed feedback.
+The NDP NSTS field was 1 in every matched exchange,
+and the decoded NDPA Nc, feedback type and grouping,
+and codebook fields were identical across this test.
+In the positive arm, manet06 received 153 matched
+two-row, two-column reports and manet05 received
+eight two-row, one-column reports. After the radio-only
+reload, manet06 received eleven and manet05 received
+six matched reports, all with one column.
+
+Manet05's monitor reported an RX1 measurement from
+-62 to -47 dBm on every beamformed HE data sequence
+from manet06 in the full-stack arm, with a median
+of -49 dBm. Manet06's monitor reported unavailable
+RX1 throughout that arm. Both monitors showed
+unavailable RX1 on every captured HE data sequence
+after the radio-only reload. These observations link
+the state change to receive-chain availability and
+the feedback matrix dimensions even though the NDP
+stream field and the advertised sounding request
+were the same. Earlier two-column captures with TxBF
+clear show that matrix dimensions alone do not
+establish whether the transmitter applied steering.
+
+Both Ravens returned to their boot drivers. The
+ordinary links re-peered after reactivating the
+BATMAN hard interfaces and refreshing the two
+bridge-IP neighbor entries. Pings passed in both
+directions, and both independent management paths
+remained reachable.
