@@ -1,0 +1,42 @@
+Subject: [PATCH] wifi: mac80211: advertise opt-in 2.4 GHz HE on 5 MHz mesh
+
+Allow the HE elements on 2447 MHz only when the driver advertises
+its separate 2.4 GHz quarter-rate HE capability.
+
+diff --git a/include/net/cfg80211.h b/include/net/cfg80211.h
+index 0b748b1..56cb488 100644
+--- a/include/net/cfg80211.h
++++ b/include/net/cfg80211.h
+@@ -5042,6 +5042,7 @@ enum wiphy_flags {
+ 	WIPHY_FLAG_CHANNEL_CHANGE_ON_BEACON     = BIT(25),
+ 	WIPHY_FLAG_SUPPORTS_5_MHZ		= BIT(26),
+ 	WIPHY_FLAG_SUPPORTS_5_MHZ_HE		= BIT(27),
++	WIPHY_FLAG_SUPPORTS_5_MHZ_HE_2GHZ	= BIT(30),
+ };
+ 
+ /**
+diff --git a/net/mac80211/mesh.c b/net/mac80211/mesh.c
+index 93d8187..5279f0d 100644
+--- a/net/mac80211/mesh.c
++++ b/net/mac80211/mesh.c
+@@ -588,9 +588,17 @@ static bool mesh_he_blocked_on_5mhz(struct ieee80211_sub_if_data *sdata)
+ {
+ 	const struct cfg80211_chan_def *chandef = &sdata->vif.bss_conf.chanreq.oper;
+ 
+-	return chandef->width == NL80211_CHAN_WIDTH_5 &&
+-	       (!(sdata->local->hw.wiphy->flags & WIPHY_FLAG_SUPPORTS_5_MHZ_HE) ||
+-		chandef->chan->band != NL80211_BAND_5GHZ);
++	u32 flags = sdata->local->hw.wiphy->flags;
++
++	if (chandef->width != NL80211_CHAN_WIDTH_5)
++		return false;
++
++	if (chandef->chan->band == NL80211_BAND_2GHZ)
++		return chandef->center_freq1 != 2447 ||
++		       !(flags & WIPHY_FLAG_SUPPORTS_5_MHZ_HE_2GHZ);
++
++	return chandef->chan->band != NL80211_BAND_5GHZ ||
++	       !(flags & WIPHY_FLAG_SUPPORTS_5_MHZ_HE);
+ }
+ 
+ int mesh_add_he_cap_ie(struct ieee80211_sub_if_data *sdata,

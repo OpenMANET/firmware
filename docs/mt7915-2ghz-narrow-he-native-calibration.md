@@ -3116,3 +3116,45 @@ returned on HaLow, and the temporary onboard Wi-Fi management
 session was restored and verified. Manet06 remained reachable
 over its onboard Wi-Fi. Both devices were back on their boot
 drivers after the test.
+
+### Integrated opt-in driver path
+
+The firmware patches add the MT7915 module option
+`mesh_qr_he_2ghz=1`. Use it with `mesh_su_txbf=1` to test
+explicit beamforming. The mode requires a dedicated monitor on
+the companion PHY at 5240 MHz and 20 MHz before the 2447 MHz,
+5 MHz mesh starts. The driver performs the 5220 MHz, native
+one-RX-path 2447 MHz, and 5240 MHz calibration sequence and
+programs the quarter-rate SIFS. It allows normal firmware rate
+control for negotiated HE peers. The `mesh_qr_stbc` option
+can remain enabled for compatible HT peers.
+
+The 2.4 GHz HE capability has its own driver flag and is limited
+to 2447 MHz at 5 MHz. Both the driver and mac80211 patches are
+required. The option defaults off. A 5 GHz service needs a
+separate PHY or a different configuration while the dedicated
+companion monitor is in use.
+
+The integrated driver built for Raven kernels 6.6.138 and 6.6.144.
+On manet06, joining at 2447 MHz and 5 MHz without the companion
+monitor returned `-EBUSY`. After bringing up the monitor, the
+mesh joined with SIFS field 40 and the B210 decoded six valid
+5 MS/s beacons advertising SU beamformer and beamformee.
+Attempting to retune the companion while the mesh was active
+returned `-EBUSY` and it stayed at 5240 MHz.
+
+Manet05's independent SSH and HaLow SSH paths were intermittent
+during this check. The integrated build still needs a two-Raven
+protected data and sounding run. The two-Raven beamformed data
+capture above came from the earlier experimental driver.
+
+Single-radio regression captures on manet06 covered three
+existing configurations. At 2447 MHz and 20 MHz, OFDM basic
+rates let the B210 decode seven 20 MS/s beacons with the
+HE capability and the SU beamforming bits. The SIFS field
+remained 10. The existing 5240 MHz, 5 MHz band-1 option sent
+five valid 5 MS/s beacons with both SU beamforming bits.
+At 2447 MHz and 5 MHz with the new option off, seven valid
+5 MS/s beacons advertised HT receive STBC. These are beacon
+and channel controls. They do not exercise the integrated
+driver's two-peer data paths.
