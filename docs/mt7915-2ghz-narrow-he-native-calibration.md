@@ -1939,3 +1939,38 @@ remained at 2.5 MS/s.
 Manet06 and the workstation retained their independent
 routes. Manet05's management address remained
 unreachable for the protected mesh tests.
+
+### MAC clock bit crossover at 2447 MHz
+
+A direct 5 MHz calibration with one RX path leaves
+`0x820b00a0[3]` set. The direct 20 MHz calibration leaves
+it clear. Earlier tests varied the two low selector bits
+and retained bit 3. To isolate its effect, the bench
+crossed bit 3 with the two calibration widths and kept
+the same 2447 MHz centre, one calibration RX path,
+modem selector 6, both low selectors at 2 and the
+same injected HE SU descriptor. The clock word read
+back as `0x0000000a` with bit 3 set or `0x00000002`
+with the bit clear, including after transmission.
+
+| Firmware calibration | MAC clock word | Measured symbol period | Estimated 900-byte burst |
+| --- | --- | ---: | ---: |
+| Native 5 MHz | `0x0000000a` | 2,176 samples | 4.680 ms |
+| Native 5 MHz | `0x00000002` | 2,176 samples | 4.664 ms |
+| 20 MHz | `0x00000002` | 2,176 samples | 4.696 ms |
+| 20 MHz | `0x0000000a` | 2,176 samples | 4.680 ms |
+
+The B210 recovered both short and long HE SU headers
+at 2.5 MS/s in all four cases. It also recovered the
+short ER SU header in the native 5 MHz case with bit 3
+set. Cyclic-prefix correlation confirmed the same
+period in all four long probes. The energy-based
+airtime estimates use 16-microsecond bins. Every
+long probe fell short of the 7.328 ms indicated by
+L-SIG, and the observed spread was two bins. Bit 3
+did not produce the quarter-rate waveform or the
+expected full burst under either calibration width.
+
+The lab module was removed and manet06's onboard
+management remained reachable. Manet05 did not
+answer on its independent management address.
