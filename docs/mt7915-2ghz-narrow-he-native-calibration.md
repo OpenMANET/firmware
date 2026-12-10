@@ -3605,3 +3605,49 @@ headers, respectively, also with TxBF clear.
 The controlled descriptor request did not recover the
 on-air TxBF indication even when firmware chose HE SU
 and the peer acknowledged and delivered the data.
+
+### Descriptor bandwidth selection and the matched HE20 control
+
+On the protected 2.4 GHz, 5 MHz link, a lab build of
+manet06 independently toggled `MT_TXD6_FIXED_BW` and
+`MT_TXD6_TX_EBF`. The fixed-bandwidth setting requested
+the 20 MHz descriptor width class while the PHY stayed
+at its calibrated quarter rate. Every modified
+descriptor left `MT_TXD2_FIX_RATE` clear. Manet05
+advertised one receive stream at MCS 0–7 throughout.
+
+| Transmit descriptor | Delivered datagrams | HE SU completions with zero ACK errors | B210 HE data headers with TxBF clear |
+| --- | ---: | ---: | ---: |
+| Opening control | 12/12 | 8 | 16 |
+| Fixed bandwidth only | 12/12 | 3 | 9 |
+| eBF request only | 12/12 | 12 | 28 |
+| Fixed bandwidth and eBF request | 12/12 | 12 | 18 |
+| Closing control | 12/12 | 10 | 17 |
+
+All 45 HE SU completions had raw BF status 1. The peer
+monitors recorded TxBF clear on their matching HE data.
+The B210 decoded the listed headers at 5 MS/s, including
+attempts that did not become the completed PPDU. All 60
+protected datagrams completed with zero ACK errors.
+Pinning the descriptor bandwidth left TxBF clear with
+and without the explicit eBF request.
+
+The 2447 MHz HE20 control retained the same one-stream
+MCS 0–7 receive advertisement on manet05, verified in
+the peer beacons, and used normal automatic transmit
+descriptors. Seven 900-byte protected pings passed both
+ways. All 24 isolated datagrams from manet06 completed
+as one-stream HE SU MCS 7 with zero ACK errors and
+raw BF status 0. The B210 independently decoded their 24
+HE SU data headers at 20 MS/s with TxBF clear. Manet05
+recorded 38 one-stream MCS 7 data frames from manet06
+with TxBF clear across the warm-up and isolated traffic.
+In the opposite direction, manet06 captured 14 protected
+HE SU data frames from manet05 with TxBF set, at MCS 0
+or 1. Manet06's received HE feedback count increased by
+51 while its applied-eBF PPDU count remained zero.
+
+The directional difference persists at 20 MHz with a
+one-stream peer and available sounding feedback. The
+quarter-rate data adds a separate discrepancy between
+raw BF status 1 and a clear on-air TxBF indication.
