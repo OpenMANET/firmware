@@ -3270,3 +3270,27 @@ lab module for manet05 to advertise one HE RX stream was built
 to distinguish rate selection from the one-column sounding
 profile. That trial could not start because manet05's onboard
 SSH and both mesh SSH routes timed out.
+
+After restoring manet05's onboard SSH, the one-stream advertisement
+trial ran successfully. The peer captures verified that manet05
+advertised MCS 0–11 for one receive stream, with a second receive
+stream unsupported. Manet06 used one space-time stream on the
+captured protected link. All seven 900-byte ping exchanges passed
+in both directions, and manet05's IP input counter recorded all
+three isolated requests. The B210 decoded six 5 MS/s HE SU data
+headers from manet06 at MCS 10 or 11. All six had TxBF clear, as
+did all 18 valid protected HE data frames from manet06 in the peer
+capture. Limiting the advertised receive streams did not recover
+reverse-direction TxBF.
+
+The per-interface transmit power commands left the driver's
+reported power at 7 dBm. Setting the PHY instead produced reported
+settings of 7, 3 and 0 dBm in the one-stream configuration. At
+each setting manet05's input counter recorded the isolated 900-byte
+request. Manet06's three completions returned raw BF status 1
+and zero ACK error bits. The B210 decoded five 5 MS/s HE SU
+headers across the three settings, all with TxBF clear. The peer
+records for the matching MAC sequences also showed TxBF clear.
+This changed the configured power and the transmitter's reported
+power fields. It did not establish a calibrated attenuation
+sweep or recover reverse-direction TxBF.
