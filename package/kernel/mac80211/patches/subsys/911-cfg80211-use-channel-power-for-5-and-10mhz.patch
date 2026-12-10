@@ -1,0 +1,32 @@
+Subject: [PATCH] wifi: cfg80211: drop fixed 5 and 10 MHz power offsets
+
+For narrow-channel power measurements, keep both channel ceilings
+and remove the fixed 6 dB and 3 dB width reductions. This changes
+the power ceiling seen by all cfg80211 drivers using this helper.
+
+--- a/include/net/cfg80211.h
++++ b/include/net/cfg80211.h
+@@ -1187,9 +1187,8 @@
+ /**
+  * ieee80211_chandef_max_power - maximum transmission power for the chandef
+  *
+- * In some regulations, the transmit power may depend on the configured channel
+- * bandwidth which may be defined as dBm/MHz. This function returns the actual
+- * max_power for non-standard (20 MHz) channels.
++ * Use the channel's configured power limits for narrow channels without
++ * deriving a lower power limit from the channel width.
+  *
+  * @chandef: channel definition for the channel
+  *
+@@ -1200,10 +1199,8 @@
+ {
+ 	switch (chandef->width) {
+ 	case NL80211_CHAN_WIDTH_5:
+-		return min(chandef->chan->max_reg_power - 6,
+-			   chandef->chan->max_power);
+ 	case NL80211_CHAN_WIDTH_10:
+-		return min(chandef->chan->max_reg_power - 3,
++		return min(chandef->chan->max_reg_power,
+ 			   chandef->chan->max_power);
+ 	default:
+ 		break;
