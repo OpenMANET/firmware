@@ -2487,3 +2487,38 @@ Manet06 returned to its boot radios and preserved its
 independent management route. Manet05 reappeared as a
 mesh neighbor, while attempts at independent SSH and
 SSH through that mesh failed.
+
+### A 5210 MHz centre can clear the fast state at 20 MHz
+
+To separate centre from width, the lab repeated the
+direct two-RX-path normal companion switch at 5210 MHz
+with both firmware channel fields set to 42 and with
+20 MHz bandwidth. The companion was a monitor and sent
+no traffic in this diagnostic, which uses 5210 MHz as a
+20 MHz calibration centre. The WM confirmed the
+requested centre and bandwidth. The trial compared it
+with the original 5210 MHz, 80 MHz request and a normal
+80 MHz request at 5775 MHz with primary channel 149.
+The 2.4 GHz PHY was not retuned.
+
+| Companion calibration | 2447 MHz probe rate | 900-byte HE SU probe |
+| --- | ---: | --- |
+| 5240 MHz, 20 MHz, initial reference | 5 MS/s | Valid received FCS |
+| 5210 MHz, 20 MHz | 2.5 MS/s | First 555 bytes matched |
+| 5210 MHz, 80 MHz | 2.5 MS/s | First 555 bytes matched |
+| 5775 MHz, 80 MHz | 2.5 MS/s | First 555 bytes matched |
+| 5210 MHz, 20 MHz, repeat | 2.5 MS/s | First 555 bytes matched |
+
+Each return to 5240 MHz, 20 MHz restored a complete
+900-byte frame with valid received FCS at 2447 MHz.
+The result rules out 80 MHz bandwidth as a necessary
+condition for the clock reset. Both 80 MHz calibrations
+tested here cleared the fast state, including the
+upper-band calibration in firmware RF group 8. These
+measurements concern the 2.4 GHz transmitter. No
+companion data was sent during the direct treatments.
+
+The independent management route on manet06 survived
+the run. Manet05 answered once through the mesh after
+a recent boot, then SSH stopped responding before its
+independent management could be brought up.
