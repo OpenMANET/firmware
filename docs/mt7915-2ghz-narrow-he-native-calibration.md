@@ -3364,3 +3364,36 @@ enumerated one MT7915 PCIe endpoint. The tested configuration
 does not have a second host-interface endpoint. Management
 through manet06 worked after the reboot and was used to
 restore the temporary onboard Wi-Fi connection.
+
+### Sounding timing and station-record diagnostics
+
+Power-envelope measurements on the four quarter-rate exchanges
+with separable edges put the gap after the announcement at
+29.6–30.0 microseconds. The gap after the NDP was approximately
+38 microseconds in three of those exchanges. The estimate in
+the fourth varied from 20 to 38 microseconds when the edge
+threshold changed. All four quarter-rate estimates were from
+manet05 sounding, across the saved SIFS 10, SIFS 90, restored
+SIFS 10 and integrated SIFS 40 runs. The eight usable HE20
+exchanges had gaps of 17.2–17.6 and 15.6–16.0 microseconds,
+respectively. These captures show quarter-rate interframe
+gaps differ from full-rate gaps. They give no repeatable
+difference in the transmitted gaps across those programmed
+quarter-rate SIFS values and do not establish reverse-direction
+timing.
+
+The host sends the HE beamformer and beamformee configuration
+in the peer's station-record update. A lab-only module now
+logs the beamformer profile fields, the beamformee feedback
+policy and the firmware update result with the peer MAC and
+WCID. Both Raven versions built with the expected 6.6.138 and
+6.6.144 module versions. The diagnostic logs the profile
+requested by the host. The return code establishes whether
+firmware accepted the station-record update. A successful
+update alone does not show which steering matrix firmware
+subsequently applied to a PPDU.
+
+Manet05 briefly regained management through manet06 and its
+onboard Wi-Fi but lost both paths again before the paired
+diagnostic could start. The diagnostic modules were built
+locally and were not loaded onto either Raven.
