@@ -2866,3 +2866,32 @@ its separate management route. The companion
 exception was used only in the temporary lab
 modules. Protection, peer authorization and data
 delivery remain unverified for this two-PHY setup.
+
+### SAE control at 20 MHz and baseline without the companion
+
+A 2447 MHz, 20 MHz control used the same temporary
+SAE supplicants, test addresses and radio modules.
+Both Ravens reported `ESTAB`, authenticated and
+authorized for the opposite peer. Manet06 received
+all three replies to 900-byte pings from manet05
+over the test mesh. The forced HE phase did not
+start because manet05's management session stopped
+responding. The control verifies protected peering
+and bidirectional traffic at 20 MHz. It does not
+classify the ping waveform as HE20.
+
+A separate 5 MHz baseline omitted the companion
+monitor on both Ravens. Both interfaces reported
+2447 MHz and 5 MHz after the join command. The
+B210's short capture produced 12 FCS-valid
+5 MS/s beacons attributable to manet06 and
+none attributable to manet05. No peer authorization
+or data result was recorded before manet05's
+management session dropped. The companion monitor
+is therefore not required to reproduce the
+incomplete 5 MHz setup under these conditions.
+The test does not determine why manet05's
+beacons were absent from the capture.
+
+Manet06 returned to its boot radios and its
+independent management path remained reachable.
