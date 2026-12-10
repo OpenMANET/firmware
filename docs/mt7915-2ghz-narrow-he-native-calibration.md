@@ -4063,3 +4063,58 @@ differed by 0.04 dB. Neither measurement resolves
 the per-antenna steering weights. Both Ravens
 returned to their boot drivers and independent
 management was available after the test.
+
+### Replaying the pre-integration driver and matched mac80211
+
+The archived firmware-rate-control lab driver was run
+on both now-matching 6.6.138 kernels using the restored
+wired management path for manet05. An initial replay
+with the integrated mac80211 module joined the protected
+5 MHz mesh in legacy mode. The older lab driver sets
+wiphy flag bit 27 for 2.4 GHz, while the integrated
+mac80211 module expects bit 30 for HE at 2447 MHz.
+The legacy replay had no HE peer capability or HE
+feedback. Both independent management paths survived.
+
+The second replay loaded the archived mac80211 module
+that accepts bit 27 and verified its binary hash on
+both nodes. The lab driver used the original mesh
+addresses, 7 dBm fixed power, a dedicated companion
+monitor and SIFS field 40. As in the earlier experiment,
+the manual firmware calibration was applied after
+forming the SAE peering. Both peers reported HE
+capability and received HE sounding feedback.
+
+| Transmit rate control | Manet05 to manet06, TxBF set / peer HE frames | Manet06 to manet05, TxBF set / peer HE frames |
+| --- | ---: | ---: |
+| Automatic | 0/10 | 12/12 |
+| One-stream MCS mask requested | 0/12 | 5/5 |
+| Fixed HE SU MCS 0 | 0/12 | 0/12 |
+
+Every phase delivered all five protected pings in
+each direction, plus one more per direction during
+B210 sampling. In the automatic phase, manet05
+received the beamformed MCS 10 and 11 frames without
+a bad-FCS indication. The corresponding Block Ack
+bitmaps at manet06 covered eleven of the twelve
+sequences, 1 through 11. The B210 independently decoded three
+non-NDP MCS 10 headers with TxBF set directly at
+5 MS/s during the automatic-phase ping windows.
+The automatic phase increased the received HE
+feedback counters by 32 on manet05 and 29 on manet06.
+The masked phase included peer frames above the
+requested MCS limit, so its results describe the
+requested configuration and the observed rates.
+
+The beamformed direction in this replay was physical
+manet06 to manet05. The earlier lab run observed the
+opposite direction. Together the captures demonstrate
+that either radio can send beamformed protected HE
+data at this width, with direction varying across
+runs. The integrated driver still needs a repeatable
+path. One concrete difference to isolate is calibration
+timing. The lab ran the 5220 MHz bypass, native 2447 MHz
+one-path bypass and 5240 MHz bypass after peering,
+where the integrated driver runs that command
+sequence during the channel change. Both Ravens
+returned to their boot drivers after the replay.
