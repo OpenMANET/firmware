@@ -3751,3 +3751,43 @@ second chain continuously. The association with TxBF
 therefore gives a measurable condition for a follow-up
 experiment, without establishing which condition caused
 the other.
+
+### Increasing transmit power at 5 MHz
+
+Manet05 rebooted before staging an initial power test.
+Its next boot was reachable through manet06 via IPv6
+link-local SSH, which allowed the independent onboard
+Wi-Fi management address to be restored. The saved
+ramoops log recorded an asynchronous SError at 42.344
+seconds in the preceding boot.
+
+The two Ravens rejoined the protected 2447 MHz, 5 MHz
+mesh with swapped MAC addresses and a one-stream
+MCS 0–7 receive map on manet05. Seven protected pings
+passed in both directions. Both radios reported 7 dBm
+for the first arm and 13 dBm for the second arm after
+setting power on the PHY.
+
+| Manet06 transmit setting | Hardware ACK successes | HE SU completions | B210 headers with L-SIG length ≥100 | TxBF set in those headers |
+| --- | ---: | ---: | ---: | ---: |
+| 7 dBm | 12/12 | 12 | 16 | 0 |
+| 13 dBm | 12/12 | 11 | 23 | 0 |
+
+The remaining completion at 13 dBm used legacy OFDM.
+All listed HE SU completions had raw BF status 1.
+The median energy of the legacy long-training samples
+in the selected B210 headers rose by 5.77 dB with
+fixed B210 gain. This is a relative IQ measurement on
+the B210. It confirms a change in the received energy
+at that receiver. The B210 also captured manet05's
+7 dBm burst. All 13 non-NDP HE SU headers had TxBF
+clear. The receiving IP counters counted 12 datagrams
+from each sender at 7 dBm.
+
+Manet05 dropped off both management paths during the
+13 dBm arm. The B210 capture and the manet06 transmit
+status survived. The receiving IP count and receive
+vectors for that burst, the raised-power manet05
+burst, and the closing control were unavailable.
+Manet06 returned to its boot driver over the
+independent management path.
