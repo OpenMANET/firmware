@@ -2771,3 +2771,63 @@ ACK delay. The second arm therefore does not
 establish whether a genuinely delayed response
 would allow manet06 to decode and accept the ACK.
 Both runs used temporary monitor settings.
+
+### Manet06 decoded a replay of manet05's 5 MHz ACK while idle
+
+The bench extracted the CRC-verified 5 MS/s ACK
+from the earlier 900-byte HE SU unicast experiment.
+The extracted waveform passed the offline OFDM
+decode and received FCS check after quantization.
+The B210 then replayed it while manet06 was idle
+with the fast calibration and transmit-request gate
+enabled. Manet06's monitor was configured to receive
+control frames, and the RMAC control filter word
+`0x42001800` had its drop-ACK bit clear.
+
+| B210 gain setting | ACKs decoded out of 20 |
+| ---: | ---: |
+| 70 | 8 |
+| 86 | 12 |
+| 89 | 7 |
+| Total out of 60 | 27 |
+
+Every captured ACK had the expected receiver address
+and no bad-FCS indication. This proves that manet06
+can demodulate manet05's ACK waveform while in the
+idle receive state. The replay did not exercise the
+MAC response window for an outstanding transmit
+descriptor.
+
+### Manet06 accepted 5 MS/s ACKs with the probe MAC on an active interface
+
+The paired test gave manet06's active transmit
+monitor the exact MAC address used by its probe
+headers. A separate passive monitor on the same
+PHY captured incoming control frames. Both Ravens
+used the fast calibration and transmit-request
+gate. Manet06 retained the scaled OFDM response
+timers.
+
+Manet05 decoded all three directed probes and
+manet06's passive monitor recorded three ACKs
+addressed to its probe MAC, each without a bad-FCS
+flag. The B210 independently verified 5 MS/s
+legacy OFDM ACKs with valid received FCS after
+both HE SU probes. It also verified the complete
+900-byte HE SU transmission. The received long
+frame on manet05 matched its 924-byte MAC header
+and body. Manet06's TX status for the two HE SU
+probes had zero ACK-error bits. The long probe's
+status separately set the TXOP timeout bit.
+The trace did not report a transmit status for
+the HE ER SU probe.
+
+Removing manet05's active monitor produced no
+matching ACK in either the B210 or sender monitor
+capture. Manet06 reported an ACK timeout for both
+HE SU probes in that control. This verifies ACK
+recognition by a second MT7915 for the tested
+quarter-rate HE SU traffic. The test used monitor
+injection with registered MAC addresses. Protected
+802.11s data, sounding and beamforming still need
+separate validation.
