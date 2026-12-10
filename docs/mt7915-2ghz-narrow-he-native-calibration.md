@@ -2522,3 +2522,50 @@ The independent management route on manet06 survived
 the run. Manet05 answered once through the mesh after
 a recent boot, then SSH stopped responding before its
 independent management could be brought up.
+
+### The transmit-request gate supports both directions on one Raven
+
+A monitor-only debug control activated the existing
+quarter-rate transmit-request gate after native 5 MHz
+calibration at 2447 MHz and the companion warm-up at
+5240 MHz. This left the monitor's host channel
+definition at 20 MHz and the firmware calibration
+unchanged. The companion modem stayed at its normal
+HE20 selector. The gate selected modem 0 while idle,
+selected modem 6 at the transmit request, and returned
+to modem 0 afterward.
+
+The B210 decoded the complete 900-byte HE SU action
+probe with valid received FCS at 5 MS/s with the gate
+disabled, in both gated captures, and after it was
+disabled again. During the gated interval it also
+decoded a complete 900-byte HE SU probe with valid
+received FCS at 20 MS/s on the companion at 5240 MHz.
+
+A second run kept the gate enabled while the B210
+replayed individually verified 5 MS/s HE SU and
+legacy OFDM probes at 2447 MHz. The Raven captured
+the following tagged frames on its receive monitor.
+
+| B210 gain setting | HE SU received out of 20 | Legacy OFDM received out of 20 |
+| ---: | ---: | ---: |
+| 70 | 4 | 13 |
+| 86 | 10 | 16 |
+| 89 | 10 | 18 |
+| Total out of 60 | 24 | 47 |
+
+The 24 HE receive records had no bad-FCS indication.
+All 924 bytes of the received MAC header and action
+body matched the replay, with the FCS stripped by
+the receive path. Capture reported zero kernel drops.
+Before and after the receive run, the Raven sent a
+900-byte probe at 5 MS/s that the B210 verified with
+valid received FCS. This verifies both directions
+with one calibration and the gate left active.
+
+The run used broadcast probes and a B210 replay
+peer. It did not exercise a MAC ACK, authenticated
+802.11s data, or sounding. Manet06 returned to its
+boot radios and retained separate management.
+Manet05 appeared in the mesh neighbor table but its
+independent SSH address did not respond.
