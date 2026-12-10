@@ -879,3 +879,39 @@ original valid frame checksums, at 5 MS/s on 5240 MHz and at
 SU by their repeated HE-SIG-A symbols and valid HE-SIG-A CRC
 before payload recovery. Both HE formats can therefore carry
 a complete short packet at the existing 2.4 GHz transmit clock.
+
+## Independent PLL and MAC selector test
+
+After manet06 restarted, it accepted the stock firmware's
+native 5 MHz channel request at 2447 MHz with one receive
+path. The driver held modem selector 6 and separately set the
+low two bits of the PLL and MAC registers to 0 or 2. Each
+setting followed a 20 MHz to 5 MHz retune. All 12 target
+headers across the four settings decoded at 2.5 MS/s and none
+decoded at 5 MS/s. The four long HE SU probes had 2,176
+samples per HE data symbol at 20 MS/s.
+
+| PHY PLL selector | MAC clock selector | 900-byte HE SU in-band burst |
+| ---: | ---: | ---: |
+| 0 | 0 | About 1.9 ms |
+| 2 | 0 | About 1.9 ms |
+| 0 | 2 | About 4.68 ms |
+| 2 | 2 | About 4.68 ms |
+
+The MAC setting changed the cutoff in this packet setup. The
+PLL change left both the measured clock and cutoff in place.
+All four long frames signaled 7.328 ms at 2.5 MS/s. In the
+PLL 2 and MAC 2 capture, an overlapping signal extended raw
+energy past 6 ms. The HE cyclic prefix stopped after the same
+last complete symbol as in the MAC-only case. The closing
+PLL 0 and MAC 0 capture yielded no attributable target header.
+An initial run using a new SSH connection for each probe
+also yielded no attributable target. The four classified cells
+came from the repeat with a persistent SSH connection.
+
+The test used manet06's onboard management interface, separate
+from the MT7915. After the test the stock driver and boot
+radio configuration returned, including the 2447 MHz 40 MHz
+mesh and the 5180 MHz access point. Management was verified
+over SSH after restoration. Manet05 was still unreachable,
+so this test did not verify protected 5 MHz peering.
