@@ -915,3 +915,60 @@ radio configuration returned, including the 2447 MHz 40 MHz
 mesh and the 5180 MHz access point. Management was verified
 over SSH after restoration. Manet05 was still unreachable,
 so this test did not verify protected 5 MHz peering.
+
+## RF bandwidth and digital coefficient crossover
+
+The bench used the 5 GHz frequency pair at 5240 and 5230 MHz
+as positive controls for 5 and 2.5 MS/s, respectively. It
+read the stock RF bandwidth fields after freshly setting
+20 MHz or 40 MHz. In 5 GHz chains 2 and 3, setting 40 MHz
+changed the three monitored RF words as follows.
+
+| MCU RF offset | Field mask | 20 MHz readback | 40 MHz readback |
+| --- | --- | --- | --- |
+| `0x0160` | `0xc0000000` | `0x20000000` | `0x60000000` |
+| `0x0b00` | `0x3f000000` | `0x08402000` | `0x10402000` |
+| `0x0b04` | `0x000000c0` | `0x1f0f0700` | `0x1f0f0740` |
+
+With RF writes limited to those masks, moving the three fields
+in either direction left the packet clock unchanged. In the
+40 MHz setup, setting baseband bit `0x83098200[31]` to its
+20 MHz value, by itself and with the three RF fields, also
+left the 2.5 MS/s clock. Readbacks after the RF captures
+confirmed the alternate values on both chains.
+
+A separate snapshot read 49 addresses derived from WM memory
+instructions that both read and wrote their target. Comparing
+the calibrated 5 GHz states, that set differed at the modem
+selector and the per-chain DFE coefficient. The live
+coefficient at offsets `0x8302d0ac` and `0x8303d0ac`
+doubled from `0x000fa200` to `0x001f5400`. Swapping its
+bits [25:8] in either direction before packet transmission
+left the symbol rate unchanged. Applying the 20 MHz values
+of the listed RF fields, coefficient and baseband bit
+together to the 40 MHz setup still produced 2.5 MS/s.
+
+At 2447 MHz, the control was the stock WM's native 5 MHz
+setup with one receive path. Applying the 40 MHz RF widths
+alone, then jointly with the doubled DFE coefficient on
+chains 0 and 1, also left 2.5 MS/s. Across the controlled
+sequences, nine target HE headers validated at 5 MS/s in
+the 5 GHz 20 MHz setup. Seventeen validated at 2.5 MS/s in
+the 5 GHz 40 MHz setup and ten at 2.5 MS/s on 2.4 GHz.
+Cyclic prefix correlations above 0.97 independently measured
+1,088 or 2,176 samples per HE data symbol in every 900-byte
+capture used in the comparison.
+
+The first run revealed that deleting and recreating a
+monitor interface with the same width could retain the
+previous RF write. Later captures explicitly retuned to the
+other width before calibrating the target width. One early
+receive capture overflowed over USB. A later sequence was
+interrupted by a restore timer left by an earlier run. The
+completed 2.4 GHz comparison repeated those cases with a
+timer bound to the specific run.
+
+The normal boot radio configuration on manet06 and its
+onboard management path were verified after restoration.
+Manet05 remained unreachable, leaving the protected 5 MHz
+link unverified.
