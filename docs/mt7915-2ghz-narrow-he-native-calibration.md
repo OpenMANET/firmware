@@ -3397,3 +3397,52 @@ Manet05 briefly regained management through manet06 and its
 onboard Wi-Fi but lost both paths again before the paired
 diagnostic could start. The diagnostic modules were built
 locally and were not loaded onto either Raven.
+
+### Both peers accepted the same HE beamforming station record
+
+The first live station-record diagnostic on the rebooted
+manet05 used an older lab mac80211 module. It was staged
+from the generic compressed backup. Peer captures showed
+that only manet06 advertised HE. Manet06 had no HE peer in
+its station record and sent HT data. Manet05 negotiated HE,
+and all seven protected pings passed in both directions.
+The disassembly of the module staged on manet05 lacked the
+2.4 GHz quarter-rate HE capability test. This run measured
+an asymmetric software setup.
+
+Both lab modules were then replaced with the integrated
+mac80211 builds and checked against their local SHA-256
+hashes. Both peers negotiated HE. Firmware accepted both
+beamformer and beamformee station-record updates. The
+requests matched at band 0, antenna mask 3, 20 MHz firmware
+width class, two rows, two columns, zero total memory
+request and one 20 MHz memory unit. Both beamformee
+records had identity and ignore-feedback disabled. The host
+sent a PFMU field of zero. The trace did not read back the
+firmware's allocated matrix.
+
+All seven protected 900-byte pings passed in each direction.
+During those exchanges, manet05 and manet06 counted 23 and
+31 received HE feedback reports and 15 and 17 applied-eBF
+PPDUs, respectively. Both senders reported raw BF status 1
+and zero ACK errors for isolated HE SU MCS 11 sequences
+14–16. Both peer monitors recorded the corresponding six
+data headers with TxBF clear. The B210 independently
+decoded seven 5 MS/s MCS 11 data headers in the isolated
+captures, with TxBF clear in each. The final manet05 B210
+capture overflowed on USB 2. The two preceding requests
+were verified at the receiving firewall, and all three
+were present in the peer capture. The matching host
+configuration and successful update are insufficient to
+explain the missing on-air TxBF indication.
+
+An offline check compared the complex HE-LTF to L-LTF
+ratio over shared subcarriers after carrier-offset and
+timing correction. Two TxBF-set 5 MHz packets matched each
+other with normalized similarity 0.999. Four older
+quarter-rate frames from the forced-HE experiment with
+beamforming disabled and TxBF clear also matched those
+positive packets at 0.984–0.990. The ratio distinguishes
+some transmitted training patterns. These controls show
+that it cannot independently identify explicit
+beamforming on this bench.
