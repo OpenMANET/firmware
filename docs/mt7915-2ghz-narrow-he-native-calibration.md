@@ -1623,3 +1623,44 @@ Manet06 returned to its boot driver on the independent
 management interface. Manet05's management address and
 the targeted mesh ARP probes did not answer. The
 workstation retained its primary Wi-Fi internet route.
+
+### Firmware calibration context and execution samples
+
+The expanded read-only WM snapshot covered 64 words from
+`0xe00d3100` and 32 words from `0x00208800`. The only
+difference between the 5220 and 5240 MHz controls was the
+recorded centre at `0xe00d310c`. This held after calibration
+and before and after transmission. Returning to 5220 MHz
+reproduced the original values at each checkpoint. The B210
+decoded the long HE SU probes at 2.5 and 5 MS/s respectively.
+The 2447 MHz capture in this pass yielded no matching HE
+header, so it does not add a new native-rate measurement.
+
+The lab driver sampled the WM program counter during channel
+switches using the hardware register already used by
+`fw_util_wm`. Each trace contained 6,000 samples. The first
+pass used `iw` on the monitor interface. WM logs revealed an
+extra calibration at 5180 MHz before the requested centre
+during those switches, and the traces varied substantially
+between repeats at the same centre.
+
+The second pass kept the host monitor channel at 5240 MHz
+and used direct firmware channel-switch requests to isolate
+one retune per sampling window. Each direction was repeated.
+The WM confirmed 20 MHz calibration and DPD mode 9 at the
+requested centre. In each pass the B210 decoded the expected
+HE SU and HE ER SU headers at 2.5 MS/s after calibration at
+5220 MHz and at 5 MS/s after calibration at 5240 MHz.
+
+All four direct-switch traces sampled the mask-and-copy
+routine beginning at `0xe0011824` during the early calibration
+window. Both controls later spent most samples in the same
+low-memory code around `0x00200300`. No 32-, 64- or 256-byte
+program-counter bucket had at least four samples and at least
+four times the other centre's count in both repeats. Sampling
+can miss brief paths and does not identify the arguments used
+by the shared mask-and-copy routine.
+
+Manet06 returned to its boot driver with its onboard
+management route reachable. Manet05's independent
+management address still did not answer.
