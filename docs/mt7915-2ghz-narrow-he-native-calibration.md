@@ -1758,3 +1758,40 @@ Manet06 was reachable on its onboard Wi-Fi after the lab
 module was removed. Manet05 did not answer on its
 independent address, leaving peer decoding and feedback
 unverified.
+
+### Baseband register changes during direct calibration
+
+The lab driver sampled the same 832 baseband registers
+concurrently with each direct 5 GHz firmware retune,
+recording the WM program counter at the start of each
+sweep. It repeated both directions with the host monitor
+channel held fixed. The WM logged DPD mode 9 for the
+requested centre in each direction. Each run took 360
+sweeps, with a median interval of 5.34 to 5.56 ms.
+The second sweep started 5.79 to 6.20 ms after the first
+and sampled the shared masked-update routine in all runs.
+
+Exactly 69 values changed between the first and second
+sweeps in each run and then held steady. All 69 belong to
+the path 3 instance of the 72-address table at
+`0x0020a2b4`, used at call instruction `0xe0011ab4`.
+The addresses span `0x830376bc` through `0x830377d8`.
+The first and second values for each address matched
+across all four runs. For example, `0x830376bc` went from
+zero to `0x00013fff` at both centres. This ties the
+sampled write window to a common group of baseband
+destinations. The sweep period cannot resolve instruction
+order, shorter transitions, or changes to clock controls
+outside the coefficient tables.
+
+After the sampled switches the B210 again decoded the
+long HE SU probes at 2.5 MS/s at 5220 MHz and 5 MS/s at
+5240 MHz in both repeats. It also decoded HE ER SU at the
+corresponding rates in three of four runs. The last
+5240 MHz ER SU probe yielded no matching header. The
+shared baseband transition therefore provides a timing
+reference for narrower measurements of the clock controls.
+
+Manet06 was reachable on its onboard management interface
+after the lab driver was removed. Manet05's independent
+management address remained unreachable.
