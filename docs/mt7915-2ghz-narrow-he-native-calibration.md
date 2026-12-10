@@ -2722,3 +2722,52 @@ apply in this setup. The capture verifies an ACK on
 air between the Ravens. It does not establish that
 the sender can consume that ACK with the tested
 timer configuration.
+
+### Scaling the OFDM response timers did not clear the ACK timeout
+
+In the two-gate monitor setup, the transmit side's
+OFDM CCA and PLCP fields read 28 and 60 in
+`0x820e4094`. The lab temporarily set them to 112
+and 240, the existing driver's values for a 5 MHz
+chandef with zero coverage class. The new word
+`0x007000f0` read back before transmission.
+
+The B210 again verified a FCS-valid 5 MS/s legacy
+OFDM ACK addressed to manet06 after the short
+HE SU unicast from manet06. Manet06 still reported
+`MT_TXS0_ACK_TIMEOUT` for that transmission.
+The no-active-monitor control again yielded no
+matching on-air ACK and emitted the timeout
+status. The long HE SU transmission passed its
+independent B210 payload and FCS check in both
+arms.
+
+The standard quarter-rate response timeout values
+therefore do not resolve ACK acceptance in the
+monitor setup. The request trace showed manet06
+returning its modem to selector 0 around the end
+of the transmission. The trace alone does not
+show when the receiver became ready to decode
+the returning ACK.
+
+A follow-up increased those sender fields to 600
+and 1400 and compared receiver TMAC SIFS field
+values 10 and 120. The written words read back as
+`0x02580578` on manet06 and `0x09780854` for
+the second SIFS setting on manet05. In both arms,
+the B210 verified 5 MS/s legacy OFDM ACKs after
+the short and long HE SU probes. Manet06 reported
+an ACK timeout for both probes in both arms.
+
+| Manet05 TMAC SIFS field | Short HE SU to ACK L-LTF separation | Long HE SU to ACK L-LTF separation |
+| ---: | ---: | ---: |
+| 10 | 730.2 µs | 3680.6 µs |
+| 120 | 698.0 µs | 3691.0 µs |
+
+The times are differences between the B210's
+detected legacy long-training fields. Raising
+this field did not produce a consistent on-air
+ACK delay. The second arm therefore does not
+establish whether a genuinely delayed response
+would allow manet06 to decode and accept the ACK.
+Both runs used temporary monitor settings.
