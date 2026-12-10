@@ -1894,3 +1894,48 @@ of the lab driver, and the workstation retained its
 internet route. Manet05's independent address remained
 unreachable, so peer delivery and sounding remain
 unverified.
+
+### Test of the baseband bit and timing pair
+
+Following the isolated native calibration at 2447 MHz,
+the bench cleared `0x83088200[12]` from its calibrated
+value. A second treatment also restored the two 20 MHz
+timing fields in `0x83086010`. All cases kept the same
+HE SU transmit descriptor, modem selector 6 and host
+PLL and MAC selectors 2. Readbacks after TX confirmed
+the selected bit and timing values.
+
+| Native 5 MHz treatment | `0x83088200` | `0x83086010` | Samples per data symbol |
+| --- | --- | --- | ---: |
+| Original calibration | `0x026d55d7` | `0x00a700a7` | 2,176 |
+| Bit cleared | `0x026d45d7` | `0x00a700a7` | 2,176 |
+| Bit cleared with the 20 MHz timing pair | `0x026d45d7` | `0x029e029e` | 2,176 |
+
+The independent cyclic-prefix scan found this same
+period in the three long-probe captures. The first
+run recovered all three HE headers with the original
+setting and none with either treatment. In a repeat,
+the clear-bit case yielded both short and long HE SU
+headers at 2.5 MS/s, while the restored original
+setting yielded none. The repeat again measured 2,176
+samples per long HE SU symbol for both settings.
+Header recovery therefore varied across captures
+without following the bit setting.
+
+The same centre also received a direct 20 MHz firmware
+calibration with one RX path. Keeping the host narrow
+selectors still yielded a 2,176-sample candidate symbol
+period in the long probe. The decoder found a matching
+legacy preamble and repeated L-SIG but no valid HE-SIG-A
+in that capture. A first attempt at a full-rate control
+inherited modem selector 6 from the preceding test.
+The repeat explicitly set modem, PLL and MAC selectors
+to zero and verified their readbacks. It recovered short
+and long HE SU headers at 20 MS/s and measured a
+272-sample period in the long probe. Thus ordinary HE20
+was observed on the bench while the narrow probe
+remained at 2.5 MS/s.
+
+Manet06 and the workstation retained their independent
+routes. Manet05's management address remained
+unreachable for the protected mesh tests.
