@@ -3480,3 +3480,29 @@ recovered three CRC-valid HE SU data headers at 5 MS/s,
 all with TxBF clear. Both forward captures likewise
 contained only TxBF-clear data headers. All four captures
 completed without the earlier USB overflow.
+
+### Explicit matrix memory request
+
+A follow-up kept the one-stream MCS 0–7 cap and changed
+only the host's matrix-memory request on manet06. The
+two-row, one-column HE station record requested one
+unit in both the total-memory and 20 MHz memory fields.
+In the preceding run the 20 MHz field was also one and
+the total-memory field was zero. Firmware accepted the
+updated station record. The request and return code do
+not expose the matrix firmware allocated.
+
+Both directions passed all seven protected pings.
+Manet05 counted both isolated requests from manet06.
+Manet06's completions for sequences 14 and 15 reported
+HE SU MCS 4, raw BF status 1 and zero ACK errors.
+Manet05's receiver matched both sequences and their MCS
+and recorded TxBF clear. All 16 protected HE data frames
+with a known TxBF field from manet06 showed it clear,
+as did the two isolated MCS 4 data headers decoded by
+the B210 at 5 MS/s. Manet06's counters increased by
+18 received HE feedback reports and 21 applied-eBF
+PPDUs during the run. The explicit memory request did
+not resolve the difference between hardware status and
+the on-air data header. The diagnostic memory override
+remains outside the integrated driver patches.
