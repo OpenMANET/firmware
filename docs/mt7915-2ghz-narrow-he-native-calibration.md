@@ -2962,3 +2962,50 @@ both onboard interfaces and HaLow reachability from manet06 to
 manet05 were verified afterward. The next measurement is an external
 capture of a protected HE SU packet and the ACK window, using the
 native one-path lab settings that succeeded with injected frames.
+
+### Protected quarter-rate HE data works after the companion warm-up
+
+The B210 captured one protected 900-byte ping in each direction
+with forced HE SU MCS 0, and one from manet06 with forced HE ER SU
+MCS 0. Both peers stayed authorized throughout. The lab compared
+two 5240 MHz HT20 companion calibration sequences while retaining
+the patched 2447 MHz, 5 MHz SAE mesh and native one-path 2.4 GHz
+calibration.
+
+| Companion calibration | Protected HE headers | Ping replies |
+| --- | --- | --- |
+| Normal 5240 MHz switch after the native calibration | 2.5 MS/s HE SU and ER SU | 0 of 3 |
+| DPD-bypass switch at 5220 MHz before native calibration, then DPD-bypass switch at 5240 MHz | 5 MS/s HE SU and ER SU | 3 of 3 |
+
+After the final companion switch, both arms set the shared PLL
+and MAC selectors to 2. Legacy OFDM beacons decoded at 5 MS/s
+in both arms. The slow arm also showed valid 5 MS/s Block Ack
+Request and Block Ack exchanges following the failed HE bursts.
+The two arms differ in the preliminary companion switch as well
+as the final switch reason, so this comparison cannot isolate
+which change is required.
+
+The successful arm yielded HE SU data requests and replies at
+5 MS/s. The receiver-side captures identified complete protected
+HE SU MCS 0 frames in both directions and one complete protected
+HE ER SU MCS 0 frame in each direction, without receive
+bad-FCS indications. All three encrypted pings reached their
+destination and returned a reply. The B210 independently verified
+FCS-valid legacy OFDM ACKs at 5 MS/s addressed to each Raven
+during both HE SU exchanges. The B210 recovered the HE headers
+and ACKs independently. The peer captures and delivered ping
+payloads verified the HE data.
+
+The initial and final baseline pings also passed. The trial used
+a lab-only forced data rate with the beamforming flag off.
+
+A follow-up enabled the existing `mesh_su_txbf` flag on both
+Ravens and repeated the successful calibration. The protected
+HE SU and HE ER SU pings still passed. Both peer debugfs records
+reported `HE not supported`. The captured beacons lacked HE
+capability IEs, and all six protected HE RX records with a
+known TxBF field showed it clear. Turning on the driver flag
+alone did not produce sounding feedback or beamformed data.
+The 5 MHz mac80211 HE advertisement in patch 907 currently
+allows only 5 GHz. The next sounding trial needs opt-in HE
+advertisement at 2.4 GHz on both Ravens.
