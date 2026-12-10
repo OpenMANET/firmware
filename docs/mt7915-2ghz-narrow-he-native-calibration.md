@@ -2255,3 +2255,54 @@ The short passive 2447 MHz capture identified traffic
 from manet06 and yielded no frame attributable to
 manet05. The result does not establish manet05's power
 state.
+
+### Complete 2447 MHz HE SU frames after a 5240 MHz retune
+
+Two monitor interfaces let the MT7915 retain separate
+channel states on its two PHYs. PHY 0 received a native
+5 MHz firmware calibration with one RX path at 2447 MHz.
+PHY 1 then alternated direct 20 MHz calibrations at 5240
+and 5220 MHz using DPD bypass. The 2447 MHz channel
+and transmit vector stayed fixed after the initial PHY 0
+calibration. B210 captures on each RF centre verified
+the waveform independently.
+
+| Last PHY 1 calibration | PHY 0 HE SU and ER SU at 2447 MHz | PHY 0 long HE SU payload |
+| --- | ---: | --- |
+| Before the 5240 MHz switch | 2.5 MS/s | Truncated |
+| 5240 MHz | 5 MS/s | 900 bytes and valid received FCS |
+| 5220 MHz | 2.5 MS/s | First 555 bytes recovered |
+| 5240 MHz repeat | 5 MS/s | 900 bytes and valid received FCS |
+
+Both complete 2447 MHz captures had the expected MAC
+header and all 900 body bytes. Their 10–90% spectral
+power span was about 3.6 MHz, compared with roughly
+1.7 MHz in the slow controls. The first and last
+5240 MHz reference probes on PHY 1 also decoded at
+5 MS/s. The last PHY 0 result was captured before the
+last PHY 1 transmit probe, so the successful calibration
+transfer did not require a 5 GHz transmission. The
+PHY 0 modem, timing pair and PLL/MAC words matched
+among the three retuned treatments.
+
+A second run reproduced 5 MS/s at 2447 MHz after the
+5240 MHz calibration. A new PHY 0 calibration sequence,
+20 MHz followed by native 5 MHz at 2447 MHz, then
+returned both PHYs to 2.5 MS/s, including PHY 1 still
+tuned to 5240 MHz. An immediately repeated request to
+calibrate PHY 1 at the same 5240 MHz centre returned
+success without the earlier DPD calibration sequence
+in the WM trace and left the rate at 2.5 MS/s. In the
+first run an intervening retune to 5220 MHz forced the
+next 5240 MHz calibration and recovered the fast rate.
+This identifies a transmit-clock dependency shared by the
+two PHYs. A production implementation still needs a way
+to maintain that state alongside normal 5 GHz service.
+
+These were broadcast HE action probes. The results
+verify complete 5 MS/s transmission from one MT7915
+at 2.4 GHz. They leave protected delivery, MAC ACKs,
+sounding and beamformed data on the two-Raven mesh
+unverified. Manet06 returned to the boot driver and
+retained onboard management. Manet05 still did not
+answer on its management address.
