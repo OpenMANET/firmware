@@ -2660,3 +2660,65 @@ predates the paired test module. It does not identify
 the originating transaction or establish whether
 the fault is in the driver, the endpoint or its
 PCIe connection.
+
+### Paired unicast with a fixed receive modem on manet05
+
+Manet06 sent unicast probes to an active monitor on
+manet05 and requested a MAC ACK. Manet05's separate
+passive monitor captured each probe, and the B210
+checked the waveform at 2447 MHz. The 20 MHz control
+produced a CRC-valid 900-byte HE SU frame and two
+FCS-valid 20 MS/s legacy OFDM ACKs addressed to
+the probe sender.
+
+In the native 5 MHz treatment, manet06 used the
+transmit-request gate and the companion warm-up.
+Manet05 used its one-path native 5 MHz calibration
+with modem selector 0 held fixed. Manet05 captured
+all three directed probes. The B210 verified the
+900-byte HE SU body and received FCS at 5 MS/s
+and found a 20 MS/s legacy OFDM ACK after that
+frame. It found no 5 MS/s ACK in this treatment.
+After removing manet05's active monitor, all three
+probes still reached its capture monitor, and no
+matching ACK was decoded at 5 MS/s.
+
+The fixed receive setup lets manet05 demodulate
+5 MS/s HE. Narrow acknowledgement also requires
+the transmitter's modem setting for the response.
+The gated test still needs to exercise that
+turnaround on manet05. The fixed-modem
+test does not establish ACK acceptance by the
+transmitter.
+
+### The gated peer sent a 5 MS/s ACK that the sender timed out on
+
+The next paired run warmed each MT7915 independently
+with the same 5240 MHz companion calibration and
+enabled the transmit-request gate on both Ravens.
+Each 2.4 GHz PHY used the native one-path 5 MHz
+firmware calibration under a host HT20 monitor.
+
+Manet05 decoded the 96-byte HE SU unicast probe and
+the B210 detected its FCS-valid 5 MS/s legacy OFDM
+ACK, addressed to manet06's probe sender. Manet06
+reported `MT_TXS0_ACK_TIMEOUT` for the same short
+probe. Manet05 did not capture the other two probes
+in this treatment. The B210 verified the full
+900-byte transmitted HE SU body and FCS
+independently of the peer capture.
+
+Removing manet05's active monitor yielded three
+received probes with no matching ACK at either
+20 or 5 MS/s. Manet06 reported an ACK timeout for
+both HE SU probes in that control. The trace did
+not report a transmit result for the short HE ER
+SU probe in either treatment.
+
+The host HT20 definition means the existing driver
+patch that scales the OFDM CCA and PLCP response
+timeouts for a 5 MHz chandef does not automatically
+apply in this setup. The capture verifies an ACK on
+air between the Ravens. It does not establish that
+the sender can consume that ACK with the tested
+timer configuration.
