@@ -872,3 +872,10 @@ setup with one receive path and modem selector 6. This
 establishes that the slower transmitter can finish a short
 HE SU packet even though the 900-byte packet is cut off. The
 receiver in this check was the B210 with offline decoding.
+
+The matching 96-byte HE ER SU probes also decoded with their
+original valid frame checksums, at 5 MS/s on 5240 MHz and at
+2.5 MS/s on 2447 MHz. Those captures were classified as HE ER
+SU by their repeated HE-SIG-A symbols and valid HE-SIG-A CRC
+before payload recovery. Both HE formats can therefore carry
+a complete short packet at the existing 2.4 GHz transmit clock.
