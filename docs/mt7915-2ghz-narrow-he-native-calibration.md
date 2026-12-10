@@ -3350,3 +3350,17 @@ and can depend on the channel. It does not identify whether
 the transmitter accepted the matrix or used it for a data
 PPDU. Valid reverse-direction feedback is confirmed. Reverse
 5 MHz data still requires over-the-air TxBF verification.
+
+Manet05 rebooted again while the B210 captures were being
+reanalyzed offline. The new ramoops record shows the same
+ARM64 asynchronous SError code and MT7915 stack offsets as an
+earlier reboot, this time at 82.492 seconds of uptime. The
+boot module's symbol layout matches the offsets in the trace.
+Its recorded return address is immediately after the primary
+interrupt tasklet's interrupt-source read. The asynchronous
+exception prevents assigning the fault to an exact PCIe
+transaction from that stack alone. The boot configuration
+enumerated one MT7915 PCIe endpoint. The tested configuration
+does not have a second host-interface endpoint. Management
+through manet06 worked after the reboot and was used to
+restore the temporary onboard Wi-Fi connection.
