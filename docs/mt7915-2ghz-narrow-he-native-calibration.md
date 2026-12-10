@@ -3718,3 +3718,36 @@ therefore do not carry over to most two-column reports
 captured at 5 MHz. The earlier sweep used different
 sounding timing and uneven numbers of reports from each
 radio, which limits comparisons between directions.
+
+### Receive-chain telemetry in the protected peer captures
+
+A comparison of the original and swapped-MAC captures
+checked the per-chain RCPI that the MT7915 supplies in its
+receive vector. The driver decodes an 8-bit RCPI of
+`0xff` as +17 dBm and exports it as a chain reading if the
+host antenna mask still lists that chain. The repeated
++17 dBm values in these captures indicate an unavailable
+chain measurement. The HE radiotap NSTS field was one
+for all protected data in this comparison.
+
+| Test | Receiver | TxBF | Frames | RX0 median (dBm) | RX1 median (dBm) | Unavailable RX1 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| HE20, original MACs | manet05 | 0 | 38 | -25 | -47 | 0 |
+| HE20, original MACs | manet06 | 1 | 14 | -27 | -28 | 0 |
+| HE20, swapped MACs | manet05 | 0 | 26 | -25 | -47 | 0 |
+| HE20, swapped MACs | manet06 | 1 | 13 | -27 | -28 | 0 |
+| 5 MHz, swapped MACs | manet05 | 0 | 18 | -30 | unavailable | 18 |
+| 5 MHz, swapped MACs | manet06 | 0 | 14 | -42 | unavailable | 14 |
+| 5 MHz, earlier integrated run | manet05 | 0 | 16 | -29 | unavailable | 16 |
+| 5 MHz, earlier integrated run | manet06 | 0 | 4 | -32.5 | -33 on one frame | 3 |
+| 5 MHz, earlier integrated run | manet06 | 1 | 6 | -29.5 | -30 | 0 |
+
+In the earlier 5 MHz run, manet06 also recorded valid
+second-chain levels on some beacons and NDP announcements.
+That makes the variation visible outside protected HE data.
+The receive vector records a measurement for an individual
+frame and does not show whether firmware enabled the
+second chain continuously. The association with TxBF
+therefore gives a measurable condition for a follow-up
+experiment, without establishing which condition caused
+the other.
