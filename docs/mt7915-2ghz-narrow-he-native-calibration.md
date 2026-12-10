@@ -702,3 +702,49 @@ writes provided no quarter-rate 2.4 GHz HE candidate.
 Both Ravens resumed the authorized 2447 MHz 5 MHz HT STBC mesh.
 Three reciprocal 900-byte pings passed in each direction, and
 the independent management links remained up.
+
+## RF register 0x0a1c and repeated channel setup
+
+An RF test on manet06 varied only bits [1:0] of MCU RF access
+offset `0x0a1c`. The driver queried and changed the register
+with the transmitter idle, verified readbacks before and after
+each capture, and restored the starting values. This kept the
+RF access commands out of the captures.
+
+At 2447 MHz, changing either chain alone to value 2 left the
+continuous narrow HE SU comb at 128 samples in the 20 MS/s
+capture. Chain 0 values 0 and 3 also gave 128 samples. Setting
+both chains to 2 gave no sustained HE comb in two captures.
+The same change left the ordinary HE and narrow HT periods
+at 16 and 64 samples, respectively. At 5240 MHz, setting the
+two transmit chains to value 1 kept the narrow HE SU and HT
+periods at 64 samples and the ordinary HE period at 16 samples.
+
+A normal packet test used the stock WM's 5 MHz channel setup
+with one receive path at 2447 MHz and forced modem selector 6.
+It sent 96-byte HE SU and HE ER SU probes and a 900-byte HE SU
+probe per setting. With both RF fields at value 2, all three
+headers decoded at 2.5 MS/s and the readbacks still held 2.
+Across the full sweep and the channel-switch repeat, 30 of 30
+target headers had valid HE-SIG-A CRC at 2.5 MS/s, with zero at
+5 MS/s. The missing continuous comb did not carry over to
+packet transmission.
+
+The first 900-byte probe after module startup occupied about
+4.68 ms of the 7.328 ms indicated by its L-SIG at 2.5 MS/s.
+After deleting and recreating the monitor interface with the
+same 5 MHz request, the long probe occupied about 1.93 ms.
+The closing control with no RF writes showed the shorter
+duration as well. In a separate run, explicitly setting 20 MHz
+and then 5 MHz after recreating the interface recovered about
+4.68 ms in both controls and with both RF fields set to 2.
+The WM trace confirmed the final channel 8 switch with
+`BW[5]` and `RxPath[1]`. In one capture, energy persisted
+past the end of the HE burst about 7 MHz below the test
+center. The reported duration follows the in-band burst.
+The retune recovered the original cutoff and the eighth-rate
+HE symbol clock persisted.
+
+Both Ravens rejoined the protected 2447 MHz 5 MHz HT STBC
+mesh. Three 900-byte pings passed in each direction and
+independent management remained reachable.
