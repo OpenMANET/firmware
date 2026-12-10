@@ -1377,3 +1377,90 @@ snapshots with the added records. Compare the
 and 5240 MHz retunes before attributing the rate
 difference to this path. No device readbacks for these
 registers have been captured yet.
+
+### Temporary access through the mesh
+
+The independent management addresses for both Ravens
+remained unreachable. The workstation joined manet03
+using the spare Wi-Fi adapter and kept its internet route
+on the primary Wi-Fi adapter. Manet06's mesh address
+answered two ICMP probes and offered the SSH host key
+already recorded for both of its addresses. Subsequent
+SSH sessions through manet03 and manet04 timed out.
+SSH forwarding directly from manet03 also timed out
+during the banner exchange.
+
+On manet03, the B.A.T.M.A.N. originator table selected
+manet05's `wlh0` as the next hop for both Ravens' MT7915
+mesh interfaces. The recorded last-seen times for both
+originators advanced past 80 seconds, refreshed to about
+3 seconds, and then advanced past 41 seconds. Manet04
+remained visible in each snapshot. Two B.A.T.M.A.N.
+echo probes from manet03 to manet06 timed out. This path
+also crosses the MT7915 on manet06, so a monitor-mode
+retune or driver reload requires another management path.
+
+The workstation's spare USB Ethernet adapter accumulated
+receive errors without delivering packets. The alternate
+NCM configuration failed with a USB protocol error. The
+USB port was reset and the original ECM configuration
+returned, but the adapter still delivered no packets.
+During a brief SSH window, manet06 reported its onboard
+`wlan0` disconnected, with no IPv4 address. Its onboard
+management association and bench address were restored.
+The firewall then rejected SSH while the device answered
+ARP. A runtime rule scoped to TCP port 22 on the onboard
+interface and the workstation's bench address restored
+direct SSH. The internet route stayed on the primary
+workstation Wi-Fi throughout. Manet05's independent
+management address remained unreachable.
+
+### Live readbacks after restoring manet06 management
+
+The stock ROM patch's callback slot `0xe00219bc` contained
+`0xe00199d0` in all four captures. The registers at
+`0x83027a48`, `0x83027a50`, `0x83037a48` and `0x83037a50`
+all read zero after retune and before and after transmission
+at 5220 and 5240 MHz. The corresponding 2.4 GHz registers
+at offsets `0x7a40` and `0x7a44` also read zero on both
+chains at 2447 MHz. These readings show that the settled
+state at those addresses is identical across the controls.
+The live representative frequency table includes 2442 MHz,
+5200 MHz and 5310 MHz. It contains neither 5220 nor 5240 MHz.
+
+The synthesizer carrier words matched the ROM predictions
+except for bit 31 of the first word, which was clear in
+every settled read. The word read `0x06866666` at 5220 MHz,
+`0x068ccccd` at 5240 MHz and `0x05191111` at native
+2447 MHz. The second and third words and the six native
+2.4 GHz table writes matched exactly. At 5 GHz the only
+other observed change in these snapshots was in the low
+bits of selector 3's RF `0x0d7c` status register. Those
+bits also changed within each centre, and both controls
+read `0x403b0001` immediately before one transmission.
+Neither this status nor the newly sampled calibration
+registers identified a clock setting that tracks the rate.
+
+| RF centre and run | HE SU 900-byte probe header | B210 samples per HE data symbol |
+| --- | --- | --- |
+| 5220 MHz | 2.5 MS/s | 2,176 |
+| 5240 MHz | 5 MS/s | 1,088 |
+| 5220 MHz repeat | 2.5 MS/s | 2,176 |
+| Native 2447 MHz, one RX path, repeat | 2.5 MS/s | 2,176 |
+
+The B210 recovered CRC-valid HE SU and HE ER SU headers
+at each centre, and cyclic-prefix correlation from the
+900-byte HE SU probes independently confirmed the symbol
+periods. The first 2447 MHz capture started too late to
+classify all frames reliably. The repeat reused the
+management SSH session, and all three target headers
+decoded at 2.5 MS/s. No quarter-rate 2.4 GHz frame,
+authenticated HE data exchange or sounding was verified
+in these captures.
+
+Both runs returned manet06 to its boot module and original
+wireless configuration. Before and after the runs its mesh
+interface reported a 40 MHz configuration centred at
+2437 MHz with 2447 MHz primary. The native 5 MHz test was
+performed on the temporary monitor interface. Direct
+onboard management worked after both runs.
