@@ -3077,3 +3077,42 @@ HE feedback throughout, but the applied eBF counters stayed at zero
 and all received protected HE frames with a known TxBF field showed
 it clear. This descriptor test did not establish use of a steering
 matrix on the 5 MHz channel.
+
+### Firmware rate control applies explicit beamforming to protected 5 MHz HE data
+
+The next lab driver let negotiated HE peers on the 2447 MHz
+mesh use normal firmware rate control instead of the quarter-rate
+legacy-rate override. The trial used the same one-path native
+calibration, companion warm-up, HE capability advertisement and
+SIFS field of 40. The HT STBC override was disabled in this trial.
+Both peers remained authorized in the protected SAE mesh.
+
+The B210 independently decoded a protected traffic exchange as
+5 MS/s HE SU. It saw an MCS 11 header with TxBF clear and an MCS 9
+header with TxBF set. The receiver capture on manet06 contained
+11 complete protected HE data frames from manet05 with TxBF set
+and no bad-FCS indication. Manet05's receiver captured 11 valid
+protected HE data frames from manet06 with TxBF clear. Both
+directions passed five 900-byte pings, and a separate ping passed
+during the B210 capture. Hardware received-HE-feedback counters
+increased by 24 on manet05 and 28 on manet06 in the automatic-rate
+arm. Their applied eBF counters increased by 16 and 15,
+respectively. The receiver-side evidence identifies manet05 as
+a beamformer for the captured protected traffic. The manet06
+counter does not identify which packets it beamformed.
+
+A second arm restricted HE data rates to one spatial stream and
+MCS 0–2. The B210 recovered a 5 MS/s MCS 1 HE SU header with
+TxBF set. Manet06 recorded nine protected HE frames from
+manet05 with TxBF set and no bad-FCS indication. Both directions
+again passed all five pings. Forcing HE SU MCS 0 in the transmit
+descriptor gave zero additional eBF counts and clear TxBF bits
+in both receive captures, while the protected pings still passed.
+
+This was an experimental driver and calibration sequence.
+Manet05 rebooted with an asynchronous SError after the captures.
+Its crash trace interrupted the MT76 interrupt-mask path. It
+returned on HaLow, and the temporary onboard Wi-Fi management
+session was restored and verified. Manet06 remained reachable
+over its onboard Wi-Fi. Both devices were back on their boot
+drivers after the test.
