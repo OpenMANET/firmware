@@ -2569,3 +2569,42 @@ peer. It did not exercise a MAC ACK, authenticated
 boot radios and retained separate management.
 Manet05 appeared in the mesh neighbor table but its
 independent SSH address did not respond.
+
+### Hardware ACKs for unicast quarter-rate HE SU
+
+Manet06 used a passive capture monitor and a separate
+active monitor on the same 2447 MHz PHY. The active
+monitor owned the unicast destination address. The B210
+replayed 900-byte HE SU frames with a verified received
+FCS at each stimulus rate, and opened short receive
+windows spanning the expected hardware response.
+The 5 MS/s tests used native 5 MHz calibration, the
+5240 MHz companion warm-up and the existing
+transmit-request gate.
+
+| B210 stimulus | B210 RX port | Exact frames received by Raven out of 8 | FCS-valid hardware ACKs | ACK waveform |
+| --- | --- | ---: | ---: | --- |
+| HE20 unicast | RX2 | 3 | 3 | 20 MS/s legacy OFDM |
+| HE20 unicast | TX/RX | 6 | 6 | 20 MS/s legacy OFDM |
+| 5 MS/s HE SU unicast | RX2 | 4 | 4 | 5 MS/s legacy OFDM |
+| 5 MS/s HE SU unicast | TX/RX | 6 | 6 | 5 MS/s legacy OFDM |
+| 5 MS/s HE SU broadcast | RX2 | 4 | 0 | No ACK decoded |
+
+The receiver captures matched all 924 bytes of the
+transmitted MAC header and action body, with the
+FCS stripped. Each decoded ACK passed its received
+FCS, addressed the probe source and fell into a
+distinct replay window. The ACK long-training field
+landed about 64–109 microseconds after the nominal
+end of the 5 MS/s probe and about 33 microseconds
+after the nominal HE20 probe end. These offsets locate
+the ACKs relative to the stimulus schedule. They are
+not a measurement of SIFS at the antenna.
+
+This demonstrates hardware receive-to-ACK turnaround
+with 5 MHz HE SU on one Raven. It leaves acceptance
+of the ACK by another MT7915 sender, protected mesh
+delivery, sounding and beamformed data unverified.
+Manet06 returned to the boot driver and remained
+reachable over independent management. Manet05's
+independent SSH address did not respond.
