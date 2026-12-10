@@ -1,0 +1,19 @@
+Subject: [PATCH] wifi: mt76: mt7915: restore quarter-rate HE receive paths
+
+Keep the native 5 MHz calibration on one RX path for the stock
+firmware CSD table. Restore the configured receive mask with the
+20 MHz SET_RX_PATH request before the companion PHY recovers the
+shared transmit clock and the host programs quarter-rate timing.
+
+--- a/mt7915/mcu.c
++++ b/mt7915/mcu.c
+@@ -2924,6 +2924,9 @@
+ 		ret = mt7915_mcu_send_chan_info(phy, cmd,
+ 					      phy->mt76->chandef.chan->hw_value,
+ 					      true);
++	/* Restore the configured RX mask before recovering the shared clock. */
++	if (!ret)
++		ret = mt7915_mcu_set_chan_info(phy, MCU_EXT_CMD(SET_RX_PATH));
+ 	if (!ret)
+ 		ret = mt7915_mcu_send_chan_info(reference, cmd, 48, false);
+ 	if (ret)

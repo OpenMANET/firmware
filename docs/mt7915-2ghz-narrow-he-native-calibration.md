@@ -3124,9 +3124,11 @@ The firmware patches add the MT7915 module option
 `mesh_qr_stbc=0` on both Ravens for explicit beamforming.
 The mode requires a dedicated monitor on the companion PHY
 at 5240 MHz and 20 MHz before the 2447 MHz, 5 MHz mesh starts.
-The driver performs the 5220 MHz, native one-RX-path 2447 MHz,
-and 5240 MHz calibration sequence, programs the quarter-rate
-SIFS and lets firmware select rates for negotiated HE peers.
+The driver performs the 5220 MHz and native one-RX-path
+2447 MHz calibrations, restores the configured receive mask
+and finishes with the 5240 MHz companion calibration. It
+then programs the quarter-rate timing and lets firmware
+select rates for negotiated HE peers.
 Use `mesh_qr_he_2ghz=0` and `mesh_qr_stbc=1` for the
 existing 2.4 GHz, 5 MHz HT STBC configuration.
 
@@ -4433,3 +4435,75 @@ and restoring the HE transmit clock.
 Both Ravens returned to their boot drivers and separate
 management connections. Their regular mesh passed pings
 in both directions after restoration.
+
+### Restoring the receive mask during initial channel setup
+
+After the late RX-path change in the preceding test, a
+second run tried removing and reopening the mesh peering
+without changing the channel or interface indices. Packet
+delivery initially recovered to 35/120 from manet06 and
+44/120 from manet05 after the companion clock refresh.
+Both Ravens then reported a peer disconnection. The
+receivers decoded SAE Commit and Confirm frames and
+mesh Peering Close frames. The originating monitors
+recorded transmission attempts for Peering Open frames,
+but the opposite monitors decoded no Peering Open.
+Only one side reported authorized when the retry ended.
+No protected UDP datagrams arrived in either direction
+after peer removal.
+
+The branch moves the RX-path request into initial
+channel setup. The native 2447 MHz channel switch still
+uses one receive path, matching the stock firmware's
+5 MHz calibration table. The ensuing 20 MHz
+`SET_RX_PATH` request sets the configured receive mask.
+The driver then sends the final 5240 MHz companion
+switch to restore the shared transmit clock and applies
+the host quarter-rate settings before SAE begins.
+The request is scoped to the opt-in 2447 MHz, 5 MHz
+HE calibration routine.
+
+The first test of this ordering delivered all 120 protected
+datagrams in each direction. The B210 decoded 291 HE SU
+data headers at 5 MS/s with TxBF set. Valid Block Ack
+bitmaps covered all 120 beamformed sequences received
+by each peer.
+
+The production patch was rebuilt without the test logging.
+Both Ravens used the matching branch modules, with STBC
+off for the 2.4 GHz HE mesh. The first run loaded the full
+wireless stack. The second formed a fresh protected mesh
+after reloading the radio modules with cfg80211 resident.
+
+| Initialization | Sender | UDP datagrams delivered | Peer beamformed HE data sequences covered by B210 Block Ack | B210 HE data headers with TxBF set |
+| --- | --- | ---: | ---: | ---: |
+| Full branch stack | manet06 | 117/120 | 116 | 166/166 |
+| Full branch stack | manet05 | 118/120 | 120 | 150/150 |
+| Radio-only reload | manet06 | 120/120 | 120 | 148/148 |
+| Radio-only reload | manet05 | 120/120 | 120 | 160/160 |
+
+The data headers were decoded at 5 MS/s and include retries.
+All 476 peer-confirmed beamformed HE sequences were covered
+by FCS-validated Block Ack bitmaps. The full-stack run
+also had four peer sequences outside the set of confirmed
+beamformed HE data. Receive monitors reported a valid
+second-chain measurement in both directions. Across the
+four capture windows the B210 matched 64 feedback reports
+to announcements and intervening CRC-valid HE NDP headers.
+
+The same production modules passed these protected-mesh
+controls. The peer monitors provide the HE20 and 5 GHz
+frame evidence. The B210 independently decoded 119 valid
+HT-SIG headers at 5 MS/s with MCS 0 and STBC set in the
+sampled 2.4 GHz HT control.
+
+| Control | Delivered manet06 to manet05 | Delivered manet05 to manet06 | Peer data |
+| --- | ---: | ---: | --- |
+| 2447 MHz, 5 MHz HT STBC | 120/120 | 120/120 | HT MCS 0 |
+| 2447 MHz, 20 MHz HE | 119/120 | 114/120 | Protected HE with both peers authorized |
+| 5240 MHz, 5 MHz HE beamforming | 120/120 | 120/120 | Protected HE with TxBF set in both directions |
+
+Both Ravens returned to their boot drivers. Direct
+management was reachable over wired Ethernet on manet05
+and onboard Wi-Fi on manet06. Their ordinary mesh passed
+three pings in each direction after the test.
