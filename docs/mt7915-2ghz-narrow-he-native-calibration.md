@@ -1165,3 +1165,58 @@ All register and waveform tests used the MT7915 on manet06
 with separate onboard management. The stock driver, boot
 mesh and access point returned after the last run. The
 protected 5 MHz mesh link and sounding remain unverified.
+
+## RF-chip access and live WM centre state
+
+The WM calibration code calls RF read and write callbacks
+through slots at `0x0001e0b0` and `0x0001e0b4`. Tracing
+those calls identified 23 offsets read and written by the
+firmware. The bench read those offsets and five previously
+used offsets on all four RF paths. All 112 readbacks matched
+between 5220 and 5240 MHz over two passes before and after
+packet transmission. The B210 still measured 2.5 and 5 MS/s,
+respectively. [mt76 RF register access](https://code.googlesource.com/linux/torvalds/linux/+/dab01c597f6bd40e0efe7da967b8374ca1971b79/drivers/net/wireless/mediatek/mt76/mt7915/mcu.c#4175)
+
+RF offsets `0x0c18` and `0x0c1c` differed between the 2.4 GHz
+and 5 GHz path setups. The masked writes in the WM code
+select bits [17:14] and [13:10], respectively. At 2447 MHz,
+copying either field independently from the corresponding
+5240 MHz transmit path left every classified target header
+at 2.5 MS/s. Four passed CRC with the first field changed and
+three with the second. After changing both, no target header
+passed CRC. The two long captures did contain candidates at
+2,176 samples per data symbol with cyclic prefix correlation
+of 0.997, which does not establish frame identity. Copying
+both fields from 2447 to 5240 MHz preserved the 5 MS/s
+headers in the reverse test. All masked writes read back
+after transmission.
+
+The host could read the WM's live channel-calibration state
+through the driver's PCI register remap. Two words from the
+known CSD table matched the stock image. The centre-frequency
+word at `0xe00d310c` read 2437000 on the boot mesh, whose
+configured centre is 2437 MHz. In two passes each at 5220
+and 5240 MHz, it reported the actual centre in kHz and was
+the only difference in 29 sampled words from the calibration
+state. Both 5 GHz states logged RF group 2, synthesizer index
+1, the same DPD mode and a 40 MHz crystal.
+
+After calibration, the bench exchanged only the live WM
+centre-frequency word, without issuing another channel
+command. The writes stayed in place throughout capture. The
+5220 MHz setup still transmitted at 5220 MHz and yielded
+three target headers at 2.5 MS/s. The 5240 MHz setup still
+transmitted at 5240 MHz and yielded two target headers at
+5 MS/s. The 900-byte probes had 2,176 and 1,088 B210 samples
+per data symbol, respectively. At 5240 MHz, the complete
+900-byte payload matched and passed the received FCS check.
+The measured signal centres
+remained within 0.2 MHz of the original receiver tune.
+The bench restored and verified the WM word after each run.
+The retained centre word alone therefore does not select the
+transmit clock after channel calibration.
+
+The stock driver, boot radio configuration and separate
+management path on manet06 were verified after the tests.
+These results cover single-radio transmissions. Protected
+5 MHz mesh delivery and sounding were still unverified.
