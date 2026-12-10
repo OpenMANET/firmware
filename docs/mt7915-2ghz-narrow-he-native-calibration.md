@@ -1974,3 +1974,50 @@ expected full burst under either calibration width.
 The lab module was removed and manet06's onboard
 management remained reachable. Manet05 did not
 answer on its independent management address.
+
+### PHY clock registers during direct switches
+
+The stock WM code around `0xe0062616` sets or clears
+`0x830a3000[16]` according to calibration context bytes.
+It also checks the context word at offset 8 against
+2407000 and selects a corresponding set of baseband
+and RF writes. None of the previous fast direct-switch
+PC traces sampled this routine. The stock patch elsewhere
+writes the adjacent PLL profile word and per-band PHY
+clock override controls.
+
+The vendor `wf_phyrx_ctrl.h` describes the PHY system
+control, stream map, manual clock controls and three
+down-sampling tables at corresponding offsets. The table
+fields select half-rate or maximum speed per entry.
+Using the addresses corresponding to those offsets in
+the WM's `0x830a3000` register block, the bench added
+read-only samples of the following words.
+
+| Register | Value during 5220, 5240 and 2447 MHz switches |
+| --- | --- |
+| `0x830a3004` | `0x08cc5410` |
+| `0x830a3008`, `0x830a300c` | zero |
+| `0x830a3010`, `0x830a3014` | zero, `0x00000002` |
+| `0x830a3050`, `0x830a3054` | zero |
+| `0x830a5000`, `0x830a5004` | `0x00000080`, zero |
+| `0x830a5010`, `0x830a5014` | zero |
+
+Each row held the same value in all four direct 5 GHz
+retunes and the native 2447 MHz DPD-bypass retune.
+Samples were about 264 to 272 microseconds apart. The
+baseband writes already identified in the fast trace
+were visible. A late write to `0x820f3080` changed
+`0xf0007300` to `0xf0007000` in both 5 GHz controls.
+At 2447 MHz the corresponding `0x820e3080` word made
+the same change in the sweep where MAC clock bit 3
+came on. The readback shows the clock-table values
+in use during these retunes. A forced table entry or
+a different internal table index was outside this test.
+
+The B210 recovered both HE formats after each retune
+in both read-only runs. It measured 2.5 MS/s at 5220
+and 2447 MHz and 5 MS/s at 5240 MHz. Manet06's onboard
+management and the workstation's internet route remained
+reachable after the lab driver was removed. Manet05's
+independent address did not answer.
