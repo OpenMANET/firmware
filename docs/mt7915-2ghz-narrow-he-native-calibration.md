@@ -2306,3 +2306,39 @@ sounding and beamformed data on the two-Raven mesh
 unverified. Manet06 returned to the boot driver and
 retained onboard management. Manet05 still did not
 answer on its management address.
+
+### Same-channel calibration restores the shared transmit clock
+
+The companion PHY stayed on channel 48 at 5240 MHz
+and 20 MHz for this test. The PHY 0 calibration sequence
+at 2447 MHz returned the narrow HE waveform from 5 to
+2.5 MS/s. The lab then tried three ways to make the WM run
+the 5240 MHz calibration again, with a fresh PHY 0
+calibration sequence before each attempt.
+
+| Request on PHY 1 at 5240 MHz | RX paths | WM DPD mode | 2447 MHz result |
+| --- | ---: | ---: | --- |
+| `SET_RX_PATH` | 1 | 0 | 5 MS/s, 900 bytes and valid received FCS |
+| Normal `CHANNEL_SWITCH` | 2 | 0 | 5 MS/s, 900 bytes and valid received FCS |
+| Normal `CHANNEL_SWITCH` | 1 | 0 | 5 MS/s, 900 bytes and valid received FCS |
+
+The WM logged 20 MHz calibration at 5240 MHz for each
+request. Commands took about 0.36 to 0.42 seconds to
+return. The first full-rate PHY 0 control and the last
+PHY 1 control also decoded both HE formats at 5 MS/s.
+The last PHY 1 long probe recovered all 900 payload
+bytes with a valid FCS.
+
+The two-RX-path normal switch re-established the fast
+clock without moving the companion centre or changing
+its configured RX path count. It avoids the intervening
+5220 MHz hop used to force another DPD-bypass
+calibration. The test did not measure the effect of the
+normal calibration interval on active 5 GHz traffic or
+show that the fast state persists on another 5 GHz
+centre. It used monitor interfaces and adds no shipping
+driver change.
+
+Manet06's independent management and the workstation
+internet route remained reachable. Manet05 did not
+answer on its independent address.
