@@ -1795,3 +1795,53 @@ reference for narrower measurements of the clock controls.
 Manet06 was reachable on its onboard management interface
 after the lab driver was removed. Manet05's independent
 management address remained unreachable.
+
+### Timing of the clock and coefficient writes
+
+A 32-register snapshot reduced the median sweep interval to
+272 to 282 microseconds across the four direct 5 GHz
+switches. The path 3 coefficient word at `0x830376bc`
+cleared and returned to `0x00013fff` after 2.42 to
+2.55 ms in all four runs. The adjacent window's final word
+at `0x830377d8` also cleared and returned to its original
+value. The trace confirms that the previous broad sweep
+started while this table was already cleared.
+
+Only five addresses changed in the narrower 5 GHz traces.
+Besides the two coefficient markers, the two per-chain
+DFE words at `0x8302d0ac` and `0x8303d0ac` and the timing
+pair at `0x83096010` took their known centre-specific
+values. These changes appeared in the same sweep as the
+first marker clear or in the following sweep. The other
+27 monitored values stayed constant, including the MAC
+clock word at `0x820b00a0`, the PHY PLL word at `0x830a3000`
+and the modem word at `0x83091000`. The sweep reads are
+sequential and cannot establish the exact ordering or detect
+changes between consecutive reads of a register.
+
+The B210 recovered all expected HE SU and HE ER SU
+headers after those switches at 2.5 MS/s for 5220 MHz
+and 5 MS/s for 5240 MHz. Earlier swaps of the three
+centre-specific words, together with the companion
+frequency field, left that rate split in place.
+
+The stock 2.4 GHz width transition used the monitor
+interface to change from 20 to 5 MHz at 2447 MHz. The WM
+also calibrated at 2412 MHz during the interface change.
+The fast trace saw repeated PHY calibration pulses and
+intermediate DFE and timing writes. In the first run,
+`0x83086010` moved from `0x029e029e` through
+`0x02a702a7` to `0x00a700a7`. The MAC clock selection
+reached `0x0000000a` near the end of the transition. The
+WM confirmed native 5 MHz calibration with one RX path,
+and the B210 recovered both HE formats at 2.5 MS/s.
+The second sampling window ended while the intermediate
+state was still active, although the WM later recorded
+the expected one-RX-path calibration. Its IQ capture did
+not yield a target header. A direct native 5 MHz request
+would isolate the target calibration from the intervening
+20 MHz operations.
+
+Manet06's onboard management and the workstation's
+internet route answered after the trials. Manet05's
+independent address remained unavailable.
