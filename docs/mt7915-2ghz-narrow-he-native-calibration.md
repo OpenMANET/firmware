@@ -4272,3 +4272,57 @@ module was built, while these RF tests used the
 shipped cfg80211 and the compatibility bit. Both
 Ravens returned to their boot drivers and separate
 management paths after the tests.
+
+### Loading the full branch stack on both Ravens
+
+Wired management stayed available on manet05.
+Manet06 reconnected its onboard management after
+each cfg80211 swap, before starting the 5 MHz test.
+The loader quiesced the BATMAN hard interfaces and
+wireless services before removing the wireless module
+stack. The new cfg80211 module required the matching
+kernel rfkill module. The boot cfg80211 did not use
+that dependency. Both Ravens loaded hash-verified
+branch cfg80211, mac80211 and MT7915 modules in the
+first two runs. There was no compatibility change
+in either exact run.
+
+All four runs kept `mesh_qr_stbc=0`, opted in to
+HE SU beamforming, and delivered all seven warm-up
+pings each way before the UDP bursts. The first two
+runs reversed the order in which the wireless stacks
+were loaded. The final two used the same MT7915 build
+with the combined 5/10 MHz flag added, first with the
+branch cfg80211 and then with the boot cfg80211. All
+four went through the same full wireless-stack reload.
+
+| Configuration | Delivered from manet06 / manet05 | Peer HE frames with TxBF set | B210 data headers with TxBF set |
+| --- | ---: | ---: | ---: |
+| Exact branch, manet05 loaded first | 117/120 and 119/120 | 0/240 | 0/294 |
+| Exact branch, manet06 loaded first | 120/120 and 120/120 | 0/240 | 0/323 |
+| Branch cfg80211, combined-width bit | 120/120 and 120/120 | 0/240 | 0/295 |
+| Boot cfg80211, combined-width bit | 120/120 and 118/120 | 0/235 | 0/303 |
+
+The B210 captured 29 feedback reports paired with
+announcements and HE NDPs in the first exact run.
+Its FCS-validated Block Ack bitmaps covered 107
+captured sequences from manet06 and 120 from manet05.
+Both hardware station records still showed the HE
+beamforming flag with PFMU index 0. The first run
+therefore verifies protected HE delivery, feedback and
+ACKs on the full stack, with TxBF clear during data.
+
+The result persisted with both cfg80211 versions and
+either setting of the combined-width bit. Earlier
+successful runs kept the boot cfg80211 resident during
+the radio-module swap. This narrows the difference to
+another part of the reload or initialization sequence.
+A controlled comparison can keep branch cfg80211
+resident while loading MT7915 again.
+
+The final restore brought back the boot drivers and
+both independent management links. The BATMAN hard
+interfaces also needed reactivation after the explicit
+shutdown used for the module swap. The Ravens peered
+again on their regular mesh and passed pings between
+the management bridge addresses.
