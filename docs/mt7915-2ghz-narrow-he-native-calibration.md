@@ -3294,3 +3294,59 @@ records for the matching MAC sequences also showed TxBF clear.
 This changed the configured power and the transmitter's reported
 power fields. It did not establish a calibrated attenuation
 sweep or recover reverse-direction TxBF.
+
+### Over-the-air HE compressed feedback
+
+A second pass over the saved B210 IQ captures decoded complete
+HE Compressed Beamforming/CQI reports. The responses used legacy
+OFDM at the tested sample rate and passed the MPDU FCS check.
+Each report in the following counts matched an earlier HE NDPA
+by the reversed transmitter and receiver addresses and the
+six-bit sounding dialog token. A CRC-valid HE SU header with
+L-SIG length 22 fell between each matched announcement and
+report. The HE-SIG-A NSTS field was 1 in all decoded NDPs from
+the integrated-pair, isolation, transmit-status and HE20 cases.
+That value represents two space-time streams.
+
+| B210 capture set | Reports to manet05 | Reports to manet06 |
+| --- | ---: | ---: |
+| 5 MHz, integrated pair | 1 | 2 |
+| 5 MHz, isolated traffic | 5 | 3 |
+| 5 MHz, per-packet TX status | 3 | 2 |
+| 5 MHz, PHY transmit-power sweep | 1 | 2 |
+| 5 MHz, beamforming disabled | 0 | 0 |
+| HE20 per-packet TX status | 4 | 4 |
+
+The corresponding 5 MHz NDPA-to-report preamble intervals were
+384–404 microseconds. The HE20 control measured 120–121
+microseconds. These are relative sample times scaled to the
+capture rate. They include the announcement, the NDP and the
+interframe gaps.
+
+Reprocessing the earlier SIFS A/B/A captures recovered 4, 29,
+24 and 5 matched reports across the two directions for the
+opening SIFS 10, SIFS 40, SIFS 90 and closing SIFS 10 arms,
+respectively. These counts are limited to the B210's capture
+windows. They independently verify feedback on air as well as
+the improvement observed in the MT7915 counters.
+
+The report header described two rows in these runs. In the
+integrated capture set, every report addressed to manet06
+described one column. The first integrated run captured a
+two-column report addressed to manet05 and separate TxBF-set
+protected HE traffic from manet05. Both peers returned
+two-column reports in the HE20 control. The earlier SIFS 40
+and 90 captures contained 21 two-column reports addressed to
+manet06. This shows the reverse sounding path can carry
+two-column reports at quarter rate.
+
+The compressed angle data also varied. Within the 5 MHz
+per-packet TX-status captures, the most frequent angle pair
+occupied 35–42 of the 64 carrier groups in each report to
+manet05 and 57–61 groups in each report to manet06. In the
+HE20 control, the reports to manet06 used their most frequent
+pair in 21 groups. This is a property of the captured reports
+and can depend on the channel. It does not identify whether
+the transmitter accepted the matrix or used it for a data
+PPDU. Valid reverse-direction feedback is confirmed. Reverse
+5 MHz data still requires over-the-air TxBF verification.
