@@ -3887,3 +3887,39 @@ This run establishes that valid two-column feedback was
 present shortly before an acknowledged reverse burst
 with TxBF clear. It leaves open how firmware selected
 and applied the steering matrix for those data PPDUs.
+
+### Reading the beamforming profile associated with a peer
+
+The MT7915 lower wireless table stores the per-peer
+HE transmit beamforming flag and profile index in
+word 3. The MediaTek MT7915 register definitions name
+these fields `TBF_HE` (bit 31) and `PFMU_IDX`
+(bits 15–8). The diagnostic reads the peer MAC from
+words 0 and 1 to confirm the selected entry, then
+reads words 2 and 3. It checks that the LMAC table
+window is already on group 0 and restores the
+driver's software debugfs register selector afterward.
+It does not write to the hardware table or change
+the hardware group selector.
+
+The first live read used manet06's boot driver on its
+2447 MHz, 40 MHz protected mesh. The authenticated
+manet05 peer was in entry 3. Word 2 was `0x58040001`
+with HE set. Word 3 was `0x0000ffc9`, with `TBF_HE=0`,
+`PFMU_IDX=255`, and ignore-feedback clear. This is a
+baseline without the bench's beamforming opt-in. It
+verifies the address-to-entry lookup and exposes
+whether the hardware table associates a profile with
+a particular station, complementing the earlier
+firmware reads of individual PFMU slots.
+
+Manet05 answered on its private IPv6 address through
+manet06 while its usual IPv4 and IPv6 link-local
+addresses timed out. That route allowed the onboard
+Wi-Fi management address to be restored. The next
+paired setup stopped with `-ENOMEM` in manet05's
+companion-monitor setup before it joined the test mesh.
+Manet06 did establish its local 5 MHz interface.
+Manet05 lost management again before the retry. No
+beamforming-enabled 5 MHz table read was collected
+during this attempt.
