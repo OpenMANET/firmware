@@ -2390,3 +2390,60 @@ centres. These were sequential broadcast probes.
 Protected traffic, concurrent service and the Raven's
 usual 80 MHz configuration still require validation
 before using the sequence in the production driver.
+
+### Shared MAC selector controls the fast-frame transmit deadline
+
+After the 5240 MHz calibration established the fast
+clock, PHY 1 stayed on 5240 MHz, 20 MHz with its modem
+selector cleared for ordinary HE20. PHY 0 stayed at
+2447 MHz with native 5 MHz calibration and modem
+selector 6. The lab changed only the low two bits of
+the shared PLL and MAC selectors between probes.
+Neither PHY was retuned. The 2.4 GHz TMAC watchdog
+held its default value, `0x00000110`.
+
+| PLL selector | MAC selector | 900-byte HE SU airtime | Offline payload check |
+| ---: | ---: | ---: | --- |
+| 2 | 2 | 3.656 ms | All 900 bytes, valid received FCS |
+| 2 | 0 | 1.936 ms | 444 matching bytes out of 453 recovered |
+| 0 | 2 | 3.648 ms | All 900 bytes, valid received FCS |
+| 0 | 0 | 1.928 ms | 437 matching bytes out of 438 recovered |
+| 2 | 2, repeat | 3.656 ms | All 900 bytes, valid received FCS |
+
+Every long probe had a 5 MS/s PHY header and an
+L-SIG-derived airtime of 3.664 ms. Clearing the PLL
+selector did not change the outcome at either MAC
+setting. With the MAC selector cleared, the roughly
+1.94 ms cutoff fits the HE20 airtime of 0.916 ms plus
+the default 1.024 ms watchdog margin. The shared MAC
+selector controls the packet deadline in this test.
+The companion calibration still determines whether
+the quarter-rate waveform is available.
+
+A second run held the PLL selector at zero and
+changed just the watchdog margin with the MAC
+selector at zero. The watchdog remained enabled.
+The final control restored MAC selector 2 and the
+default margin.
+
+| MAC selector | Margin | 900-byte HE SU airtime | Offline payload check |
+| ---: | ---: | ---: | --- |
+| 0 | 1.024 ms | 1.920 ms | 438 matching bytes |
+| 0 | 2.048 ms | 2.952 ms | 716 matching bytes |
+| 0 | 3.072 ms | 3.648 ms | All 900 bytes, valid received FCS |
+| 0 | 1.024 ms, repeat | 1.944 ms | 452 matching bytes out of 453 recovered |
+| 2 | 1.024 ms | 3.656 ms | All 900 bytes, valid received FCS |
+
+The longer watchdog margin restored the full 900-byte
+frame with both shared selectors cleared. This confirms
+that the MAC selector's effect on these probe payloads
+is through the transmit deadline. Extending the bench
+watchdog is a diagnostic. These broadcast probes do
+not establish ACK handling, retries or protected mesh
+delivery under either setting.
+
+Manet06 returned to its boot radio configuration after
+both runs and remained independently reachable.
+Manet05 appeared in the boot mesh neighbor table but
+could not be reached through its independent SSH
+address. No driver change was installed on manet05.
