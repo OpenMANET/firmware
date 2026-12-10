@@ -842,3 +842,23 @@ repeat. A passive 700 ms B210 capture at 2447 MHz afterward
 decoded seven distinct FCS-valid 5 MHz beacons from manet05.
 It did not establish manet06's state or a protected link between
 the two. The workstation retained its existing internet route.
+
+## Payload recovery from the saved B210 captures
+
+A BPSK/BCC decoder for the fixed-20 MHz, one-stream HE SU
+probes used a portion of the known action payload for channel
+estimation. It decoded the 5240 MHz, 5 MS/s control as a
+928-byte MPDU with all 900 action payload bytes and a valid
+received FCS. The on-air data therefore confirms the
+quarter-rate transmit control independently of the HE header
+and envelope measurements.
+[HE data coding and interleaving reference](https://patents.google.com/patent/US20230388051A1/en)
+
+With the 5230 MHz, 2.5 MS/s setup and PLL/MAC selectors 2/2,
+the same decoder recovered the first 555 of 900 payload bytes.
+Of those, 410 followed the symbols used to estimate the channel
+and all 410 matched the test payload. Two prior 2447 MHz runs
+at 2.5 MS/s with the native 5 MHz setup ended at the same
+40-symbol point and yielded the same 555-byte prefix. Bits after
+the end of the burst are unavailable, including the FCS. The
+5240 MHz control retained 64 data symbols.
