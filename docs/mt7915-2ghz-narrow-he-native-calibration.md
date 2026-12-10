@@ -3036,3 +3036,44 @@ mesh. Feedback transmission and use of a steering matrix remain
 unverified. The experimental capability changes were loaded only
 for this trial. Both Ravens returned to their boot drivers and
 retained direct onboard SSH.
+
+### Sounding feedback improves with quarter-rate MAC timing
+
+A 2447 MHz HE20 control used the same two protected mesh interfaces
+and the same experimental SU beamforming flag. Both MT7915s counted
+completed feedback transmissions and received HE feedback. Manet05's
+explicit beamforming PPDU counter increased by 11 during automatic rate
+selection. Manet06's receive monitor showed TxBF on 11 protected HE
+data frames from manet05. The 20 MHz control and the 5 MHz test used
+identical HE NDPA STA Info bytes, including AID11 value 1, with the
+receiver and transmitter addresses corresponding to the same mesh peers.
+
+On the calibrated 5 MHz mesh, both receivers counted many feedback
+triggers with the default SIFS field of 10 in the PHY 0 TMAC IFS
+register, but completed comparatively few. An in-place A/B/A test
+changed only that field on both Ravens. The PHY, peer relationship
+and working protected data path remained active.
+
+| SIFS field | Manet05 feedback complete / triggers | Manet06 feedback complete / triggers | HE feedback received by manet05 / manet06 |
+| ---: | ---: | ---: | ---: |
+| 10, opening control | 8 / 247 | 37 / 317 | 23 / 2 |
+| 40 | 139 / 171 | 225 / 336 | 133 / 68 |
+| 90 | 131 / 178 | 213 / 352 | 134 / 70 |
+| 10, closing control | 14 / 155 | 15 / 356 | 8 / 6 |
+
+The B210 still decoded the announcements and sounding NDP headers
+at 5 MS/s with a similar announcement-to-NDP interval in every arm.
+An additional roughly 220–240 microsecond energy burst was more
+common after the NDP in the two higher-SIFS arms. The burst waveform
+was not independently identified as a feedback MPDU. The rates in
+the table are from the MT7915 hardware feedback counters and the
+B210 provides independent evidence of a change in the RF exchange.
+
+With the SIFS field at 40, a separate trial requested explicit
+beamforming in the fixed HE SU transmit descriptor. All five
+900-byte protected pings in each direction passed in the disabled,
+enabled and closing disabled arms. Both Ravens counted received
+HE feedback throughout, but the applied eBF counters stayed at zero
+and all received protected HE frames with a known TxBF field showed
+it clear. This descriptor test did not establish use of a steering
+matrix on the 5 MHz channel.
