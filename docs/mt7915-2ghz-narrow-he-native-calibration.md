@@ -1023,3 +1023,65 @@ briefly accepted SSH over the mesh. Its onboard management
 link was unavailable during the captures. No protected
 5 MHz peer or beamforming measurements were made in this
 test.
+
+## Transmit clock by RF centre
+
+The first 5 GHz crossover changed width and centre together.
+To separate them, the bench calibrated at 5230 MHz with the
+normal 40 MHz geometry, then used `SET_RX_PATH` to request
+20 MHz with both firmware channel fields set to channel 46.
+The monitor interface retained its 40 MHz configuration.
+The WM logged a successful calibration at 5230 MHz with
+`BW[0]`, and the B210 saw the target transmission at that
+same centre. Both firmware widths produced 2.5 MS/s.
+
+On a fresh driver load, the bench also entered the 5230 MHz
+20 MHz state from an ordinary 20 MHz calibration at 5240 MHz.
+Both `SET_RX_PATH` and `CHANNEL_SWITCH` completed and logged
+20 MHz calibration at 5230 MHz. Both produced HE SU at
+2.5 MS/s. A previous 40 MHz calibration at that centre was
+therefore unnecessary to reproduce the slower clock.
+
+| 5 GHz RF centre | Firmware setup | HE clock |
+| ---: | --- | ---: |
+| 5180 MHz | 20 MHz | 2.5 MS/s |
+| 5190 MHz | 40 MHz | 2.5 MS/s |
+| 5200 MHz | 20 MHz | 2.5 MS/s |
+| 5220 MHz | 20 MHz | 2.5 MS/s |
+| 5230 MHz | 20 and 40 MHz | 2.5 MS/s |
+| 5240 MHz | 20 MHz, one or two receive paths | 5 MS/s |
+
+All cells in the table yielded a 900-byte HE SU header whose
+cyclic prefix confirmed either 1,088 or 2,176 B210 samples
+per HE data symbol at 20 MS/s. The 5180, 5200, 5220 and
+5240 MHz controls used identical transmit descriptor words.
+The calibration log placed all four in RF group 2. At
+5240 MHz, switching from two receive paths to one preserved
+the 5 MS/s clock for both HE SU and HE ER SU. The decoder also
+recovered the complete 900-byte HE SU action payload and
+verified the received FCS at 5240 MHz with each receive-path
+count. A second run reopened at 5220 MHz and retuned to
+5240 MHz. It reproduced 2.5 and 5 MS/s, respectively. These
+results show that the firmware width and receive-path count
+are insufficient to select the quarter-rate clock.
+
+The bench also requested upper-band 5 GHz centres from 5745
+to 5805 MHz. The receiver collected no attributable target
+waveform on those runs or on the higher-gain repeats at 5745
+and 5785 MHz. Those captures do not classify the clock.
+
+At 2.4 GHz the WM accepted native 5 MHz calibration with one
+receive path on all seven remaining 5 MHz centre frequencies
+from 2417 through 2457 MHz. At 2417, 2422, 2427, 2432, 2442
+and 2452 MHz, target headers decoded only at 2.5 MS/s. At
+2457 MHz no target header passed the CRC checks. Three long
+capture files at that centre showed a candidate data-symbol
+period of 2,176 samples with cyclic prefix correlation of
+0.997 or higher. Without a matching header that observation
+does not establish frame identity. Neither 2447 MHz control
+yielded a target header at 5 MS/s.
+
+The test used manet06's independent onboard interface. The
+original boot driver and radio configuration were verified
+after the captures. This test measured transmitted waveforms
+and did not verify protected 5 MHz peering or sounding.
