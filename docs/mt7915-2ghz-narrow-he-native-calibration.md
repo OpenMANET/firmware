@@ -1587,3 +1587,39 @@ values yielded inconsistent HE-SIG-A modulation fields, so
 only the measured symbol period is used for that case.
 No 5 MS/s target frame was recovered. Manet06 returned to
 its boot driver and retained independent management access.
+
+### Width programming table and per-chain calibration registers
+
+After programming the frequency-derived baseband fields, the
+WM calibration path calls `0xe00601e8`. This routine reads
+50 rows of three 32-bit words at `0x0024c214`. It writes one
+selected word per row to each applicable per-chain register
+at offset `0x00dc`, calling through slot `0x0001dc14` between
+writes. Calibration width codes 0, 5 and 6 all select column 0.
+These are the observed 20, 5 and 10 MHz calibration codes.
+The routine's table selection does not take the centre
+frequency as an argument.
+
+A read-only dump from manet06's running stock firmware
+matched all 600 bytes in the archived binary. The first row
+is `0x800004e3`, `0x80000513` and `0x80000543`. The three
+columns differ in all 50 rows. This table applies width
+profiles, but its row selection cannot distinguish the two
+20 MHz controls at 5220 and 5240 MHz or the column selected
+by 5 MHz calibration at 2447 MHz.
+
+The companion read-only bench pass added 21 previously
+unsampled per-chain addresses, including the `0xc500`,
+`0xc700` and `0xc764` offsets used by the calibration
+routine at `0xe0061fd6`. Every additional address read
+identically across the 5220 and 5240 MHz controls after
+retune and before and after transmission. The B210
+recovered expected HE SU and HE ER SU headers at
+2.5 MS/s on 5220 MHz and 5 MS/s on 5240 MHz. Returning to 5220 MHz
+reproduced 2.5 MS/s, and the native one-RX-path 2447 MHz
+control again produced 2.5 MS/s HE SU.
+
+Manet06 returned to its boot driver on the independent
+management interface. Manet05's management address and
+the targeted mesh ARP probes did not answer. The
+workstation retained its primary Wi-Fi internet route.
