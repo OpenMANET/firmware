@@ -1845,3 +1845,52 @@ would isolate the target calibration from the intervening
 Manet06's onboard management and the workstation's
 internet route answered after the trials. Manet05's
 independent address remained unavailable.
+
+### Isolated native 2447 MHz calibration
+
+The lab sent a direct firmware channel switch while
+the monitor interface remained configured for HT20
+at 2447 MHz. Each trial began with a direct 20 MHz
+request on channel 8 with one RX path. The trace then
+covered one native 5 MHz request at the same centre and
+with the same RX path count. Firmware logs confirmed
+2447 MHz, `BW[5]` and `RxPath[1]` after all three
+requests. The sampled requests contained no intermediate
+2412 MHz calibration.
+
+The first and third requests used normal calibration
+(DPD mode 0). The second used scan bypass (DPD mode 9).
+The two normal runs recorded 300 and 316 register
+transitions in their 32-address traces. Bypass recorded
+eight transitions. It retained the two coefficient clear
+and reload sequences on paths 0 and 1, the timing and
+baseband field updates, and the final modem and MAC
+clock changes. The other sampled activity, including
+the PHY PLL pulses at `0x830a3000`, was absent in the
+bypass trace. Sampling intervals were about 272 to
+273 microseconds.
+
+With either calibration mode, the paired value
+at `0x83086010` went from `0x029e029e` to
+`0x00a700a7`, near the path 1 coefficient clear.
+At the same time, `0x83088200[12]` went high.
+That bit was already high throughout the isolated
+5220 and 5240 MHz runs. After calibration and before
+and after TX, the broad snapshots matched across all
+three native trials except for the varying low bits of
+RF status word `0x0d7c` on path 0.
+
+With the same host narrow transmit settings applied,
+the B210 decoded the HE SU and HE ER SU headers at
+2.5 MS/s in all three trials. Cyclic-prefix correlation
+of each long HE SU probe found 2,176 capture samples
+per data symbol. The DPD bypass therefore reproduces
+the slow waveform with a smaller set of observed
+register changes. The interface reported HT20 because
+the lab changed the firmware width directly.
+
+Manet06's onboard management answered after removal
+of the lab driver, and the workstation retained its
+internet route. Manet05's independent address remained
+unreachable, so peer delivery and sounding remain
+unverified.
