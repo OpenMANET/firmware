@@ -972,3 +972,54 @@ The normal boot radio configuration on manet06 and its
 onboard management path were verified after restoration.
 Manet05 remained unreachable, leaving the protected 5 MHz
 link unverified.
+
+## Firmware receive-path channel request
+
+A bench-only driver control issued `SET_RX_PATH` (`0x4e`)
+with alternate channel geometry while keeping the host
+channel definition fixed. The stock WM dispatched the request
+to `rlmPhyExtCmdChannelSwitch` and ran `halPhyCalSwChCal`.
+The driver then reapplied modem selector 6 and MAC selector 2
+before sending the same three probes in each configuration.
+
+| Host channel setup | Firmware request | B210 RF centre | HE clock | 900-byte HE data symbol |
+| --- | --- | ---: | ---: | ---: |
+| 5 GHz, 20 MHz | Control | 5240 MHz | 5 MS/s | 1,088 samples |
+| 5 GHz, 40 MHz | Control | 5230 MHz | 2.5 MS/s | 2,176 samples |
+| 5 GHz, 40 MHz | 20 MHz | 5240 MHz | 5 MS/s | 1,088 samples |
+| 5 GHz, 20 MHz | 40 MHz | 5230 MHz | 2.5 MS/s | 2,176 samples |
+
+The clock came from CRC-valid HE-SIG-A in short HE SU, long
+HE SU and short HE ER SU frames. Independently, the cyclic
+prefix matched the HE data symbol periods at 20 MS/s with
+correlation of 0.971 or higher. The shifted RF centres show
+that the command also retunes transmit. In these 5 GHz cases
+the clock followed the calibration request with both firmware
+width and RF centre changed together.
+
+At 2447 MHz, the host kept its native 5 MHz channel with one
+receive path. Firmware accepted the 20 MHz request with
+primary and centre channel 8, and the 40 MHz request with
+primary channel 6 and centre channel 8. Both logged one
+receive path and an RF centre of 2447 MHz. The initial pass
+recovered only one target frame across the two treatments,
+an HE ER SU header at 2.5 MS/s after the 20 MHz request.
+
+The repeat captured nine probes per setting, including native
+5 MHz controls before and after the requests. Of the 36
+probes, 28 yielded a CRC-valid target header at 2.5 MS/s.
+The 20 and 40 MHz requests each yielded seven of nine,
+including both HE formats. No target header decoded at
+5 MS/s. All 11 classified 900-byte probes had 2,176 samples
+per data symbol at 20 MS/s, including the five after an
+alternate request. Cyclic prefix correlation was at least
+0.981. The results rule out these receive-path requests as
+a way to get quarter-rate HE at 2447 MHz.
+
+Manet06 returned to its boot radio configuration and stayed
+reachable through its separate onboard management interface.
+Manet05 reappeared as an authorized 40 MHz mesh peer and
+briefly accepted SSH over the mesh. Its onboard management
+link was unavailable during the captures. No protected
+5 MHz peer or beamforming measurements were made in this
+test.
