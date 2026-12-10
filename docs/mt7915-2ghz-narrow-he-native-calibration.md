@@ -1335,3 +1335,45 @@ readbacks and a B210 capture at 5220, 5240, 5220 again and
 native 2447 MHz. Use the predicted carrier writes to check
 which values survived the retune and compare the remaining
 register fields between the measured sample-rate states.
+
+### Frequency-specific write in a second calibration callback
+
+After the synthesizer call, suboperation 10 invokes
+`0xe00124ba`. This helper selects banks by context byte 1
+and initializes them with fixed values. It does not load
+the centre field at context offset `0x0c`. The matched
+5220 and 5240 MHz contexts therefore use the same bank
+and fixed initialization in this helper.
+
+The ROM patch also installs `0xe00199d0` in callback slot
+`0xe00219bc`. This is calibration type 1, ID 18, in the
+operation-0 dispatcher at `0xe000fd92`. Its call at
+`0xe0019ad4` passes the calibration centre in kHz and
+a per-chain offset. The callee `0xe00144b2` explicitly
+matches `5240000` and programs `0x83007a50` plus the
+chain offset. It clears bits 7:0 and ORs in a value
+derived from five RF calibration measurements. The
+5180 MHz case uses the same address and places its
+result at bit 16 after clearing bits 23:16. The
+function uses a sign-extended byte for the result.
+
+Among the previously measured centres, 5220 and 5235 MHz
+have no exact match in this function. The 2.4 GHz cases
+are 2412 and 2442 MHz at `0x83007a40` and 2472 MHz at
+`0x83007a44`, plus the chain offset. In the previous
+native 5 MHz sweep, 2442 MHz still transmitted HE at
+2.5 MS/s. The dispatcher can substitute a representative
+calibration centre from the SRAM table at `0x00208810`,
+so the channel centre alone does not establish which
+case ran. The role of these fields in setting the HE
+clock remains unverified.
+
+The read-only lab snapshot now includes the callback
+pointer, the frequency table and the applicable
+per-chain registers. The lab module builds, and the host
+comparator still detects RF matches and mismatches in
+snapshots with the added records. Compare the
+`0x83027a50` and `0x83037a50` values after matched 5220
+and 5240 MHz retunes before attributing the rate
+difference to this path. No device readbacks for these
+registers have been captured yet.
