@@ -1556,3 +1556,34 @@ Manet06 returned to the boot driver after the tests and its
 onboard management remained reachable. Manet05's independent
 management address still did not answer. The workstation internet
 route stayed on its primary Wi-Fi adapter.
+
+### Additional PHY readbacks and native timing fields
+
+A read-only pass added 18 aligned PHY addresses that the
+stock WM or ROM patch uses for both reads and writes. The
+new registers matched before and after transmission at
+5220 MHz and 5240 MHz, and the B210 decoded HE SU at 2.5
+and 5 MS/s respectively. Returning to 5220 MHz reproduced
+2.5 MS/s. The new readbacks did not expose the clock selector.
+
+The frequency-dependent firmware routine at `0xe005ff00`
+writes two 12-bit fields at `0x83086010` on PHY 0. Earlier
+2.4 GHz tests left those fields at their native value.
+This run used native 2447 MHz, 5 MHz calibration with one
+receive path and exchanged both fields together before
+transmission. Readbacks after transmission confirmed each
+requested value.
+
+| Paired fields | Readback | B210 samples per HE data symbol |
+| --- | --- | --- |
+| Native 5 MHz | `0x00a700a7` | 2,176 |
+| Computed 20 MHz fields for 2447 MHz | `0x029e029e` | 2,176 |
+| Working 5 GHz control's fields | `0x01390139` | 2,176 |
+
+The B210 confirmed 2.5 MS/s with cyclic-prefix correlation
+on the long probe in all three cases. The first two cases
+yielded the expected HE SU MCS 0 headers. The 5 GHz field
+values yielded inconsistent HE-SIG-A modulation fields, so
+only the measured symbol period is used for that case.
+No 5 MS/s target frame was recovered. Manet06 returned to
+its boot driver and retained independent management access.
