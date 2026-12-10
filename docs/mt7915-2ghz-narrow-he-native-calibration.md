@@ -1712,3 +1712,49 @@ Manet06 returned to its boot driver and its onboard Wi-Fi
 management route answered. Manet05's independent address
 still did not answer, so this pass could not test protected mesh
 delivery or sounding on the peer.
+
+### Baseband readback for the remaining calibration tables
+
+All four isolated program-counter traces sampled
+`0xe001188c`, which forms the per-path baseband MMIO
+address just before reading the register. None sampled
+the RF-specific read or write branches. This establishes
+that the baseband path ran at both control centres, while
+leaving open whether shorter RF paths also ran.
+
+Five callers of the shared routine select baseband
+destination tables. The live tables contain the following
+counts of address and mask pairs. Repeated addresses
+use different masks.
+
+| Call instruction | Table bases | Pairs per table |
+| --- | --- | --- |
+| `0xe00119cc` | `0x00209a24`, `0x00209a6c` | 9 |
+| `0xe0011a56` | `0x00209ab4`, `0x00209eb4` | 128 |
+| `0xe0011ab4` | `0x0020a2b4` | 72 |
+| `0xe0011b8c` | `0x0020961c`, `0x002096cc` | 22 |
+| `0xe0011e7e` | `0x00208e9c`, `0x0020925c` | 120 |
+
+Across the tables there are 416 distinct base addresses.
+The lab driver read all 832 per-path values after calibration
+and before and after the TX probes. Each address held the
+same value across all nine 5 GHz snapshots covering 5220,
+5240 and the return to 5220 MHz. The native 2447 MHz case
+used separate hardware paths and all 832 values were also
+stable across its three snapshots. These observations
+cover settled destinations. They leave the coefficient
+buffers and writes during calibration unmeasured.
+
+The stock WM reported one RX path and a 5 MHz calibration
+at 2447 MHz. The B210 recovered both short and long HE SU
+headers at 2.5 MS/s, and a cyclic prefix scan confirmed
+2,176 capture samples per data symbol in the long probe.
+The ER SU probe yielded no matching header at this centre
+in this pass. The 5 GHz long HE SU probe had 2,176 samples
+per data symbol at 5220 MHz and after returning to 5220 MHz.
+At 5240 MHz it had 1,088 samples, consistent with 5 MS/s.
+
+Manet06 was reachable on its onboard Wi-Fi after the lab
+module was removed. Manet05 did not answer on its
+independent address, leaving peer decoding and feedback
+unverified.
