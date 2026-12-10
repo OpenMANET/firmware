@@ -3791,3 +3791,33 @@ vectors for that burst, the raised-power manet05
 burst, and the closing control were unavailable.
 Manet06 returned to its boot driver over the
 independent management path.
+
+Offline decoding of the B210 IQ recovered FCS-valid
+legacy OFDM frames at 5 MS/s. The Block Ack bitmaps
+from manet05 covered sequence numbers 14–22 in the
+7 dBm manet06 burst and 26–34 in its 13 dBm burst.
+These numbers match the recorded transmit completions
+and independently confirm reception over the air for
+nine of the twelve datagrams in each burst.
+
+The B210 also recovered three CRC-valid compressed
+feedback reports from physical manet05 to manet06.
+Each matched the reversed addresses and dialog token
+of the preceding NDPA, with a CRC-valid HE NDP between
+the announcement and the report. All three matrices
+had two rows and one column.
+
+| Capture window | NDPA to feedback | Raw signed Average SNR | Distinct angle pairs |
+| --- | ---: | ---: | ---: |
+| Manet05 burst, 7 dBm | 396 µs | -31 | 4 |
+| Manet06 burst, 7 dBm | 400 µs | 51 | 3 |
+| Manet06 burst, 13 dBm | 400 µs | -35 | 5 |
+
+The reports in the last two rows arrived about 36 ms
+and 302 ms before the first captured HE data header in
+the corresponding burst. Thus the additional transmit
+power reached the B210, and manet05 returned a valid
+sounding report before manet06's burst at both power
+settings. The capture contains one matched report per
+window. It leaves the firmware's acceptance and use of
+each steering matrix unverified.
