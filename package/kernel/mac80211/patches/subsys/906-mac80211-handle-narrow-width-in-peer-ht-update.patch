@@ -1,0 +1,17 @@
+Subject: [PATCH] wifi: mac80211: handle narrow channels in peer HT updates
+
+mac80211 uses the 20 MHz station bandwidth enum for legacy peers on
+5 and 10 MHz channels. Accept both operational widths when a mesh
+beacon updates a station, including when the beacon has no HT element.
+
+--- a/net/mac80211/ht.c
++++ b/net/mac80211/ht.c
+@@ -263,6 +263,8 @@
+ 	default:
+ 		WARN_ON_ONCE(1);
+ 		fallthrough;
++	case NL80211_CHAN_WIDTH_5:
++	case NL80211_CHAN_WIDTH_10:
+ 	case NL80211_CHAN_WIDTH_20_NOHT:
+ 	case NL80211_CHAN_WIDTH_20:
+ 		bw = IEEE80211_STA_RX_BW_20;

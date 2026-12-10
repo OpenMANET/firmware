@@ -1,0 +1,61 @@
+Subject: [PATCH] wifi: mac80211: advertise opt-in HT reception on 5 MHz mesh
+
+Include the HT capability IE on capable 2.4 GHz quarter-rate mesh
+interfaces so peers can check support for HT MCS 0 and receive STBC.
+
+--- a/include/net/cfg80211.h
++++ b/include/net/cfg80211.h
+@@ -5132,6 +5132,7 @@
+ 	WIPHY_FLAG_SUPPORTS_5_10_MHZ		= BIT(22),
+ 	WIPHY_FLAG_HAS_CHANNEL_SWITCH		= BIT(23),
+ 	WIPHY_FLAG_NOTIFY_REGDOM_BY_DRIVER	= BIT(24),
++	WIPHY_FLAG_SUPPORTS_5_MHZ_HT_STBC	= BIT(29),
+ 	WIPHY_FLAG_CHANNEL_CHANGE_ON_BEACON     = BIT(25),
+ 	WIPHY_FLAG_SUPPORTS_5_MHZ		= BIT(26),
+ 	WIPHY_FLAG_SUPPORTS_5_MHZ_HE		= BIT(27),
+--- a/net/mac80211/mesh.c
++++ b/net/mac80211/mesh.c
+@@ -432,6 +432,9 @@
+ 		       struct sk_buff *skb)
+ {
+ 	struct ieee80211_supported_band *sband;
++	enum nl80211_chan_width width = sdata->vif.bss_conf.chanreq.oper.width;
++	bool quarter_stbc;
++	u16 cap;
+ 	u8 *pos;
+ 
+ 	sband = ieee80211_get_sband(sdata);
+@@ -442,17 +445,27 @@
+ 	if (sband->band == NL80211_BAND_6GHZ)
+ 		return 0;
+ 
+-	if (!sband->ht_cap.ht_supported ||
+-	    sdata->vif.bss_conf.chanreq.oper.width == NL80211_CHAN_WIDTH_20_NOHT ||
+-	    sdata->vif.bss_conf.chanreq.oper.width == NL80211_CHAN_WIDTH_5 ||
+-	    sdata->vif.bss_conf.chanreq.oper.width == NL80211_CHAN_WIDTH_10)
+-		return 0;
++	cap = sband->ht_cap.cap;
++	quarter_stbc = width == NL80211_CHAN_WIDTH_5 &&
++		       sband->band == NL80211_BAND_2GHZ &&
++		       (sdata->local->hw.wiphy->flags &
++			WIPHY_FLAG_SUPPORTS_5_MHZ_HT_STBC) &&
++		       (cap & IEEE80211_HT_CAP_RX_STBC);
++	if (!sband->ht_cap.ht_supported || width == NL80211_CHAN_WIDTH_20_NOHT ||
++	    (width == NL80211_CHAN_WIDTH_5 && !quarter_stbc) ||
++	    width == NL80211_CHAN_WIDTH_10)
++		return 0;
++
++	/* Quarter-rate mesh retains its existing legacy operation element. */
++	if (quarter_stbc)
++		cap &= ~(IEEE80211_HT_CAP_SUP_WIDTH_20_40 | IEEE80211_HT_CAP_SGI_40 |
++			 IEEE80211_HT_CAP_DSSSCCK40);
+ 
+ 	if (skb_tailroom(skb) < 2 + sizeof(struct ieee80211_ht_cap))
+ 		return -ENOMEM;
+ 
+ 	pos = skb_put(skb, 2 + sizeof(struct ieee80211_ht_cap));
+-	ieee80211_ie_build_ht_cap(pos, &sband->ht_cap, sband->ht_cap.cap);
++	ieee80211_ie_build_ht_cap(pos, &sband->ht_cap, cap);
+ 
+ 	return 0;
+ }

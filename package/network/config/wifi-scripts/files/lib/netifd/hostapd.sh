@@ -1416,10 +1416,18 @@ wpa_supplicant_add_network() {
 	}
 
 	[ "$_w_mode" = "mesh" ] && {
-		json_get_vars mesh_id mesh_fwding mesh_rssi_threshold encryption
+		local mesh_5mhz_he
+		json_get_vars mesh_id mesh_fwding mesh_rssi_threshold encryption mesh_5mhz_he
 		[ -n "$mesh_id" ] && ssid="${mesh_id}"
 
 		append network_data "mode=5" "$N$T"
+		if [ "$htmode" = "5MHz" ]; then
+			if [ "$mesh_5mhz_he" = "1" ]; then
+				append network_data "mesh_quarter_rate=2" "$N$T"
+			else
+				append network_data "mesh_quarter_rate=1" "$N$T"
+			fi
+		fi
 		[ -n "$mesh_fwding" ] && append network_data "mesh_fwding=${mesh_fwding}" "$N$T"
 		[ -n "$mesh_rssi_threshold" ] && append network_data "mesh_rssi_threshold=${mesh_rssi_threshold}" "$N$T"
 		[ -n "$freq" ] && wpa_supplicant_set_fixed_freq "$freq" "$htmode"

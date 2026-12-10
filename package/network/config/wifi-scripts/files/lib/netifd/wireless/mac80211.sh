@@ -98,6 +98,7 @@ drv_mac80211_init_iface_config() {
 
 	# mesh
 	config_add_string mesh_id
+	config_add_boolean mesh_5mhz_he
 	config_add_int $MP_CONFIG_INT
 	config_add_boolean $MP_CONFIG_BOOL
 	config_add_string $MP_CONFIG_STRING
@@ -904,6 +905,10 @@ mac80211_setup_mesh() {
 		br_list="$iface_basic_rate_list"
 	fi
 
+	if [ "$htmode" = "5MHz" ] && [ -z "$br_list" ]; then
+		br_list="6000 12000 24000"
+	fi
+
 	brstr=
 	for br in $br_list; do
 		wpa_supplicant_add_rate brstr "$br"
@@ -917,7 +922,11 @@ mac80211_setup_mesh() {
 	[ -n "$default_macaddr" ] || json_add_string macaddr "$macaddr"
 	json_add_string ssid "$ssid"
 	json_add_string freq "$freq"
-	json_add_string htmode "$iw_htmode"
+	if [ "$htmode" = "5MHz" ]; then
+		json_add_string htmode "5MHz"
+	else
+		json_add_string htmode "$iw_htmode"
+	fi
 	[ -n "$mcval" ] && json_add_string mcast-rate "$mcval"
 	[ -n "$brstr" ] && json_add_string basic-rates "$brstr"
 	json_add_int beacon-interval "$beacon_int"

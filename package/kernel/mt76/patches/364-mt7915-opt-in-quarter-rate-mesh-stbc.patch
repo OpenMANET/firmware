@@ -1,0 +1,85 @@
+Subject: [PATCH] wifi: mt76: mt7915: opt in to 2.4 GHz quarter-rate mesh STBC
+
+Select quarter-rate HT STBC for pairwise-encrypted mesh unicast
+when the peer advertises HT MCS 0 and receive STBC.
+
+--- a/mt7915/init.c
++++ b/mt7915/init.c
+@@ -11,6 +11,10 @@
+ #include "mcu.h"
+ #include "coredump.h"
+ #include "eeprom.h"
++
++static bool mesh_qr_stbc;
++module_param(mesh_qr_stbc, bool, 0444);
++MODULE_PARM_DESC(mesh_qr_stbc, "Enable HT STBC on 2.4 GHz quarter-rate mesh");
+ 
+ bool mt7915_mesh_su_txbf;
+ module_param_named(mesh_su_txbf, mt7915_mesh_su_txbf, bool, 0444);
+@@ -387,6 +391,9 @@
+ 	wiphy->n_iface_combinations = ARRAY_SIZE(if_comb);
+ 	wiphy->reg_notifier = mt7915_regd_notifier;
+ 	wiphy->flags |= WIPHY_FLAG_HAS_CHANNEL_SWITCH;
++	if (mesh_qr_stbc && is_mt7915(mdev) && phy == &dev->phy &&
++	    phy->mt76->cap.has_2ghz && !mt7915_mesh_qr_band1)
++		wiphy->flags |= WIPHY_FLAG_SUPPORTS_5_MHZ_HT_STBC;
+ 	if (is_mt7915(mdev) && phy == &dev->phy)
+ 		wiphy->flags |= WIPHY_FLAG_SUPPORTS_5_MHZ;
+ 	if (is_mt7915(mdev) && mt7915_mesh_qr_band1 &&
+--- a/mt7915/mac.c
++++ b/mt7915/mac.c
+@@ -724,6 +724,45 @@
+ #endif
+ }
+ 
++static void
++mt7915_mac_qr_stbc(struct mt76_phy *mphy, __le32 *txwi, struct sk_buff *skb,
++		   struct mt76_wcid *wcid, struct ieee80211_key_conf *key)
++{
++	struct ieee80211_tx_info *info = IEEE80211_SKB_CB(skb);
++	struct ieee80211_hdr *hdr = (void *)skb->data;
++	struct ieee80211_sta *sta;
++	const struct ieee80211_sta_ht_cap *ht;
++	u32 rate;
++
++	if (!(mphy->hw->wiphy->flags & WIPHY_FLAG_SUPPORTS_5_MHZ_HT_STBC) ||
++	    !info->control.vif ||
++	    info->control.vif->type != NL80211_IFTYPE_MESH_POINT ||
++	    mphy->chandef.width != NL80211_CHAN_WIDTH_5 ||
++	    !mphy->chandef.chan || mphy->chandef.chan->band != NL80211_BAND_2GHZ ||
++	    hweight8(mphy->antenna_mask) < 2 ||
++	    !key || !(key->flags & IEEE80211_KEY_FLAG_PAIRWISE) ||
++	    (info->flags & IEEE80211_TX_CTL_HW_80211_ENCAP) ||
++	    !ieee80211_is_data_present(hdr->frame_control) ||
++	    is_multicast_ether_addr(hdr->addr1))
++		return;
++
++	sta = wcid_to_sta(wcid);
++	if (!sta)
++		return;
++
++	ht = &sta->deflink.ht_cap;
++	if (!ht->ht_supported || !(ht->cap & IEEE80211_HT_CAP_RX_STBC) ||
++	    !(ht->mcs.rx_mask[0] & BIT(0)))
++		return;
++
++	/* HT mixed mode, MCS 0 with one data stream and two space-time streams. */
++	rate = FIELD_PREP(MT_TX_RATE_MODE, MT_PHY_TYPE_HT) |
++	       FIELD_PREP(MT_TX_RATE_NSS, 1) | MT_TX_RATE_STBC;
++	txwi[2] |= cpu_to_le32(MT_TXD2_FIX_RATE);
++	txwi[3] |= cpu_to_le32(MT_TXD3_BA_DISABLE);
++	txwi[6] = cpu_to_le32(MT_TXD6_FIXED_BW | FIELD_PREP(MT_TXD6_TX_RATE, rate));
++}
++
+ void mt7915_mac_write_txwi(struct mt76_dev *dev, __le32 *txwi,
+ 			   struct sk_buff *skb, struct mt76_wcid *wcid, int pid,
+ 			   struct ieee80211_key_conf *key,
+@@ -740,6 +779,8 @@
+ 
+ 	if (is_mt7915(dev) && mphy->chandef.width == NL80211_CHAN_WIDTH_5)
+ 		txwi[6] &= ~cpu_to_le32(MT_TXD6_FIXED_BW);
++
++	mt7915_mac_qr_stbc(mphy, txwi, skb, wcid, key);
+ 
+ 	if (mt76_testmode_enabled(mphy))
+ 		mt7915_mac_write_txwi_tm(mphy->priv, txwi, skb);

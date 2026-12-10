@@ -1,0 +1,18 @@
+Subject: [PATCH] wifi: mac80211: recognize legacy peers on a 5 MHz mesh
+
+--- a/net/mac80211/mesh.c
++++ b/net/mac80211/mesh.c
+@@ -113,6 +113,13 @@
+ 	ieee80211_chandef_he_6ghz_oper(sdata->local, ie->he_operation,
+ 				       ie->eht_operation,
+ 				       &sta_chan_def);
++
++	/* Legacy mesh beacons have no IE describing a 5 MHz channel.
++	 * A non-HT peer heard on this fixed-width mesh uses its width.
++	 */
++	if (sdata->vif.bss_conf.chanreq.oper.width == NL80211_CHAN_WIDTH_5 &&
++	    sta_chan_def.width == NL80211_CHAN_WIDTH_20_NOHT)
++		sta_chan_def.width = NL80211_CHAN_WIDTH_5;
+ 
+ 	if (!cfg80211_chandef_compatible(&sdata->vif.bss_conf.chanreq.oper,
+ 					 &sta_chan_def))

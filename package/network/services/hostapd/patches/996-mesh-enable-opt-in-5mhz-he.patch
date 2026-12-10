@@ -1,0 +1,40 @@
+Subject: [PATCH] wifi: wpa_supplicant: enable opt-in 5 MHz HE mesh
+
+--- a/wpa_supplicant/config.c
++++ b/wpa_supplicant/config.c
+@@ -2728,7 +2728,7 @@
+ 	{ INT_RANGE(no_auto_peer, 0, 1) },
+ 	{ INT_RANGE(mesh_fwding, 0, 1) },
+ 	{ INT_RANGE(mesh_rssi_threshold, -255, 1) },
+-	{ INT_RANGE(mesh_quarter_rate, 0, 1) },
++	{ INT_RANGE(mesh_quarter_rate, 0, 2) },
+ #else /* CONFIG_MESH */
+ 	{ INT_RANGE(mode, 0, 4) },
+ #endif /* CONFIG_MESH */
+--- a/wpa_supplicant/wpa_supplicant.c
++++ b/wpa_supplicant/wpa_supplicant.c
+@@ -3287,6 +3287,10 @@
+ #ifdef CONFIG_MESH
+ 	if (ssid->mode == WPAS_MODE_MESH && ssid->mesh_quarter_rate) {
+ 		freq->channel = channel;
++		if (ssid->mesh_quarter_rate == 2 && hw_mode == HOSTAPD_MODE_IEEE80211A &&
++		    !is_6ghz)
++			freq->he_enabled = ibss_mesh_can_use_he(wpa_s, ssid, mode,
++							  ieee80211_mode);
+ 		return;
+ 	}
+ #endif /* CONFIG_MESH */
+--- a/wpa_supplicant/mesh.c
++++ b/wpa_supplicant/mesh.c
+@@ -266,6 +266,11 @@
+ 			return -1;
+ 	}
+ 
++	if (ssid->mesh_quarter_rate == 2 && !params->freq.he_enabled) {
++		wpa_printf(MSG_ERROR, "Quarter-rate HE requires a supported 5 GHz HE mesh mode");
++		return -1;
++	}
++
+ 	if (ifmsh->mconf->security != MESH_CONF_SEC_NONE &&
+ 	    wpas_mesh_init_rsn(wpa_s)) {
+ 		wpa_printf(MSG_ERROR,

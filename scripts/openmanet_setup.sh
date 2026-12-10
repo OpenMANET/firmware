@@ -121,6 +121,18 @@ download_toolchain(){
     fi
 }
 
+patch_feed(){
+    local feed="$1" patch_dir="$2" patch_file
+
+    for patch_file in "$PWD"/patches/"$patch_dir"/*.patch; do
+        [ -e "$patch_file" ] || continue
+        if git -C "feeds/$feed" apply --reverse --check "$patch_file" 2>/dev/null; then
+            continue
+        fi
+        git -C "feeds/$feed" apply "$patch_file"
+    done
+}
+
 patch_feeds_packages(){
     local BOARD_ARG="${1:-}"
 
@@ -220,6 +232,7 @@ if [ "${INITIALIZE}" ]; then
     ./scripts/feeds uninstall -a
     ./scripts/feeds update -a
     #patch packages if necessary and re-create index files
+    patch_feed luci luci
     patch_feeds_packages "${BOARD:-}"
     ./scripts/feeds update -i
     ./scripts/feeds install -p openmanet -a

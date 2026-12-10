@@ -1,0 +1,274 @@
+Subject: [PATCH] wifi: mt76: select negotiated quarter-rate mesh peer rates
+
+Keep the divided-clock OFDM rate within the local and peer masks. Update
+the peer rate from MAC completion feedback, probing the next allowed
+rate after a success streak or probe interval and backing off on loss.
+
+--- a/mt7915/mt7915.h
++++ b/mt7915/mt7915.h
+@@ -132,12 +132,30 @@
+ 
+ DECLARE_EWMA(avg_signal, 10, 8)
+ 
++#define MT7915_RC_QUARTER_RATE BIT(31)
++#define MT7915_QR_APPLY_PENDING (-1)
++
++/* Guarded by sta_poll_lock. Rate indices are relative to the OFDM table. */
++struct mt7915_qr_rates {
++	u8 allowed;
++	u8 rate;
++	u8 applied;
++	u8 successes;
++	u8 failures;
++	u8 backoff;
++	bool probe;
++	bool pending;
++	unsigned long next_probe;
++};
++
+ struct mt7915_sta {
+ 	struct mt76_wcid wcid; /* must be first */
+ 
+ 	struct mt7915_vif *vif;
+ 
+ 	struct list_head rc_list;
++	struct mt7915_qr_rates qr_rates;
++	struct mutex qr_rate_mutex;
+ 	u32 airtime_ac[8];
+ 
+ 	int ack_signal;
+@@ -446,6 +464,10 @@
+ u64 __mt7915_get_tsf(struct ieee80211_hw *hw, struct mt7915_vif *mvif);
+ u32 mt7915_wed_init_buf(void *ptr, dma_addr_t phys, int token_id);
+ 
++int mt7915_qr_set_rate(struct mt7915_dev *dev, struct ieee80211_vif *vif,
++		       struct ieee80211_sta *sta, int allowed);
++void mt7915_qr_rate_feedback(struct mt7915_dev *dev, struct ieee80211_sta *sta,
++			     bool failed, bool retried);
+ void mt7915_qr_submit(struct mt7915_dev *dev, int token);
+ void mt7915_qr_complete(struct mt7915_dev *dev, unsigned int token);
+ void mt7915_qr_received(struct mt7915_dev *dev);
+--- a/mt7915/main.c
++++ b/mt7915/main.c
+@@ -815,6 +815,7 @@
+ 		return -ENOSPC;
+ 
+ 	INIT_LIST_HEAD(&msta->rc_list);
++	mutex_init(&msta->qr_rate_mutex);
+ 	INIT_LIST_HEAD(&msta->wcid.poll_list);
+ 	msta->vif = mvif;
+ 	msta->wcid.sta_disabled = 1;
+@@ -936,6 +937,7 @@
+ 			       MT_WTBL_UPDATE_ADM_COUNT_CLEAR);
+ 
+ 	spin_lock_bh(&mdev->sta_poll_lock);
++	msta->qr_rates.allowed = 0;
+ 	if (!list_empty(&msta->wcid.poll_list))
+ 		list_del_init(&msta->wcid.poll_list);
+ 	if (!list_empty(&msta->rc_list))
+--- a/mt7915/quarter.c
++++ b/mt7915/quarter.c
+@@ -1,5 +1,6 @@
+ // SPDX-License-Identifier: BSD-3-Clause-Clear
+ #include "mt7915.h"
++#include "mcu.h"
+ 
+ /* The PHY and MAC dividers are shared between both MT7915 radios.
+  * Band 0 receives on center with mode 0 and transmits on center with
+@@ -264,3 +265,115 @@
+ 	}
+ 	spin_unlock_bh(&dev->qr.lock);
+ }
++
++/* Firmware automatic rate selection can transmit outside the peer's OFDM
++ * mask with the divided clock. Use the firmware's per-peer fixed OFDM rate
++ * command and select among the negotiated rates using MPDU completions.
++ */
++int mt7915_qr_set_rate(struct mt7915_dev *dev, struct ieee80211_vif *vif,
++		       struct ieee80211_sta *sta, int allowed)
++{
++	struct mt7915_sta *msta = (void *)sta->drv_priv;
++	struct mt7915_qr_rates *rc = &msta->qr_rates, previous;
++	struct sta_phy phy = { .type = MT_PHY_TYPE_OFDM, .nss = 1 };
++	int ret = 0;
++
++	mutex_lock(&msta->qr_rate_mutex);
++	spin_lock_bh(&dev->mt76.sta_poll_lock);
++	if (allowed == MT7915_QR_APPLY_PENDING) {
++		if (!rc->pending || !rc->allowed || !READ_ONCE(dev->qr.enabled))
++			goto unlock;
++		allowed = rc->allowed;
++	}
++	if (!allowed && !rc->allowed)
++		goto unlock;
++	previous = *rc;
++	if (allowed != rc->allowed) {
++		memset(rc, 0, sizeof(*rc));
++		rc->allowed = allowed;
++		if (allowed)
++			rc->rate = __ffs(allowed);
++		rc->next_probe = jiffies + HZ;
++	}
++	phy.mcs = rc->rate;
++	rc->pending = true;
++	spin_unlock_bh(&dev->mt76.sta_poll_lock);
++
++	ret = mt7915_mcu_set_fixed_rate_ctrl(dev, vif, sta, &msta->wcid, &phy,
++					     allowed ? RATE_PARAM_FIXED : RATE_PARAM_AUTO);
++
++	spin_lock_bh(&dev->mt76.sta_poll_lock);
++	if (ret) {
++		*rc = previous;
++		rc->probe = false;
++		rc->next_probe = jiffies + HZ;
++		if (rc->allowed & BIT(rc->applied))
++			rc->rate = rc->applied;
++	} else {
++		rc->applied = phy.mcs;
++	}
++	rc->pending = false;
++unlock:
++	spin_unlock_bh(&dev->mt76.sta_poll_lock);
++	mutex_unlock(&msta->qr_rate_mutex);
++
++	return ret;
++}
++
++void mt7915_qr_rate_feedback(struct mt7915_dev *dev, struct ieee80211_sta *sta,
++			     bool failed, bool retried)
++{
++	struct mt7915_sta *msta;
++	struct mt7915_qr_rates *rc;
++	u8 lower, higher;
++
++	if (!sta || !READ_ONCE(dev->qr.enabled))
++		return;
++
++	msta = (void *)sta->drv_priv;
++	rc = &msta->qr_rates;
++	spin_lock_bh(&dev->mt76.sta_poll_lock);
++	if (rc->pending || hweight8(rc->allowed) < 2)
++		goto out;
++
++	lower = rc->allowed & (BIT(rc->rate) - 1);
++	higher = rc->allowed & ~GENMASK(rc->rate, 0);
++	if (rc->probe) {
++		if (failed || retried) {
++			if (lower)
++				rc->rate = fls(lower) - 1;
++			rc->backoff = min_t(u8, rc->backoff + 1, 3);
++		} else {
++			rc->backoff = 0;
++		}
++		rc->probe = false;
++		rc->successes = 0;
++		rc->failures = 0;
++		rc->next_probe = jiffies + (HZ << rc->backoff);
++	} else if (failed) {
++		rc->successes = 0;
++		if (++rc->failures == 2) {
++			if (lower)
++				rc->rate = fls(lower) - 1;
++			rc->failures = 0;
++		}
++	} else {
++		rc->failures = 0;
++		rc->successes = retried ? 0 : min_t(u8, rc->successes + 1, 10);
++		if (higher && (rc->successes == 10 ||
++			       time_after_eq(jiffies, rc->next_probe))) {
++			rc->rate = __ffs(higher);
++			rc->probe = true;
++			rc->successes = 0;
++		}
++	}
++	if (rc->rate != rc->applied) {
++		rc->pending = true;
++		msta->changed |= MT7915_RC_QUARTER_RATE;
++		if (list_empty(&msta->rc_list))
++			list_add_tail(&msta->rc_list, &dev->sta_rc_list);
++		ieee80211_queue_work(mt76_hw(dev), &dev->rc_work);
++	}
++out:
++	spin_unlock_bh(&dev->mt76.sta_poll_lock);
++}
+--- a/mt7915/mcu.c
++++ b/mt7915/mcu.c
+@@ -1461,20 +1461,19 @@
+ 	struct sta_phy phy = {};
+ 	int ret, nrates = 0;
+ 
+-	/* Legacy mask indices include the four CCK rates on 2.4 GHz.
+-	 * The fixed-rate MCU command expects a mode-relative OFDM MCS. */
+-	if (is_mt7915(&dev->mt76) && chandef->width == NL80211_CHAN_WIDTH_5) {
++	if (is_mt7915(&dev->mt76) && vif->type == NL80211_IFTYPE_MESH_POINT) {
+ 		u32 legacy = mask->control[band].legacy & sta->deflink.supp_rates[band];
+ 
+-		if (band == NL80211_BAND_2GHZ)
+-			legacy >>= 4;
+-		if (hweight32(legacy) == 1) {
+-			phy.type = MT_PHY_TYPE_OFDM;
+-			phy.mcs = __ffs(legacy);
+-			phy.nss = 1;
+-			return mt7915_mcu_set_fixed_rate_ctrl(dev, vif, sta, wcid,
+-							      &phy, RATE_PARAM_FIXED);
++		if (chandef->width == NL80211_CHAN_WIDTH_5) {
++			if (band == NL80211_BAND_2GHZ)
++				legacy >>= 4;
++			if (!legacy)
++				return -EINVAL;
++			return mt7915_qr_set_rate(dev, vif, sta, legacy);
+ 		}
++		ret = mt7915_qr_set_rate(dev, vif, sta, 0);
++		if (ret)
++			return ret;
+ 	}
+ 
+ #define __sta_phy_bitrate_mask_check(_mcs, _gi, _ht, _he)			\
+--- a/mt7915/mac.c
++++ b/mt7915/mac.c
+@@ -948,6 +948,10 @@
+ 				tx_failed = tx_retries +
+ 					!!FIELD_GET(MT_TX_FREE_STAT, info);
+ 			}
++			if ((v3 && (info & MT_TX_FREE_MPDU_HEADER_V3)) ||
++			    (!v3 && (info & MT_TX_FREE_MPDU_HEADER)))
++				mt7915_qr_rate_feedback(dev, sta, tx_failed > tx_retries,
++							tx_retries != 0);
+ 			wcid->stats.tx_retries += tx_retries;
+ 			wcid->stats.tx_failed += tx_failed;
+ 		}
+@@ -1038,6 +1042,25 @@
+ 	if (!wcid->sta)
+ 		goto out;
+ 
++	/* With WED, MPDU completions bypass host TX free accounting. */
++	if (READ_ONCE(dev->qr.enabled) && mtk_wed_device_active(&dev->mt76.mmio.wed)) {
++		u32 txs = le32_to_cpu(txs_data[0]);
++		bool failed, retried = false;
++
++		if (FIELD_GET(MT_TXS0_TXS_FORMAT, txs) > 1) {
++			u32 sent = le32_get_bits(txs_data[5], MT_TXS5_MPDU_TX_CNT);
++			u32 lost = le32_get_bits(txs_data[6], MT_TXS6_MPDU_FAIL_CNT);
++
++			if (!sent)
++				goto poll;
++			failed = lost >= sent;
++			retried = lost || le32_get_bits(txs_data[7], MT_TXS7_MPDU_RETRY_CNT);
++		} else {
++			failed = txs & MT_TXS0_ACK_ERROR_MASK;
++		}
++		mt7915_qr_rate_feedback(dev, wcid_to_sta(wcid), failed, retried);
++	}
++poll:
+ 	mt76_wcid_add_poll(&dev->mt76, &msta->wcid);
+ 
+ out:
+@@ -1998,6 +2021,8 @@
+ 			       IEEE80211_RC_NSS_CHANGED |
+ 			       IEEE80211_RC_BW_CHANGED))
+ 			mt7915_mcu_add_rate_ctrl(dev, vif, sta, &msta->wcid, true);
++		else if (changed & MT7915_RC_QUARTER_RATE)
++			mt7915_qr_set_rate(dev, vif, sta, MT7915_QR_APPLY_PENDING);
+ 
+ 		if (changed & IEEE80211_RC_SMPS_CHANGED)
+ 			mt7915_mcu_add_smps(dev, vif, sta);

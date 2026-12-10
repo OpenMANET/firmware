@@ -1,0 +1,22 @@
+Subject: [PATCH] wireless: offer a 5 MHz legacy width when the radio advertises it
+
+--- a/modules/luci-base/htdocs/luci-static/resources/tools/widgets.js
++++ b/modules/luci-base/htdocs/luci-static/resources/tools/widgets.js
+@@ -142,7 +142,7 @@
+ 				.reduce(function(o, v) { o[v] = true; return o }, {});
+ 
+ 			this.htmodes = {
+-				'': [ '', '-', true ],
++				'': [ '', '20 MHz', true, '5MHz', '5 MHz', htmodelist['5MHz'] ],
+ 				'n': [
+ 					'HT20', '20 MHz', htmodelist.HT20,
+ 					'HT40', '40 MHz', htmodelist.HT40
+@@ -457,7 +457,7 @@
+ 
+ 		this.toggleWifiBand(elem);
+ 
+-		bwdt.value = htval;
++		bwdt.value = htval && htval !== 'NOHT' ? htval : '';
+ 		chan.value = chval || (chan.options[0] ? chan.options[0].value : 'auto');
+ 
+ 		return elem;

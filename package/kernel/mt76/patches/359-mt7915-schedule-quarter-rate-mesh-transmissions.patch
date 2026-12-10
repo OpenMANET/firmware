@@ -1,0 +1,482 @@
+--- a/mt7915/quarter.c
++++ b/mt7915/quarter.c
+@@ -4,45 +4,58 @@
+ 
+ /* The PHY and MAC dividers are shared between both MT7915 radios.
+  * Band 0 receives on center with mode 0 and transmits on center with
+- * mode 6. Switch at TX completion, ACK turnaround and beacon TBTT.
++ * mode 6. Use the per-attempt transmit request to keep carrier sense
++ * on center until the hardware is ready to transmit.
+  */
+ #define MT7915_PHY_BAND0_MODE 0x83081000
+ #define MT7915_PHY_PLL_MODE   0x830a3000
+ #define MT7915_MAC_CLOCK      0x820b00a0
++#define MT7915_QR_PTA_CONTROL 0x820e3200
++#define MT7915_QR_PTA_ENABLE BIT(0)
++#define MT7915_QR_PTA_LIMIT 0x820e321c
++#define MT7915_QR_PTA_TIMEOUT GENMASK(31, 24)
++#define MT7915_QR_PTA_TEST_CONTROL 0x820e325c
++#define MT7915_QR_PTA_INTERNAL BIT(31)
++#define MT7915_QR_PTA_TEST_FLAGS (BIT(31) | GENMASK(8, 0))
++#define MT7915_QR_PTA_REQUEST 0x820e3260
++#define MT7915_QR_PTA_TX_REQUEST BIT(0)
+ /* Read-clear TX activity counter in the fixed band-0 MMIO window. */
+ #define MT7915_MIB_TX_BUSY    0x24894
+ 
+ static void qr_mode(struct mt7915_dev *dev, bool tx)
+ {
+ 	mt76_rmw(dev, MT7915_PHY_BAND0_MODE, GENMASK(27, 24), tx ? 6U << 24 : 0);
++	dev->qr.mode_tx = tx;
+ }
+ 
+-
+ void mt7915_qr_received(struct mt7915_dev *dev)
+ {
++	unsigned long flags;
++
+ 	if (!READ_ONCE(dev->qr.enabled))
+ 		return;
+-	spin_lock_bh(&dev->qr.lock);
++	spin_lock_irqsave(&dev->qr.lock, flags);
+ 	if (dev->qr.enabled && !dev->qr.stopping && !dev->qr.count) {
+-		dev->qr.beacon_window = false;
+ 		dev->qr.responding = true;
+ 		dev->qr.active = 0;
+ 		dev->qr.deadline = ktime_add_us(ktime_get(), 450);
+ 		qr_mode(dev, true);
+ 		mt76_rr(dev, MT7915_MIB_TX_BUSY);
+-		hrtimer_start(&dev->qr.timer, ns_to_ktime(8 * NSEC_PER_USEC), HRTIMER_MODE_REL_SOFT);
++		hrtimer_start(&dev->qr.timer, ns_to_ktime(8 * NSEC_PER_USEC),
++			      HRTIMER_MODE_REL_PINNED_HARD);
+ 	}
+-	spin_unlock_bh(&dev->qr.lock);
++	spin_unlock_irqrestore(&dev->qr.lock, flags);
+ }
+ 
+ static enum hrtimer_restart qr_poll(struct hrtimer *timer)
+ {
++	unsigned long flags;
+ 	struct mt7915_dev *dev = container_of(timer, struct mt7915_dev, qr.timer);
+ 	u32 active;
+-	unsigned int delay = 8;
++	bool transmit;
+ 	enum hrtimer_restart ret = HRTIMER_NORESTART;
+ 
+-	spin_lock_bh(&dev->qr.lock);
++	spin_lock_irqsave(&dev->qr.lock, flags);
+ 	/* RX or TX may have rearmed the timer before this callback
+ 	 * acquired the lock. The queued expiration owns the next poll.
+ 	 */
+@@ -68,55 +81,13 @@
+ 		qr_mode(dev, false);
+ 		goto out;
+ 	}
+-	if (dev->qr.listening) {
+-		qr_mode(dev, true);
+-		mt76_rr(dev, MT7915_MIB_TX_BUSY);
+-		dev->qr.active = 0;
+-		dev->qr.listening = false;
+-	} else {
+-		active = mt76_rr(dev, MT7915_MIB_TX_BUSY) & GENMASK(23, 0);
+-		if (active)
+-			dev->qr.active += active;
+-		else {
+-			if (dev->qr.active >= 80) {
+-				qr_mode(dev, false);
+-				dev->qr.listening = true;
+-				delay = 240;
+-			}
+-			dev->qr.active = 0;
+-		}
+-	}
+-	hrtimer_forward_now(timer, ns_to_ktime(delay * NSEC_PER_USEC));
++	transmit = mt76_rr(dev, MT7915_QR_PTA_REQUEST) & MT7915_QR_PTA_TX_REQUEST;
++	if (transmit != dev->qr.mode_tx)
++		qr_mode(dev, transmit);
++	hrtimer_forward_now(timer, ns_to_ktime(4 * NSEC_PER_USEC));
+ 	ret = HRTIMER_RESTART;
+ out:
+-	spin_unlock_bh(&dev->qr.lock);
+-	return ret;
+-}
+-
+-static enum hrtimer_restart qr_beacon_edge(struct hrtimer *timer)
+-{
+-	struct mt7915_dev *dev = container_of(timer, struct mt7915_dev, qr.beacon_timer);
+-	enum hrtimer_restart ret = HRTIMER_NORESTART;
+-
+-	spin_lock_bh(&dev->qr.lock);
+-	if (!dev->qr.enabled || !dev->qr.beacon_vif || dev->qr.stopping)
+-		goto out;
+-
+-	if (dev->qr.beacon_window) {
+-		dev->qr.beacon_window = false;
+-		if (!dev->qr.responding && (!dev->qr.count || dev->qr.listening))
+-			qr_mode(dev, false);
+-	} else if (!dev->qr.count && !dev->qr.responding &&
+-		   ktime_before(ktime_get(), dev->qr.beacon_end)) {
+-		dev->qr.beacon_window = true;
+-		qr_mode(dev, true);
+-		hrtimer_set_expires(timer, dev->qr.beacon_end);
+-		ret = HRTIMER_RESTART;
+-		goto out;
+-	}
+-	mod_delayed_work(system_wq, &dev->qr.beacon_work, 0);
+-out:
+-	spin_unlock_bh(&dev->qr.lock);
++	spin_unlock_irqrestore(&dev->qr.lock, flags);
+ 	return ret;
+ }
+ 
+@@ -125,32 +96,45 @@
+ 	struct mt7915_dev *dev = container_of(to_delayed_work(work),
+ 					     struct mt7915_dev, qr.beacon_work);
+ 	struct mt7915_vif *mvif;
++	struct ieee80211_vif *vif;
++	struct ieee80211_tx_info *info;
++	struct ieee80211_mgmt *beacon;
++	struct sk_buff *skb;
+ 	u32 interval, phase;
+ 	u64 tsf;
+-	ktime_t tbtt;
+ 
+ 	if (!mutex_trylock(&dev->mt76.mutex)) {
+-		spin_lock_bh(&dev->qr.lock);
++		unsigned long flags;
++
++		spin_lock_irqsave(&dev->qr.lock, flags);
+ 		if (dev->qr.enabled && dev->qr.beacon_vif && !dev->qr.stopping)
+ 			mod_delayed_work(system_wq, &dev->qr.beacon_work, 1);
+-		spin_unlock_bh(&dev->qr.lock);
++		spin_unlock_irqrestore(&dev->qr.lock, flags);
+ 		return;
+ 	}
++
+ 	mvif = dev->qr.beacon_vif;
+-	if (!mvif)
++	if (!mvif || !dev->qr.enabled || dev->qr.stopping)
+ 		goto out;
+-	interval = dev->qr.beacon_interval;
+-	tbtt = ktime_get();
++
++	vif = container_of((void *)mvif, struct ieee80211_vif, drv_priv);
+ 	tsf = __mt7915_get_tsf(mt76_hw(dev), mvif);
+-	phase = do_div(tsf, interval);
+-	tbtt = ktime_add_us(tbtt, interval - phase);
+-	spin_lock_bh(&dev->qr.lock);
+-	if (dev->qr.enabled && !dev->qr.stopping) {
+-		dev->qr.beacon_end = ktime_add_us(tbtt, 2750);
+-		hrtimer_start(&dev->qr.beacon_timer, ktime_sub_us(tbtt, 400),
+-			      HRTIMER_MODE_ABS_SOFT);
++	skb = ieee80211_beacon_get(mt76_hw(dev), vif, 0);
++	if (skb) {
++		info = IEEE80211_SKB_CB(skb);
++		info->control.vif = vif;
++		info->flags |= IEEE80211_TX_CTL_ASSIGN_SEQ | IEEE80211_TX_CTL_NO_ACK;
++		beacon = (void *)skb->data;
++		beacon->u.beacon.timestamp = cpu_to_le64(tsf);
++		skb_set_queue_mapping(skb, IEEE80211_AC_VO);
++		mt76_tx(&dev->mphy, NULL, &mvif->sta.wcid, skb);
+ 	}
+-	spin_unlock_bh(&dev->qr.lock);
++
++	interval = dev->qr.beacon_interval;
++	phase = do_div(tsf, interval);
++	mod_delayed_work(system_wq, &dev->qr.beacon_work,
++			 max_t(unsigned long, 1,
++			       usecs_to_jiffies(interval - phase)));
+ out:
+ 	mutex_unlock(&dev->mt76.mutex);
+ }
+@@ -158,21 +142,17 @@
+ void mt7915_qr_beacon(struct mt7915_dev *dev, struct mt7915_vif *mvif,
+ 		     u16 interval)
+ {
++	unsigned long flags;
++
+ 	lockdep_assert_held(&dev->mt76.mutex);
+-	spin_lock_bh(&dev->qr.lock);
++	spin_lock_irqsave(&dev->qr.lock, flags);
+ 	if (!interval && dev->qr.beacon_vif != mvif) {
+-		spin_unlock_bh(&dev->qr.lock);
++		spin_unlock_irqrestore(&dev->qr.lock, flags);
+ 		return;
+ 	}
+ 	dev->qr.beacon_vif = interval ? mvif : NULL;
+ 	dev->qr.beacon_interval = interval * 1024U;
+-	if (dev->qr.beacon_window) {
+-		dev->qr.beacon_window = false;
+-		if (dev->qr.enabled && !dev->qr.count && !dev->qr.responding)
+-			qr_mode(dev, false);
+-	}
+-	spin_unlock_bh(&dev->qr.lock);
+-	hrtimer_cancel(&dev->qr.beacon_timer);
++	spin_unlock_irqrestore(&dev->qr.lock, flags);
+ 	cancel_delayed_work_sync(&dev->qr.beacon_work);
+ 	if (interval && dev->qr.enabled)
+ 		schedule_delayed_work(&dev->qr.beacon_work, 0);
+@@ -181,89 +161,106 @@
+ void mt7915_qr_init(struct mt7915_dev *dev)
+ {
+ 	spin_lock_init(&dev->qr.lock);
+-	hrtimer_init(&dev->qr.timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL_SOFT);
++	hrtimer_init(&dev->qr.timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL_PINNED_HARD);
+ 	dev->qr.timer.function = qr_poll;
+-	hrtimer_init(&dev->qr.beacon_timer, CLOCK_MONOTONIC, HRTIMER_MODE_ABS_SOFT);
+-	dev->qr.beacon_timer.function = qr_beacon_edge;
+ 	INIT_DELAYED_WORK(&dev->qr.beacon_work, qr_beacon_work);
+ }
+ 
+ void mt7915_qr_leave(struct mt7915_dev *dev)
+ {
+-	spin_lock_bh(&dev->qr.lock);
++	unsigned long flags;
++
++	spin_lock_irqsave(&dev->qr.lock, flags);
+ 	if (!dev->qr.enabled) {
+-		spin_unlock_bh(&dev->qr.lock);
++		spin_unlock_irqrestore(&dev->qr.lock, flags);
+ 		return;
+ 	}
+ 	dev->qr.enabled = false;
+-	dev->qr.beacon_window = false;
+ 	dev->qr.responding = false;
+ 	dev->qr.count = 0;
+ 	bitmap_zero(dev->qr.tokens, MT7915_TOKEN_SIZE);
+ 	qr_mode(dev, false);
+ 	mt76_rmw(dev, MT7915_PHY_PLL_MODE, GENMASK(1, 0), dev->qr.saved_pll);
+ 	mt76_rmw(dev, MT7915_MAC_CLOCK, GENMASK(1, 0), dev->qr.saved_mac);
+-	spin_unlock_bh(&dev->qr.lock);
++	mt76_rmw(dev, MT7915_QR_PTA_CONTROL, MT7915_QR_PTA_ENABLE,
++		 dev->qr.saved_pta_control & MT7915_QR_PTA_ENABLE);
++	mt76_rmw(dev, MT7915_QR_PTA_LIMIT, MT7915_QR_PTA_TIMEOUT,
++		 dev->qr.saved_pta_limit & MT7915_QR_PTA_TIMEOUT);
++	mt76_rmw(dev, MT7915_QR_PTA_TEST_CONTROL, MT7915_QR_PTA_TEST_FLAGS,
++		 dev->qr.saved_pta_test & MT7915_QR_PTA_TEST_FLAGS);
++	spin_unlock_irqrestore(&dev->qr.lock, flags);
+ 	hrtimer_cancel(&dev->qr.timer);
+-	hrtimer_cancel(&dev->qr.beacon_timer);
+ 	cancel_delayed_work_sync(&dev->qr.beacon_work);
+ }
+ 
+ void mt7915_qr_enter(struct mt7915_dev *dev)
+ {
+-	spin_lock_bh(&dev->qr.lock);
++	unsigned long flags;
++
++	spin_lock_irqsave(&dev->qr.lock, flags);
+ 	dev->qr.saved_pll = mt76_rr(dev, MT7915_PHY_PLL_MODE) & GENMASK(1, 0);
+ 	dev->qr.saved_mac = mt76_rr(dev, MT7915_MAC_CLOCK) & GENMASK(1, 0);
++	dev->qr.saved_pta_control = mt76_rr(dev, MT7915_QR_PTA_CONTROL);
++	dev->qr.saved_pta_limit = mt76_rr(dev, MT7915_QR_PTA_LIMIT);
++	dev->qr.saved_pta_test = mt76_rr(dev, MT7915_QR_PTA_TEST_CONTROL);
++	mt76_rmw(dev, MT7915_QR_PTA_TEST_CONTROL, MT7915_QR_PTA_TEST_FLAGS,
++		 MT7915_QR_PTA_INTERNAL);
++	mt76_rmw(dev, MT7915_QR_PTA_LIMIT, MT7915_QR_PTA_TIMEOUT,
++		 FIELD_PREP(MT7915_QR_PTA_TIMEOUT, 0xfe));
++	mt76_set(dev, MT7915_QR_PTA_CONTROL, MT7915_QR_PTA_ENABLE);
+ 	mt76_rmw(dev, MT7915_PHY_PLL_MODE, GENMASK(1, 0), 2);
+ 	mt76_rmw(dev, MT7915_MAC_CLOCK, GENMASK(1, 0), 2);
+ 	qr_mode(dev, false);
+ 	dev->qr.enabled = true;
+ 	if (dev->qr.beacon_vif)
+ 		schedule_delayed_work(&dev->qr.beacon_work, 0);
+-	spin_unlock_bh(&dev->qr.lock);
++	spin_unlock_irqrestore(&dev->qr.lock, flags);
+ }
+ 
+ void mt7915_qr_stop(struct mt7915_dev *dev)
+ {
+-	spin_lock_bh(&dev->qr.lock);
++	unsigned long flags;
++
++	spin_lock_irqsave(&dev->qr.lock, flags);
+ 	dev->qr.stopping = true;
+-	spin_unlock_bh(&dev->qr.lock);
++	spin_unlock_irqrestore(&dev->qr.lock, flags);
+ 	hrtimer_cancel(&dev->qr.timer);
+-	hrtimer_cancel(&dev->qr.beacon_timer);
+ 	cancel_delayed_work_sync(&dev->qr.beacon_work);
+ }
+ 
+ void mt7915_qr_submit(struct mt7915_dev *dev, int token)
+ {
++	unsigned long flags;
++
+ 	if (token >= MT7915_TOKEN_SIZE)
+ 		return;
+-	spin_lock_bh(&dev->qr.lock);
++	spin_lock_irqsave(&dev->qr.lock, flags);
+ 	if (!dev->qr.enabled || dev->qr.stopping || test_and_set_bit(token, dev->qr.tokens))
+ 		goto out;
+-	dev->qr.beacon_window = false;
+ 	dev->qr.responding = false;
+ 	dev->qr.deadline = ktime_add_ms(ktime_get(), 150);
+ 	if (!dev->qr.count++) {
+ 		dev->qr.active = 0;
+-		dev->qr.listening = false;
+-		qr_mode(dev, true);
+-		mt76_rr(dev, MT7915_MIB_TX_BUSY);
+-		hrtimer_start(&dev->qr.timer, ns_to_ktime(8 * NSEC_PER_USEC), HRTIMER_MODE_REL_SOFT);
++		qr_mode(dev, false);
++		hrtimer_start(&dev->qr.timer, ns_to_ktime(4 * NSEC_PER_USEC),
++			      HRTIMER_MODE_REL_PINNED_HARD);
+ 	}
+ out:
+-	spin_unlock_bh(&dev->qr.lock);
++	spin_unlock_irqrestore(&dev->qr.lock, flags);
+ }
+ 
+ void mt7915_qr_complete(struct mt7915_dev *dev, unsigned int token)
+ {
++	unsigned long flags;
++
+ 	if (token >= MT7915_TOKEN_SIZE || !test_bit(token, dev->qr.tokens))
+ 		return;
+-	spin_lock_bh(&dev->qr.lock);
++	spin_lock_irqsave(&dev->qr.lock, flags);
+ 	if (test_and_clear_bit(token, dev->qr.tokens)) {
+ 		if (!--dev->qr.count && !dev->qr.stopping)
+ 			qr_mode(dev, false);
+ 	}
+-	spin_unlock_bh(&dev->qr.lock);
++	spin_unlock_irqrestore(&dev->qr.lock, flags);
+ }
+ 
+ /* Firmware automatic rate selection can transmit outside the peer's OFDM
+--- a/mt7915/mmio.c
++++ b/mt7915/mmio.c
+@@ -519,6 +519,7 @@
+ void mt7915_memcpy_fromio(struct mt7915_dev *dev, void *buf, u32 offset,
+ 			  size_t len)
+ {
++	unsigned long flags;
+ 	u32 addr = __mt7915_reg_addr(dev, offset);
+ 
+ 	if (addr) {
+@@ -526,29 +527,31 @@
+ 		return;
+ 	}
+ 
+-	spin_lock_bh(&dev->reg_lock);
++	spin_lock_irqsave(&dev->reg_lock, flags);
+ 	memcpy_fromio(buf, dev->mt76.mmio.regs +
+ 			   __mt7915_reg_remap_addr(dev, offset), len);
+-	spin_unlock_bh(&dev->reg_lock);
++	spin_unlock_irqrestore(&dev->reg_lock, flags);
+ }
+ 
+ static u32 mt7915_rr(struct mt76_dev *mdev, u32 offset)
+ {
++	unsigned long flags;
+ 	struct mt7915_dev *dev = container_of(mdev, struct mt7915_dev, mt76);
+ 	u32 addr = __mt7915_reg_addr(dev, offset), val;
+ 
+ 	if (addr)
+ 		return dev->bus_ops->rr(mdev, addr);
+ 
+-	spin_lock_bh(&dev->reg_lock);
++	spin_lock_irqsave(&dev->reg_lock, flags);
+ 	val = dev->bus_ops->rr(mdev, __mt7915_reg_remap_addr(dev, offset));
+-	spin_unlock_bh(&dev->reg_lock);
++	spin_unlock_irqrestore(&dev->reg_lock, flags);
+ 
+ 	return val;
+ }
+ 
+ static void mt7915_wr(struct mt76_dev *mdev, u32 offset, u32 val)
+ {
++	unsigned long flags;
+ 	struct mt7915_dev *dev = container_of(mdev, struct mt7915_dev, mt76);
+ 	u32 addr = __mt7915_reg_addr(dev, offset);
+ 
+@@ -557,22 +560,23 @@
+ 		return;
+ 	}
+ 
+-	spin_lock_bh(&dev->reg_lock);
++	spin_lock_irqsave(&dev->reg_lock, flags);
+ 	dev->bus_ops->wr(mdev, __mt7915_reg_remap_addr(dev, offset), val);
+-	spin_unlock_bh(&dev->reg_lock);
++	spin_unlock_irqrestore(&dev->reg_lock, flags);
+ }
+ 
+ static u32 mt7915_rmw(struct mt76_dev *mdev, u32 offset, u32 mask, u32 val)
+ {
++	unsigned long flags;
+ 	struct mt7915_dev *dev = container_of(mdev, struct mt7915_dev, mt76);
+ 	u32 addr = __mt7915_reg_addr(dev, offset);
+ 
+ 	if (addr)
+ 		return dev->bus_ops->rmw(mdev, addr, mask, val);
+ 
+-	spin_lock_bh(&dev->reg_lock);
++	spin_lock_irqsave(&dev->reg_lock, flags);
+ 	val = dev->bus_ops->rmw(mdev, __mt7915_reg_remap_addr(dev, offset), mask, val);
+-	spin_unlock_bh(&dev->reg_lock);
++	spin_unlock_irqrestore(&dev->reg_lock, flags);
+ 
+ 	return val;
+ }
+--- a/mt7915/mt7915.h
++++ b/mt7915/mt7915.h
+@@ -344,19 +344,18 @@
+ 	void __iomem *dcm;
+ 	void __iomem *sku;
+ 	struct {
+-		struct hrtimer timer, beacon_timer;
++		struct hrtimer timer;
+ 		struct delayed_work beacon_work;
+ 		struct mt7915_vif *beacon_vif;
+-		ktime_t beacon_end;
+ 		unsigned int beacon_interval;
+-		bool beacon_window;
+ 		spinlock_t lock;
+ 		DECLARE_BITMAP(tokens, MT7915_TOKEN_SIZE);
+ 		unsigned int count, active;
+ 		ktime_t deadline;
+-		bool listening, stopping, responding, enabled;
++		bool mode_tx, stopping, responding, enabled;
+ 		bool reserved; /* protected by mt76.mutex */
+ 		u32 saved_pll, saved_mac;
++		u32 saved_pta_control, saved_pta_limit, saved_pta_test;
+ 	} qr;
+ };
+ 
+--- a/mt7915/main.c
++++ b/mt7915/main.c
+@@ -332,6 +332,9 @@
+ {
+ 	struct mt7915_phy *phy = mphy->priv;
+ 	struct mt7915_dev *dev = phy->dev;
++	struct mt7915_vif *mvif = dev->qr.beacon_vif;
++	bool was_quarter = dev->qr.enabled;
++	struct ieee80211_vif *vif;
+ 	int ret;
+ 
+ 	if (phy == &dev->phy)
+@@ -350,6 +353,11 @@
+ 	if (is_mt7915(&dev->mt76) &&
+ 	    phy == &dev->phy && mphy->chandef.width == NL80211_CHAN_WIDTH_5)
+ 		mt7915_qr_enter(dev);
++	if (phy == &dev->phy && mvif && was_quarter != dev->qr.enabled) {
++		vif = container_of((void *)mvif, struct ieee80211_vif, drv_priv);
++		mt7915_mcu_add_beacon(mphy->hw, vif, vif->bss_conf.enable_beacon,
++				      BSS_CHANGED_BEACON_ENABLED);
++	}
+ 	mt7915_mac_set_timing(phy);
+ 	ret = mt7915_dfs_init_radar_detector(phy);
+ 	mt7915_mac_cca_stats_reset(phy);
+--- a/mt7915/mcu.c
++++ b/mt7915/mcu.c
+@@ -2059,6 +2059,10 @@
+ 	int len = MT7915_MAX_BSS_OFFLOAD_SIZE;
+ 	bool ext_phy = phy != &dev->phy;
+ 
++	if (phy == &dev->phy && vif->type == NL80211_IFTYPE_MESH_POINT &&
++	    READ_ONCE(dev->qr.enabled))
++		en = 0;
++
+ 	if (vif->bss_conf.nontransmitted)
+ 		return 0;
+ 

@@ -1,0 +1,306 @@
+Subject: [PATCH] wifi: mt76: mt7915: opt in to 2.4 GHz quarter-rate HE mesh
+
+Calibrate the 2447 MHz primary PHY with one RX path and use a
+dedicated 5240 MHz monitor for the companion calibration. Use the
+quarter-rate SIFS for sounding feedback and let the firmware select
+rates for HE-capable peers. Other peers retain quarter-rate fallback.
+
+diff --git a/mt7915/init.c b/mt7915/init.c
+index 1d219a8..aec9b48 100644
+--- a/mt7915/init.c
++++ b/mt7915/init.c
+@@ -400,6 +400,10 @@ mt7915_init_wiphy(struct mt7915_phy *phy)
+ 	    phy->mt76->band_idx == MT_BAND1)
+ 		wiphy->flags |= WIPHY_FLAG_SUPPORTS_5_MHZ |
+ 				WIPHY_FLAG_SUPPORTS_5_MHZ_HE;
++	if (is_mt7915(mdev) && mt7915_mesh_qr_he_2ghz &&
++	    !mt7915_mesh_qr_band1 && phy == &dev->phy &&
++	    phy->mt76->cap.has_2ghz && dev->dbdc_support)
++		wiphy->flags |= WIPHY_FLAG_SUPPORTS_5_MHZ_HE_2GHZ;
+ 	wiphy->mbssid_max_interfaces = 16;
+ 
+ 	wiphy_ext_feature_set(wiphy, NL80211_EXT_FEATURE_BSS_COLOR);
+diff --git a/mt7915/mac.c b/mt7915/mac.c
+index df3a548..fdb0cad 100644
+--- a/mt7915/mac.c
++++ b/mt7915/mac.c
+@@ -730,6 +730,7 @@ mt7915_mac_qr_stbc(struct mt76_phy *mphy, __le32 *txwi, struct sk_buff *skb,
+ {
+ 	struct ieee80211_tx_info *info = IEEE80211_SKB_CB(skb);
+ 	struct ieee80211_hdr *hdr = (void *)skb->data;
++	struct mt7915_phy *phy = mphy->priv;
+ 	struct ieee80211_sta *sta;
+ 	const struct ieee80211_sta_ht_cap *ht;
+ 	u32 rate;
+@@ -750,6 +751,10 @@ mt7915_mac_qr_stbc(struct mt76_phy *mphy, __le32 *txwi, struct sk_buff *skb,
+ 	if (!sta)
+ 		return;
+ 
++	if (READ_ONCE(phy->dev->qr.he_2ghz) &&
++	    sta->deflink.he_cap.has_he)
++		return;
++
+ 	ht = &sta->deflink.ht_cap;
+ 	if (!ht->ht_supported || !(ht->cap & IEEE80211_HT_CAP_RX_STBC) ||
+ 	    !(ht->mcs.rx_mask[0] & BIT(0)))
+@@ -1246,6 +1251,8 @@ void mt7915_mac_set_timing(struct mt7915_phy *phy)
+ 		}
+ 	} else if (a_band) {
+ 		sifs = 16;
++	} else if (phy == &dev->phy && READ_ONCE(dev->qr.he_2ghz)) {
++		sifs *= 4;
+ 	}
+ 
+ 	mt76_wr(dev, MT_TMAC_CDTR(band), cck + reg_offset);
+diff --git a/mt7915/main.c b/mt7915/main.c
+index e06722e..d45dd96 100644
+--- a/mt7915/main.c
++++ b/mt7915/main.c
+@@ -220,6 +220,13 @@ static int mt7915_add_interface(struct ieee80211_hw *hw,
+ 
+ 	mutex_lock(&dev->mt76.mutex);
+ 
++	if (phy != &dev->phy && dev->qr.reserved &&
++	    mt7915_mesh_qr_he_2ghz && !mt7915_mesh_qr_band1 &&
++	    vif->type != NL80211_IFTYPE_MONITOR) {
++		ret = -EBUSY;
++		goto out;
++	}
++
+ 	mt76_testmode_reset(phy->mt76, true);
+ 
+ 	if (vif->type == NL80211_IFTYPE_MONITOR &&
+@@ -328,15 +335,42 @@ static void mt7915_remove_interface(struct ieee80211_hw *hw,
+ 	mt76_wcid_cleanup(&dev->mt76, &msta->wcid);
+ }
+ 
++/* Retune only a dedicated reference monitor during the firmware calibration. */
++static bool mt7915_qr_he_reference_ready(struct mt7915_phy *reference)
++{
++	struct mt7915_vif *monitor;
++	struct mt76_phy *phy;
++
++	if (!reference || !reference->monitor_vif)
++		return false;
++
++	phy = reference->mt76;
++	monitor = (struct mt7915_vif *)reference->monitor_vif->drv_priv;
++
++	return test_bit(MT76_STATE_RUNNING, &phy->state) &&
++	       (phy->hw->conf.flags & IEEE80211_CONF_MONITOR) &&
++	       reference->omac_mask == BIT_ULL(monitor->mt76.omac_idx) &&
++	       !phy->offchannel && phy->chandef.width == NL80211_CHAN_WIDTH_20 &&
++	       phy->chandef.center_freq1 == MT7915_QR_HE_REF_FREQ;
++}
++
+ int mt7915_set_channel(struct mt76_phy *mphy)
+ {
+ 	struct mt7915_phy *phy = mphy->priv;
+ 	struct mt7915_dev *dev = phy->dev;
+ 	struct mt7915_vif *mvif = dev->qr.beacon_vif;
+ 	bool was_quarter = dev->qr.enabled;
++	bool he_2ghz = mt7915_qr_he_chandef(phy, &mphy->chandef);
++	struct mt7915_phy *reference = mt7915_ext_phy(dev);
+ 	struct ieee80211_vif *vif;
+ 	int ret;
+ 
++	if ((he_2ghz && !mt7915_qr_he_reference_ready(reference)) ||
++	    (phy == reference && READ_ONCE(dev->qr.he_2ghz))) {
++		ret = -EBUSY;
++		goto out;
++	}
++
+ 	if (mt7915_qr_selected_phy(dev, phy))
+ 		mt7915_qr_leave(dev);
+ 
+@@ -350,6 +384,13 @@ int mt7915_set_channel(struct mt76_phy *mphy)
+ 	if (ret)
+ 		goto out;
+ 
++	if (he_2ghz) {
++		ret = mt7915_mcu_calibrate_qr_he(phy, reference);
++		if (ret)
++			goto out;
++		WRITE_ONCE(dev->qr.he_2ghz, true);
++	}
++
+ 	if (is_mt7915(&dev->mt76) &&
+ 	    mt7915_qr_chandef(dev, phy, &mphy->chandef))
+ 		mt7915_qr_enter(dev);
+@@ -477,6 +518,8 @@ static int mt7915_config_channel(struct mt7915_phy *phy)
+ 	struct mt7915_phy *other = phy == &dev->phy ? mt7915_ext_phy(dev) : &dev->phy;
+ 	struct cfg80211_chan_def *chandef = &phy->mt76->hw->conf.chandef;
+ 	enum nl80211_chan_width width = chandef->width;
++	struct cfg80211_chan_def previous = phy->mt76->chandef;
++	bool he_2ghz = mt7915_qr_he_chandef(phy, chandef);
+ 	int ret;
+ 
+ 	if (!is_mt7915(&dev->mt76))
+@@ -488,10 +531,15 @@ static int mt7915_config_channel(struct mt7915_phy *phy)
+ 	if (width == NL80211_CHAN_WIDTH_5 && !mt7915_qr_chandef(dev, phy, chandef))
+ 		return -EOPNOTSUPP;
+ 
+-	if (mt7915_qr_chandef(dev, phy, chandef)) {
++	if (phy != &dev->phy && READ_ONCE(dev->qr.he_2ghz)) {
++		*chandef = previous;
++		return -EBUSY;
++	}
+ 
++	if (mt7915_qr_chandef(dev, phy, chandef)) {
+ 		mutex_lock(&dev->mt76.mutex);
+-		if (other && test_bit(MT76_STATE_RUNNING, &other->mt76->state)) {
++		if (he_2ghz ? !mt7915_qr_he_reference_ready(other) :
++		    other && test_bit(MT76_STATE_RUNNING, &other->mt76->state)) {
+ 			/* mac80211 caches the candidate before calling .config. */
+ 			phy->mt76->hw->conf.chandef = phy->mt76->chandef;
+ 			mutex_unlock(&dev->mt76.mutex);
+@@ -502,6 +550,10 @@ static int mt7915_config_channel(struct mt7915_phy *phy)
+ 	}
+ 
+ 	ret = mt76_update_channel(phy->mt76);
++	if (ret && he_2ghz) {
++		*chandef = previous;
++		mt76_update_channel(phy->mt76);
++	}
+ 	if (mt7915_qr_selected_phy(dev, phy)) {
+ 		mutex_lock(&dev->mt76.mutex);
+ 		dev->qr.reserved = dev->qr.enabled;
+diff --git a/mt7915/mcu.c b/mt7915/mcu.c
+index 3075f1d..153b0d9 100644
+--- a/mt7915/mcu.c
++++ b/mt7915/mcu.c
+@@ -1488,7 +1488,8 @@ mt7915_mcu_add_rate_ctrl_fixed(struct mt7915_dev *dev,
+ 		u32 legacy = mask->control[band].legacy & sta->deflink.supp_rates[band];
+ 
+ 		if (chandef->width == NL80211_CHAN_WIDTH_5 &&
+-		    !(mt7915_mesh_qr_band1 && sta->deflink.he_cap.has_he)) {
++		    !(sta->deflink.he_cap.has_he &&
++		      (mt7915_mesh_qr_band1 || READ_ONCE(dev->qr.he_2ghz)))) {
+ 			if (band == NL80211_BAND_2GHZ)
+ 				legacy >>= 4;
+ 			if (!legacy)
+@@ -2818,7 +2819,9 @@ int mt7915_mcu_rdd_background_enable(struct mt7915_phy *phy,
+ 	return mt76_connac_mcu_rdd_cmd(&dev->mt76, RDD_START, rdd_idx, 0, region);
+ }
+ 
+-int mt7915_mcu_set_chan_info(struct mt7915_phy *phy, int cmd)
++static int
++mt7915_mcu_send_chan_info(struct mt7915_phy *phy, int cmd, u8 calibration_channel,
++			 bool native_5mhz)
+ {
+ 	static const u8 ch_band[] = {
+ 		[NL80211_BAND_2GHZ] = 0,
+@@ -2885,6 +2888,17 @@ int mt7915_mcu_set_chan_info(struct mt7915_phy *phy, int cmd)
+ 	if (cmd == MCU_EXT_CMD(CHANNEL_SWITCH))
+ 		req.rx_path = hweight8(req.rx_path);
+ 
++	if (calibration_channel) {
++		req.control_ch = calibration_channel;
++		req.center_ch = calibration_channel;
++		req.switch_reason = CH_SWITCH_SCAN_BYPASS_DPD;
++		if (native_5mhz) {
++			req.bw = CMD_CBW_5MHZ;
++			/* Stock DBDC firmware has a 5 MHz CSD entry for one RX path. */
++			req.rx_path = 1;
++		}
++	}
++
+ 	if (chandef->width == NL80211_CHAN_WIDTH_80P80) {
+ 		int freq2 = chandef->center_freq2;
+ 
+@@ -2894,6 +2908,30 @@ int mt7915_mcu_set_chan_info(struct mt7915_phy *phy, int cmd)
+ 	return mt76_mcu_send_msg(&dev->mt76, cmd, &req, sizeof(req), true);
+ }
+ 
++int mt7915_mcu_set_chan_info(struct mt7915_phy *phy, int cmd)
++{
++	return mt7915_mcu_send_chan_info(phy, cmd, 0, false);
++}
++
++int mt7915_mcu_calibrate_qr_he(struct mt7915_phy *phy, struct mt7915_phy *reference)
++{
++	int cmd = MCU_EXT_CMD(CHANNEL_SWITCH);
++	int ret;
++
++	/* The shared HE transmit clock depends on the 5 GHz calibration. */
++	ret = mt7915_mcu_send_chan_info(reference, cmd, 44, false);
++	if (!ret)
++		ret = mt7915_mcu_send_chan_info(phy, cmd,
++					      phy->mt76->chandef.chan->hw_value,
++					      true);
++	if (!ret)
++		ret = mt7915_mcu_send_chan_info(reference, cmd, 48, false);
++	if (ret)
++		mt7915_mcu_set_chan_info(reference, cmd);
++
++	return ret;
++}
++
+ static int mt7915_mcu_set_eeprom_flash(struct mt7915_dev *dev)
+ {
+ #define MAX_PAGE_IDX_MASK	GENMASK(7, 5)
+diff --git a/mt7915/mt7915.h b/mt7915/mt7915.h
+index 64ef870..0ef60ec 100644
+--- a/mt7915/mt7915.h
++++ b/mt7915/mt7915.h
+@@ -351,6 +351,7 @@ struct mt7915_dev {
+ 		spinlock_t lock;
+ 		bool mode_tx, stopping, enabled;
+ 		bool reserved; /* protected by mt76.mutex */
++		bool he_2ghz;
+ 		u32 saved_pll, saved_mac;
+ 		u32 saved_pta_control, saved_pta_limit, saved_pta_test;
+ 	} qr;
+@@ -425,7 +426,21 @@ mt7915_ext_phy(struct mt7915_dev *dev)
+ 	return phy->priv;
+ }
+ 
++#define MT7915_QR_HE_2GHZ_FREQ	2447
++#define MT7915_QR_HE_REF_FREQ	5240
++
+ extern bool mt7915_mesh_qr_band1;
++extern bool mt7915_mesh_qr_he_2ghz;
++
++static inline bool
++mt7915_qr_he_chandef(struct mt7915_phy *phy, const struct cfg80211_chan_def *chandef)
++{
++	return mt7915_mesh_qr_he_2ghz && !mt7915_mesh_qr_band1 &&
++	       is_mt7915(&phy->dev->mt76) && phy == &phy->dev->phy &&
++	       chandef->chan && chandef->chan->band == NL80211_BAND_2GHZ &&
++	       chandef->width == NL80211_CHAN_WIDTH_5 &&
++	       chandef->center_freq1 == MT7915_QR_HE_2GHZ_FREQ;
++}
+ 
+ static inline bool
+ mt7915_qr_selected_phy(struct mt7915_dev *dev, struct mt7915_phy *phy)
+@@ -549,6 +564,7 @@ int mt7915_mcu_add_smps(struct mt7915_dev *dev, struct ieee80211_vif *vif,
+ 			struct ieee80211_sta *sta);
+ int mt7915_set_channel(struct mt76_phy *mphy);
+ int mt7915_mcu_set_chan_info(struct mt7915_phy *phy, int cmd);
++int mt7915_mcu_calibrate_qr_he(struct mt7915_phy *phy, struct mt7915_phy *reference);
+ int mt7915_mcu_set_tx(struct mt7915_dev *dev, struct ieee80211_vif *vif);
+ int mt7915_mcu_update_edca(struct mt7915_dev *dev, void *req);
+ int mt7915_mcu_set_fixed_rate_ctrl(struct mt7915_dev *dev,
+diff --git a/mt7915/quarter.c b/mt7915/quarter.c
+index a38d427..2d32cd4 100644
+--- a/mt7915/quarter.c
++++ b/mt7915/quarter.c
+@@ -28,6 +28,10 @@ bool mt7915_mesh_qr_band1;
+ module_param_named(mesh_qr_band1, mt7915_mesh_qr_band1, bool, 0444);
+ MODULE_PARM_DESC(mesh_qr_band1, "Enable experimental 5 GHz HE quarter-rate mesh at 5240 MHz");
+ 
++bool mt7915_mesh_qr_he_2ghz;
++module_param_named(mesh_qr_he_2ghz, mt7915_mesh_qr_he_2ghz, bool, 0444);
++MODULE_PARM_DESC(mesh_qr_he_2ghz, "Enable experimental 2.4 GHz HE quarter-rate mesh at 2447 MHz");
++
+ static void qr_mode(struct mt7915_dev *dev, bool tx)
+ {
+ 	mt76_rmw(dev, MT7915_PHY_MODE, GENMASK(27, 24), tx ? 6U << 24 : 0);
+@@ -142,6 +146,7 @@ void mt7915_qr_leave(struct mt7915_dev *dev)
+ 		return;
+ 	}
+ 	dev->qr.enabled = false;
++	WRITE_ONCE(dev->qr.he_2ghz, false);
+ 	qr_mode(dev, false);
+ 	mt76_rmw(dev, MT7915_PHY_PLL_MODE, GENMASK(1, 0), dev->qr.saved_pll);
+ 	mt76_rmw(dev, MT7915_MAC_CLOCK, GENMASK(1, 0), dev->qr.saved_mac);
