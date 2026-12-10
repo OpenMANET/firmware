@@ -3190,3 +3190,29 @@ The paired controls used the same integrated modules.
 The HT monitor records identify MCS 0 and do not expose the
 on-air STBC field. Both HE20 endpoints missed the first ping.
 The six subsequent pings passed in each direction.
+
+A follow-up repeated the HT STBC control and recovered four
+CRC-valid HT-SIG headers at 5 MS/s with MCS 0 and STBC set.
+The two B210-triggered 900-byte pings and the seven-ping runs
+in both directions passed.
+
+### Reverse-direction beamforming checks
+
+An isolated traffic run counted each of four 900-byte protected
+ping requests in each direction at the receiving IP firewall.
+The temporary test rule suppressed only the echo reply to keep
+the recorded data direction unambiguous. The B210 decoded nine
+5 MS/s HE SU data headers across the four manet06 transmit
+captures, all with TxBF clear. The peer monitor also recorded
+manet06's protected HE data with TxBF clear.
+
+A second trial advertised beamformer only on manet06 and
+beamformee only on manet05 with test-only modules. Both Ravens
+advertised exactly the intended roles. Manet06 counted 50
+additional HE feedback reports and 11 additional applied-eBF
+PPDUs during the 5 MHz trial. Its paired ping traffic passed.
+The four data headers decoded by the B210 at 5 MS/s all had
+TxBF clear, as did the five received protected HE data records
+from manet06 with a known TxBF field. These results leave the
+reverse protected data direction unverified despite the
+hardware counters.
