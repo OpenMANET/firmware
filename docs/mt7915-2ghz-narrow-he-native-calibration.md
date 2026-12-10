@@ -4386,3 +4386,50 @@ BATMAN hard interfaces and refreshing the two
 bridge-IP neighbor entries. Pings passed in both
 directions, and both independent management paths
 remained reachable.
+
+### Requesting both receive paths after native calibration
+
+A branch build with a lab-only debugfs control kept the
+one-path native calibration and its regular channel setup.
+After the protected peers exchanged data, the control issued
+the stock 20 MHz `SET_RX_PATH` command at 2447 MHz with
+receive mask 3 on each Raven. It left the host mesh chandef
+at 5 MHz. The following arm replayed the 5220 MHz and
+5240 MHz bypass switches on each dedicated companion
+monitor to refresh the shared transmit clock. It skipped
+the native 2447 MHz calibration on that replay. All four
+requests returned success and both peers still reported
+authorized immediately after each operation.
+
+| Phase | Sender | Delivered UDP datagrams | Peer HE data with TxBF set | Over-the-air HE data headers |
+| --- | --- | ---: | ---: | --- |
+| Initial calibration | manet06 | 117/120 | 0/115 | 0/182 with TxBF at 5 MS/s |
+| Initial calibration | manet05 | 120/120 | 120/120 | 162/162 with TxBF at 5 MS/s |
+| After `SET_RX_PATH` | manet06 | 0/120 | None decoded | None decoded at 5 or 2.5 MS/s |
+| After `SET_RX_PATH` | manet05 | 0/120 | None decoded | 4/4 with TxBF at 2.5 MS/s |
+| After companion refresh | manet06 | 30/120 | 0/30 | 0/168 with TxBF at 5 MS/s |
+| After companion refresh | manet05 | 37/120 | 37/37 | 168/168 with TxBF at 5 MS/s |
+
+B210 counts include retries. The baseline B210 Block Ack
+bitmaps covered all 120 beamformed sequences that manet06
+received from manet05. The same capture contained sounding
+reports with matched announcements and intervening HE NDPs.
+This provides the reverse-direction observation compared
+with the earlier positive manet06-to-manet05 branch run.
+
+Before the RX-path command, manet05 reported unavailable
+RX1 for every captured HE data sequence from manet06.
+Manet06 reported a measurable RX1 on the beamformed
+data it received. After the companion refresh, both
+Ravens reported measurable RX1 on every received HE data
+sequence in the two bursts. The RX-path command therefore
+recovered the second-chain indication after the companion
+refresh, with substantial delivery loss and no TxBF from
+manet06. The procedure is unsuitable for a production
+change in its current form. A separate issue remains in
+the receiver or station state after changing the path mask
+and restoring the HE transmit clock.
+
+Both Ravens returned to their boot drivers and separate
+management connections. Their regular mesh passed pings
+in both directions after restoration.
