@@ -1464,3 +1464,95 @@ interface reported a 40 MHz configuration centred at
 2437 MHz with 2447 MHz primary. The native 5 MHz test was
 performed on the temporary monitor interface. Direct
 onboard management worked after both runs.
+
+### Clock comparison just below and above 5240 MHz
+
+On manet06, the monitor interface used 5240 MHz HT20.
+A firmware receive-path request calibrated at 5235 MHz.
+Full channel-switch requests calibrated at 5240 and
+5245 MHz with DPD scan bypass, then returned to 5240 MHz.
+The stock WM logged successful 20 MHz calibration at
+each requested centre, including DPD mode 9 on both
+5240 MHz runs and the 5245 MHz run. The B210 tuned to the
+calibrated carrier for each capture.
+
+| RF centre and run | B210 HE rate | Samples per HE data symbol |
+| --- | --- | --- |
+| 5235 MHz | 2.5 MS/s | 2,176 |
+| 5240 MHz | 5 MS/s | 1,088 |
+| 5245 MHz | 2.5 MS/s | 2,176 |
+| 5240 MHz repeat | 5 MS/s | 1,088 |
+
+CRC-valid HE SU headers and cyclic-prefix correlations
+from 900-byte HE SU probes confirmed all four rates.
+The 5245 MHz run also yielded a CRC-valid 96-byte HE
+ER SU header at 2.5 MS/s. The 5240 MHz runs decoded both
+HE formats at 5 MS/s.
+
+At 5245 MHz, RF selector 3 read `0x068e6666` at
+`0x0ca8` and `0x00006259` at `0x0cac`, consistent
+with the stock carrier calculations. With matched
+firmware bandwidth, path count and DPD mode at 5240
+and 5245 MHz, the pre-transmit snapshot differed in those
+two carrier words and in the low bits of RF calibration
+status `0x0d7c`. The 5 MS/s result is bounded by slower
+controls at the two neighboring 5 MHz centres.
+
+### RF carrier crossover with channel calibration held
+
+A lab-only monitor command exchanged selector 3's
+`0x0ca8` and `0x0cac` between the measured 5220 and
+5240 MHz values. It checked the original values and wrote
+the two carrier words under the radio mutex. It did not
+issue a second firmware channel calibration. The B210
+captured at the new carrier and again at the original
+carrier for each direction.
+
+| Original WM calibration | Carrier after RF writes | B210 HE rate | Samples per HE data symbol |
+| --- | --- | --- | --- |
+| 5220 MHz | 5240 MHz | 2.5 MS/s | 2,176 |
+| 5240 MHz | 5220 MHz | 5 MS/s | 1,088 |
+
+The programmed carrier words read back before and
+after transmission. Each moved carrier yielded the two
+expected HE SU headers and the HE ER SU header. The
+old-carrier captures yielded no decodable target headers.
+The long HE SU probes independently confirmed the
+sample rates by cyclic-prefix correlation. A stock
+5240 MHz calibration afterward again yielded an HE ER
+SU header at 5 MS/s.
+
+The on-air carrier followed the two RF writes while the
+waveform clock followed the earlier channel calibration.
+The carrier fields therefore do not explain the HE clock
+split. The experiment held the rest of the channel state
+and did not identify the calibration field that selects
+the rate.
+
+### Split primary and centre requests
+
+The bench tried splitting the primary and centre fields of the
+20 MHz firmware request between 5220 and 5240 MHz in both directions.
+In each case, stock WM normalized the request to a 40 MHz
+calibration centred at 5230 MHz. Its logs reported internal
+`BW[1]` and the settled RF carrier words matched 5230 MHz.
+The first captures were tuned to the requested centres. The bench
+repeated the tests with the B210 tuned to the actual 5230 MHz carrier.
+
+| Requested primary | Requested centre | Effective calibration | HE sample rate |
+| --- | --- | --- | --- |
+| 5220 MHz | 5240 MHz | 5230 MHz, 40 MHz | 2.5 MS/s |
+| 5240 MHz | 5220 MHz | 5230 MHz, 40 MHz | 2.5 MS/s |
+| 5240 MHz | 5240 MHz | 5240 MHz, 20 MHz | 5 MS/s |
+
+The three captures in each row yielded the expected CRC-valid
+headers. Cyclic-prefix correlation confirmed 2,176 samples per
+long HE data symbol in the first two rows and 1,088 in the last.
+The firmware normalization couples the effective centre and
+bandwidth, leaving the independent effect of the primary field
+unresolved.
+
+Manet06 returned to the boot driver after the tests and its
+onboard management remained reachable. Manet05's independent
+management address still did not answer. The workstation internet
+route stayed on its primary Wi-Fi adapter.
