@@ -4118,3 +4118,46 @@ one-path bypass and 5240 MHz bypass after peering,
 where the integrated driver runs that command
 sequence during the channel change. Both Ravens
 returned to their boot drivers after the replay.
+
+### Repeating integrated calibration after mesh authorization
+
+A lab-only build exposed the integrated calibration
+routine through debugfs. Both Ravens used the same
+module, original mesh addresses and fixed 7 dBm power.
+The standard calibration ran before mesh peering.
+The same command sequence was then repeated on both
+Ravens after the first two traffic bursts. All three
+firmware channel switches completed successfully on
+both radios. Both peers reported authorized after
+the replay. The hardware entry stayed at WCID 3,
+with the HE beamforming bit set and PFMU index 0
+before and after.
+
+| Calibration phase | Transmitter | Protected datagrams delivered | Peer HE data with TxBF set | B210 non-NDP HE headers with TxBF set |
+| --- | --- | ---: | ---: | ---: |
+| Initial | manet06 | 119/120 | 0/102 | 0/155 |
+| Initial | manet05 | 120/120 | 0/120 | 0/155 |
+| Repeated | manet06 | 120/120 | 0/120 | 0/144 |
+| Repeated | manet05 | 70/120 | 0/71 | 0/243 |
+
+The peer counts are distinct received frame sequences
+with a known HE TxBF indication. They include MPDUs
+that did not become a delivered datagram. The B210
+counts include retries. In the manet06 burst after
+the replay, B210 Block Ack bitmaps covered all 120
+peer sequences. The capture also contained 29 decoded
+compressed sounding reports with matching announcements
+and intervening HE NDPs. No captured data header in the
+four bursts indicated transmit beamforming.
+
+The run compared initial calibration to repeating
+calibration on the same association. It did not
+isolate the earlier lab's first calibration occurring
+only after mesh peering. Packet delivery fell for
+manet05 in the later burst, and retained transmit
+status records for that burst included legacy retries
+with ACK errors. The runner exited early during
+final transmit-log collection. The captures and
+counters were already saved, and separate checks
+verified the boot drivers, management and ordinary
+mesh interfaces immediately afterward.
