@@ -3216,3 +3216,57 @@ TxBF clear, as did the five received protected HE data records
 from manet06 with a known TxBF field. These results leave the
 reverse protected data direction unverified despite the
 hardware counters.
+
+### Per-packet transmit status and the one-column sounding control
+
+A diagnostic module requested hardware TX status for protected
+unicast on the integrated 5 MHz mesh. The bench matched each
+transmitter's completion to the receiver's capture by the
+802.11 sequence number. The isolated pings used a receiver
+firewall counter after decryption and suppressed the echo
+reply to identify the sender's RF traffic.
+
+With both SU beamforming flags on, each Raven reported raw
+`MT_TXS2_BF_STATUS=1` and zero ACK error bits for isolated
+HE SU MCS 0 sequences 14 through 16. The peer capture had a
+valid received frame with the corresponding sequence number
+and TxBF clear for each of the six packets. The B210 likewise
+decoded the 5 MS/s HE SU data headers from manet06 with TxBF
+clear. In the beamforming-off control, the two isolated sequence
+14 completions had `MT_TXS2_BF_STATUS=0` and zero ACK error
+bits, with no received sounding feedback or applied eBF counts.
+This experiment shows that the hardware status field responds
+to beamforming enablement. The status field alone does not
+verify the over-the-air TxBF field.
+
+In another diagnostic, both transmitters requested a two-row,
+one-column firmware sounding profile to match the native
+one-RX-path calibration. Both Ravens delivered the isolated
+protected requests and counted received HE feedback and
+applied eBF. The B210 decoded three 5 MS/s HE SU data headers
+from manet06 with TxBF clear. Every protected receive record
+with a known TxBF field also showed it clear. The one-column
+restriction did not resolve the discrepancy and remains
+outside the integrated patches.
+
+The same per-packet diagnostic on the 2447 MHz HE20 control
+showed a directional difference at ordinary bandwidth. Both
+Ravens passed seven pings in each direction. Manet05 used one
+space-time stream at MCS 0 or 1. Its 16 received data records
+had TxBF set, its applied-eBF counter increased by 16, and its
+isolated completions reported `MT_TXS2_BF_STATUS=1`. The
+B210 recovered two TxBF-set data headers at 20 MS/s. Manet06
+used two space-time streams at MCS 10 or 11. Its 16 received
+data records and both isolated B210 data headers had TxBF
+clear, both isolated completions reported `MT_TXS2_BF_STATUS=0`,
+and its applied-eBF counter stayed at zero despite 74
+additional received feedback reports.
+
+The direction that lacked TxBF at 5 MHz also lacked TxBF in
+this HE20 control. The additional discrepancy specific to the
+5 MHz test is the nonzero hardware BF status on successfully
+delivered frames whose on-air TxBF field was clear. A separate
+lab module for manet05 to advertise one HE RX stream was built
+to distinguish rate selection from the one-column sounding
+profile. That trial could not start because manet05's onboard
+SSH and both mesh SSH routes timed out.
