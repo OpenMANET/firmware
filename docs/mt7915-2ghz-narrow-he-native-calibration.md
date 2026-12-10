@@ -3861,3 +3861,29 @@ monitor is the evidence for the data's TxBF field.
 Both independent onboard management connections
 responded after the Ravens returned to their boot
 drivers.
+
+The B210 IQ from this run also contained seven FCS-valid
+compressed feedback reports at 5 MS/s. Each matched an
+NDPA by address and dialog token and had an intervening
+HE NDP with a CRC-valid HE-SIG-A. Using physical radio
+names, manet05 returned four two-row, two-column reports
+to manet06. Manet06 returned three two-row, one-column
+reports to manet05.
+
+In the capture of manet06's burst with manet05 at 13 dBm,
+manet05's two-column report preceded the first data
+header by about 115 ms. The raw signed Average SNR bytes
+were -31 and -73. All 11 captured HE data headers had
+TxBF clear. The matching peer capture likewise showed
+TxBF clear for all 12 HE completions, and B210 Block Ack
+bitmaps independently covered nine of those sequence
+numbers. The four two-column reports included second
+stream bytes of 10 and 35 at the 7 dBm setting, and
+-61 and -73 at 13 dBm. There were two reports per
+setting across separate traffic windows, so this sample
+does not establish an effect of power on the SNR bytes.
+
+This run establishes that valid two-column feedback was
+present shortly before an acknowledged reverse burst
+with TxBF clear. It leaves open how firmware selected
+and applied the steering matrix for those data PPDUs.
