@@ -3009,3 +3009,30 @@ alone did not produce sounding feedback or beamformed data.
 The 5 MHz mac80211 HE advertisement in patch 907 currently
 allows only 5 GHz. The next sounding trial needs opt-in HE
 advertisement at 2.4 GHz on both Ravens.
+
+### With HE advertised, both Ravens start quarter-rate sounding
+
+Kernel-matched test modules permitted the MT7915 driver to advertise
+HE on this 2.4 GHz, 5 MHz mesh while the beamforming flag was on.
+Both Ravens advertised SU beamformer and beamformee in their
+beacons and recorded the opposite peer's HE capability. Both
+stayed authenticated and authorized. The captured HE SU and ER SU
+900-byte pings still passed after the companion warm-up.
+
+The B210 recorded 26 valid-FCS NDPA frames across the three
+captures. Each announcement was followed by an HE SU PHY header
+at 5 MS/s with L-SIG length 22 and a short burst consistent with
+an NDP. The NDPA-to-NDP L-LTF separation was 138.4 to 153.4
+microseconds. The received control frames identify both Ravens
+as sounding initiators. The peer monitors captured 242 NDP
+announcements in total and no management action frames carrying
+beamforming feedback. All six received protected HE data records
+with a known TxBF field showed it clear. A separate longer ping
+burst was skipped because the installed ping rejected its
+fractional interval.
+
+The stock firmware therefore starts sounding on the experimental
+mesh. Feedback transmission and use of a steering matrix remain
+unverified. The experimental capability changes were loaded only
+for this trial. Both Ravens returned to their boot drivers and
+retained direct onboard SSH.
