@@ -3821,3 +3821,43 @@ sounding report before manet06's burst at both power
 settings. The capture contains one matched report per
 window. It leaves the firmware's acceptance and use of
 each steering matrix unverified.
+
+### Isolating the manet05 transmit-power change
+
+Manet05 recovered the IPv6 mesh management path, and
+its temporary onboard Wi-Fi management address was
+restored. A fresh protected 2447 MHz, 5 MHz run kept
+manet06 at 7 dBm and exercised manet05 first at
+13 dBm and then at 7 dBm. The bench retained the
+swapped mesh MAC addresses and the one-stream
+MCS 0–7 receive map on manet05.
+
+| Manet05 setting | Sender | Delivered and hardware-acknowledged | Peer HE data with TxBF known | TxBF set | Valid RX1 on those HE frames |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 13 dBm | manet05 | 12/12 | 11 | 0 | 0 |
+| 13 dBm | manet06 | 12/12 | 12 | 0 | 12 |
+| 7 dBm | manet05 | 12/12 | 11 | 0 | 0 |
+| 7 dBm | manet06 | 12/12 | 12 | 0 | 12 |
+
+Peer RX vectors were matched to the isolated hardware
+transmit completions by sender and MAC sequence number.
+For manet06's data, manet05 reported RX0 at a median of
+-28 dBm in each arm. Its RX1 readings ranged from
+-53 to -49 dBm. Manet06 still reported unavailable RX1
+on all matched HE data from manet05. This establishes
+that the reverse direction can have valid measurements
+on both receive chains while its TxBF indication stays
+clear.
+
+All 46 matched HE completions had raw BF status 1.
+In the driver this is the two-bit transmit-status
+field `MT_TXS2_BF_STATUS`. The peer's HE radiotap
+TxBF field is supplied independently by `MT_PRXV_TXBF`
+in the receive vector. The B210 decoded 37 CRC-valid
+non-NDP HE headers across three burst windows, all with
+TxBF clear. It recovered only NDP headers in the
+manet05 13 dBm window, so for that burst the peer
+monitor is the evidence for the data's TxBF field.
+Both independent onboard management connections
+responded after the Ravens returned to their boot
+drivers.
