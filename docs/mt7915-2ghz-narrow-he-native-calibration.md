@@ -1269,3 +1269,69 @@ driver with a read-only synthesizer snapshot now compiles.
 It sends explicit addresses to the RF query while holding
 the radio lock, so it does not use the shared selector.
 Its device test awaits management recovery.
+
+### Synthesizer write predictions from the stock ROM patch
+
+For the measured calibration contexts, the routine selects
+RF selector 3 at 5220 and 5240 MHz and RF selector 0 at
+2447 MHz. Both 5 GHz contexts start with bytes `02 04 01`
+and follow the same routing and 50 MHz reference arithmetic.
+The 2447 MHz context starts with `00 02 00`. Operation 1,
+suboperation 10 passes zero as the second argument, so the
+2.4 GHz path doubles the centre before its 60 MHz reference
+calculation and uses entry zero in the auxiliary RF tables.
+
+At these integer-MHz centres, the routine forms the first
+word from bit 31, a 10-bit integer quotient at bit 20, and
+a 20-bit rounded fraction. The second word is
+`floor((240 * centre + 1.5 * reference) / reference)`, with
+the doubled centre on the 2.4 GHz path.
+The third word packs the two coarse table values at bits
+12 and 4. This uses the quotient and remainder outputs of
+the [Andes DIVR instruction](https://docs.alexrp.com/nds32/nds32.pdf#page=42).
+
+| Centre (MHz) | RF selector | Word 1 | Word 2 | Word 3 | Measured HE sample rate |
+| --- | --- | --- | --- | --- | --- |
+| 5220 | 3 | `0x86866666` | `0x000061e1` | `0x0000d0d0` | 2.5 MS/s |
+| 5225 | 3 | `0x86880000` | `0x000061f9` | `0x0000d0d0` | 2.5 MS/s |
+| 5230 | 3 | `0x8689999a` | `0x00006211` | `0x0000d0d0` | 2.5 MS/s |
+| 5235 | 3 | `0x868b3333` | `0x00006229` | `0x0000d0d0` | 2.5 MS/s |
+| 5240 | 3 | `0x868ccccd` | `0x00006241` | `0x0000d0d0` | 5 MS/s |
+| 2447 | 0 | `0x85191111` | `0x00004c79` | `0x0000a0a0` | 2.5 MS/s |
+
+The firmware writes the three words at `0x0ca8/0x0cac/0x0cb8`
+for selector 3 and `0x0c6c/0x0c70/0x0c7c` for selector 0.
+The intermediate 5 GHz predictions assume the same RF
+selector as the two controls with recorded contexts.
+The 5220 through 5240 MHz rows use the same integer divider
+and coarse values. The changing fraction and second
+word follow the carrier frequency arithmetic. The predicted
+words have yet to be compared with live readbacks.
+
+On the 2447 MHz path, the routine also writes the following
+values to RF selector 0 before programming the three words.
+
+| RF offset | Predicted write |
+| --- | --- |
+| `0x0c60` | `0x1a401505` |
+| `0x0c68` | `0x40000010` |
+| `0x0c74` | `0x03481409` |
+| `0x0d04` | `0x33445566` |
+| `0x0d08` | `0x67773344` |
+| `0x0d0c` | `0x55666777` |
+
+The routine clears bit 2 of `0x0c44` on this path. It clears
+bit 29 of `0x0160` on selector 0 and sets it on selector 3
+for the respective 2.4 and 5 GHz contexts. It polls bit 21
+of `0x0d7c` while toggling the calibration controls in
+`0x0cc4` and `0x0d20`. The diagnostic can read their settled
+state after retune and around each transmit capture.
+
+The updated lab module compiles with the extra 2.4 GHz
+readbacks. The local `compare-synth.py` helper was checked
+against synthetic match, mismatch and missing-register
+snapshots. When manet06 management returns, collect these
+readbacks and a B210 capture at 5220, 5240, 5220 again and
+native 2447 MHz. Use the predicted carrier writes to check
+which values survived the retune and compare the remaining
+register fields between the measured sample-rate states.
