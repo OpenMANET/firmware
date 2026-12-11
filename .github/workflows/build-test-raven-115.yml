@@ -1,0 +1,19 @@
+name: Build Raven test firmware
+
+on:
+  push:
+    branches:
+      - test/1.9.0-dev-raven-115
+
+permissions:
+  contents: read
+
+jobs:
+  build-raven:
+    name: Build Raven
+    uses: ./.github/workflows/build-firmware.yml
+    with:
+      board: raven
+      target: bcm27xx
+      subtarget: bcm2711
+      description: "Raven MM8108 USB"
