@@ -9,6 +9,7 @@ CONFIG_TARGET_bcm27xx_bcm2711=y
 CONFIG_TARGET_DEVICE_bcm27xx_bcm2711_DEVICE_bcm2711_mm6108-spi=y
 CONFIG_TARGET_DEVICE_bcm27xx_bcm2711_DEVICE_bcm2711_mm6108-sdio=y
 CONFIG_TARGET_DEVICE_bcm27xx_bcm2711_DEVICE_bcm2711_mm8108-usb=y
+CONFIG_TARGET_DEVICE_bcm27xx_bcm2711_DEVICE_bcm2711_raven=y
 
 # Compile both 2.2 drivers as packages. Each device definition installs its
 # own driver and firmware into its per-device rootfs. They both provide
@@ -26,6 +27,7 @@ CONFIG_PACKAGE_kmod-morse=n
 CONFIG_TARGET_DEVICE_PACKAGES_bcm27xx_bcm2711_DEVICE_bcm2711_mm6108-spi="-wpad-basic-mbedtls"
 CONFIG_TARGET_DEVICE_PACKAGES_bcm27xx_bcm2711_DEVICE_bcm2711_mm6108-sdio="-wpad-basic-mbedtls"
 CONFIG_TARGET_DEVICE_PACKAGES_bcm27xx_bcm2711_DEVICE_bcm2711_mm8108-usb="-wpad-basic-mbedtls"
+CONFIG_TARGET_DEVICE_PACKAGES_bcm27xx_bcm2711_DEVICE_bcm2711_raven="-wpad-basic-mbedtls"
 
 CONFIG_VERSION_MANUFACTURER="Raspberry Pi"
 CONFIG_VERSION_PRODUCT="BCM2711"
