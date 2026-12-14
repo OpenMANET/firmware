@@ -34,6 +34,7 @@ define Build/boot-common
 	$(foreach dts,$(shell echo $(DEVICE_DTS)),mcopy -i $@.boot $(DTS_DIR)/$(dts).dtb ::;)
 	mmd -i $@.boot ::/overlays
 	mcopy -i $@.boot $(DTS_DIR)/overlays/*.dtbo ::/overlays/
+	mcopy -i $@.boot $(DTS_DIR)/overlays/overlay_map.dtb ::/overlays/
 	mcopy -i $@.boot $(DTS_DIR)/overlays/README ::/overlays/
 endef
 
@@ -302,6 +303,23 @@ ifeq ($(SUBTARGET),bcm2711)
   TARGET_DEVICES += bcm2711_mm6108-spi
 endif
 
+# Heltec HT-HC01P V2 HAT: MM6108 over SPI with the Morse MMECH06/EKH01 pinout.
+# Own board name, so stock SPI images (Seeed pinout) are refused by sysupgrade
+# on this hardware, and this image is refused on Seeed boards.
+define Device/bcm2711_heltec-hc01p-spi
+  $(Device/morse_ekh01_base)
+  DEVICE_MODEL := RPI4-MM6108
+  DEVICE_VARIANT := HC01P-SPI
+  SYSINFO_MODEL := $$(DEVICE_VENDOR) $$(DEVICE_MODEL) Heltec HC01P (SPI)
+  DEVICE_PACKAGES += \
+	kmod-mm6108 netifd-morse mm6108-firmware \
+	kmod-video-ov5647 kmod-video-imx219 kmod-video-imx477 kmod-video-imx708
+  DISTROCONFIG_FILES := distroconfig.txt distroconfig-heltec-hc01p-spi.txt
+endef
+ifeq ($(SUBTARGET),bcm2711)
+  TARGET_DEVICES += bcm2711_heltec-hc01p-spi
+endif
+
 define Device/bcm2711_mm6108-sdio
   $(Device/morse_ekh01_base)
   DEVICE_MODEL := RPI4-MM6108
@@ -361,6 +379,23 @@ define Device/bcm2710_mm6108-spi
 endef
 ifeq ($(SUBTARGET),bcm2710)
   TARGET_DEVICES += bcm2710_mm6108-spi
+endif
+
+# Heltec HT-HC01P V2 HAT: MM6108 over SPI with the Morse MMECH06/EKH01 pinout.
+# Own board name, so stock SPI images (Seeed pinout) are refused by sysupgrade
+# on this hardware, and this image is refused on Seeed boards.
+define Device/bcm2710_heltec-hc01p-spi
+  $(Device/morse_pi3_base)
+  DEVICE_MODEL := RPI3-MM6108
+  DEVICE_VARIANT := HC01P-SPI
+  SYSINFO_MODEL := $$(DEVICE_VENDOR) $$(DEVICE_MODEL) Heltec HC01P (SPI)
+  DEVICE_PACKAGES += \
+	kmod-mm6108 netifd-morse mm6108-firmware \
+	kmod-video-ov5647 kmod-video-imx219 kmod-video-imx477 kmod-video-imx708
+  DISTROCONFIG_FILES := distroconfig.txt distroconfig-heltec-hc01p-spi.txt
+endef
+ifeq ($(SUBTARGET),bcm2710)
+  TARGET_DEVICES += bcm2710_heltec-hc01p-spi
 endif
 
 define Device/bcm2710_mm6108-sdio

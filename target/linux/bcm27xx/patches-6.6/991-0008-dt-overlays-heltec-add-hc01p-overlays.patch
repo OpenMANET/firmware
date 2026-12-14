@@ -1,0 +1,166 @@
+From: OpenMANET contributors
+Subject: [PATCH] dt-overlays: heltec: add HT-HC01P V2 HaLow HAT overlays
+
+The Heltec HT-HC01P V2 Raspberry Pi HAT (MM6108 over SPI) uses the Morse
+Micro MMECH06/EKH01 pinout (reset GPIO5, wake GPIO3, busy GPIO7, IRQ
+GPIO25), not the Seeed WM1302 pinout used by mm610x-spi.
+
+heltec-hc01p-ps sets the boot-time pin states (GPIO4 MM6108 JTAG reset
+driven low, GPIO5 floating, GPIO7 pulled down); heltec-hc01p-spi adds the
+MM6108 on SPI0 CE0. Both are reconstructed from the overlays in Heltec's
+own HT-HC01P-V2-SPI OpenWrt image and compile to the same device tree
+(heltec-hc01p-spi additionally exposes spi_max_frequency).
+
+--- /dev/null
++++ b/arch/arm/boot/dts/overlays/heltec-hc01p-ps-overlay.dts
+@@ -0,0 +1,68 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Heltec HT-HC01P V2 Wi-Fi HaLow HAT (Morse Micro MM6108): boot-time pin
++ * states for the MMECH06/EKH01 pinout, applied before the morse driver loads.
++ *
++ *   GPIO7  busy / async wake-up: input, pulled down, output latch preset high
++ *   GPIO5  chip reset:           input, no pull (HAT pull decides), latch high
++ *   GPIO4  MM6108 JTAG reset:    output, driven low
++ *
++ * The states are attached to the always-present "leds" node so they are
++ * applied early on every Pi, independent of SPI or the morse driver.
++ *
++ * Reconstructed from the morse-ps.dtbo shipped in Heltec's
++ * "rpi23-HT-HC01P-V2-SPI" OpenWrt image (2026-04-20), where it is loaded before
++ * the SPI overlay. Do not use with the Seeed pinout: there GPIO5 is the IRQ
++ * line and GPIO7 is CE1.
++ */
++/dts-v1/;
++/plugin/;
++
++/ {
++	compatible = "brcm,bcm2835", "brcm,bcm2836", "brcm,bcm2708",
++		     "brcm,bcm2709", "brcm,bcm2711";
++
++	fragment@0 {
++		target = <&gpio>;
++		__overlay__ {
++			status = "okay";
++
++			gpio_mm_ps: gpio_mm_ps {
++				mm-async-wakeup7-high {
++					pins = "gpio7";
++					function = "gpio_in";
++					bias-pull-down;
++					output-high;
++				};
++			};
++
++			gpio_mm_reset: gpio_mm_reset {
++				mm-reset5-float {
++					pins = "gpio5";
++					function = "gpio_in";
++					bias-disable;
++					output-high;
++				};
++			};
++
++			gpio_mm_jtag: gpio_mm_jtag {
++				jtag-reset4-low {
++					pins = "gpio4";
++					function = "gpio_out";
++					/* "bias-pull-low" is kept verbatim from Heltec's
++					 * binary; it is not a generic pinconf property. */
++					bias-pull-low;
++					output-low;
++				};
++			};
++		};
++	};
++
++	fragment@1 {
++		target = <&leds>;
++		__overlay__ {
++			pinctrl-names = "default";
++			pinctrl-0 = <&gpio_mm_ps &gpio_mm_reset &gpio_mm_jtag>;
++		};
++	};
++};
+--- /dev/null
++++ b/arch/arm/boot/dts/overlays/heltec-hc01p-spi-overlay.dts
+@@ -0,0 +1,79 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Heltec HT-HC01P V2 Wi-Fi HaLow HAT (Morse Micro MM6108) on SPI0.
++ *
++ * The HAT follows the Morse Micro MMECH06/EKH01 Raspberry Pi pinout, which
++ * differs from the Seeed WM1302/WM6108 pinout used by mm610x-spi:
++ *
++ *   signal   HC01P (this overlay)   Seeed (mm610x-spi)
++ *   reset    GPIO5                  GPIO17
++ *   wake     GPIO3                  GPIO23
++ *   busy     GPIO7                  GPIO24
++ *   IRQ      GPIO25                 GPIO5
++ *   CS       GPIO8 (CE0)            GPIO8 (CE0)
++ *
++ * Reconstructed from the mm610x-spi.dtbo shipped in Heltec's
++ * "rpi23-HT-HC01P-V2-SPI" OpenWrt image (2026-04-20). Use together with
++ * heltec-hc01p-ps, loaded first.
++ */
++/dts-v1/;
++/plugin/;
++
++/ {
++	compatible = "brcm,bcm2835", "brcm,bcm2836", "brcm,bcm2708",
++		     "brcm,bcm2709", "brcm,bcm2711";
++
++	fragment@0 {
++		target = <&spi0>;
++		frag0: __overlay__ {
++			pinctrl-0 = <&spi0_pins &spi0_cs_pins>;
++			cs-gpios = <&gpio 8 1>;
++			#address-cells = <1>;
++			#size-cells = <0>;
++			status = "okay";
++
++			mm6108: mm6108@0 {
++				compatible = "morse,mm610x-spi";
++				reg = <0>;
++				reset-gpios = <&gpio 5 0>;
++				/* wake, busy */
++				power-gpios = <&gpio 3 0>, <&gpio 7 0>;
++				spi-irq-gpios = <&gpio 25 0>;
++				spi-max-frequency = <50000000>;
++				status = "okay";
++			};
++
++			spidev0: spidev@0 {
++				reg = <0>;
++				status = "disabled";
++			};
++
++			spidev1: spidev@1 {
++				reg = <1>;
++				status = "disabled";
++			};
++		};
++	};
++
++	fragment@1 {
++		target = <&gpio>;
++		__overlay__ {
++			/* CE0 only: GPIO7 (CE1) is the HaLow busy line on this HAT */
++			spi0_cs_pins: spi0_cs_pins {
++				brcm,pins = <8>;
++				brcm,function = <1>;	/* output */
++				brcm,pull = <2>;	/* pull-up */
++			};
++
++			spi0_pins: spi0_pins {
++				brcm,pull = <2 2 2>;	/* pull-up on MISO/MOSI/SCLK */
++			};
++		};
++	};
++
++	/* Not present in Heltec's binary; matches mm610x-spi so the SPI clock can
++	 * be lowered from distroconfig (e.g. spi_max_frequency=25000000). */
++	__overrides__ {
++		spi_max_frequency = <&mm6108>, "spi-max-frequency:0";
++	};
++};

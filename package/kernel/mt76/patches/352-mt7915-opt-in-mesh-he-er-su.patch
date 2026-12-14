@@ -1,0 +1,79 @@
+Subject: [PATCH] wifi: mt76: mt7915: add opt-in HE ER SU for mesh
+
+Offer a robust fixed HE ER SU rate for protected 2.4 GHz HE20 mesh
+unicast when the peer advertises ER SU reception.
+
+--- a/mt7915/init.c
++++ b/mt7915/init.c
+@@ -11,6 +11,10 @@
+ #include "mcu.h"
+ #include "coredump.h"
+ #include "eeprom.h"
++
++static bool mesh_er_su;
++module_param(mesh_er_su, bool, 0444);
++MODULE_PARM_DESC(mesh_er_su, "Enable HE ER SU on 2.4 GHz HE20 mesh");
+ 
+ bool mt7915_mesh_su_txbf;
+ module_param_named(mesh_su_txbf, mt7915_mesh_su_txbf, bool, 0444);
+@@ -387,6 +391,8 @@
+ 	wiphy->n_iface_combinations = ARRAY_SIZE(if_comb);
+ 	wiphy->reg_notifier = mt7915_regd_notifier;
+ 	wiphy->flags |= WIPHY_FLAG_HAS_CHANNEL_SWITCH;
++	if (mesh_er_su && is_mt7915(mdev) && phy == &dev->phy)
++		wiphy->flags |= WIPHY_FLAG_SUPPORTS_MESH_ER_SU;
+ 	wiphy->mbssid_max_interfaces = 16;
+ 
+ 	wiphy_ext_feature_set(wiphy, NL80211_EXT_FEATURE_BSS_COLOR);
+--- a/mt7915/mac.c
++++ b/mt7915/mac.c
+@@ -720,6 +720,41 @@
+ #endif
+ }
+ 
++static void
++mt7915_mac_mesh_er_su(struct mt76_phy *mphy, __le32 *txwi,
++		      struct sk_buff *skb, struct mt76_wcid *wcid,
++		      struct ieee80211_key_conf *key)
++{
++	struct ieee80211_tx_info *info = IEEE80211_SKB_CB(skb);
++	struct ieee80211_hdr *hdr = (void *)skb->data;
++	struct ieee80211_sta *sta;
++	u32 rate;
++
++	if (!(mphy->hw->wiphy->flags & WIPHY_FLAG_SUPPORTS_MESH_ER_SU) ||
++	    !info->control.vif ||
++	    info->control.vif->type != NL80211_IFTYPE_MESH_POINT ||
++	    info->flags & IEEE80211_TX_CTL_HW_80211_ENCAP ||
++	    !key || !(key->flags & IEEE80211_KEY_FLAG_PAIRWISE) ||
++	    mphy->chandef.width != NL80211_CHAN_WIDTH_20 ||
++	    !mphy->chandef.chan || mphy->chandef.chan->band != NL80211_BAND_2GHZ ||
++	    !ieee80211_is_data_present(hdr->frame_control) ||
++	    is_multicast_ether_addr(hdr->addr1))
++		return;
++
++	sta = wcid_to_sta(wcid);
++	if (!sta || !sta->deflink.he_cap.has_he ||
++	    !READ_ONCE(sta->deflink.mesh_er_su_rx))
++		return;
++
++	/* 242 tones, one spatial stream, MCS 0. */
++	rate = FIELD_PREP(MT_TX_RATE_MODE, MT_PHY_TYPE_HE_EXT_SU);
++	txwi[2] |= cpu_to_le32(MT_TXD2_FIX_RATE);
++	txwi[3] |= cpu_to_le32(MT_TXD3_BA_DISABLE);
++	txwi[6] = cpu_to_le32(MT_TXD6_FIXED_BW |
++			     FIELD_PREP(MT_TXD6_HELTF, 1) |
++			     FIELD_PREP(MT_TXD6_TX_RATE, rate));
++}
++
+ void mt7915_mac_write_txwi(struct mt76_dev *dev, __le32 *txwi,
+ 			   struct sk_buff *skb, struct mt76_wcid *wcid, int pid,
+ 			   struct ieee80211_key_conf *key,
+@@ -733,6 +768,7 @@
+ 		mphy = dev->phys[MT_BAND1];
+ 
+ 	mt76_connac2_mac_write_txwi(dev, txwi, skb, wcid, key, pid, qid, changed);
++	mt7915_mac_mesh_er_su(mphy, txwi, skb, wcid, key);
+ 
+ 	if (mt76_testmode_enabled(mphy))
+ 		mt7915_mac_write_txwi_tm(mphy->priv, txwi, skb);
