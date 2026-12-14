@@ -1,0 +1,8 @@
+# Heltec HT-HC01P V2 HAT (MM6108 over SPI), Morse MMECH06/EKH01 pinout.
+# heltec-hc01p-ps must load first: it sets GPIO4 (MM6108 JTAG reset) low,
+# GPIO5 (reset) floating and GPIO7 (busy) pulled down at boot.
+# heltec-hc01p-spi runs SPI0 at 50 MHz (tested on Pi 3 and Pi 4); append
+# ,spi_max_frequency=25000000 to match the conservative mm6108-spi default.
+dtparam=spi=on
+dtoverlay=heltec-hc01p-ps
+dtoverlay=heltec-hc01p-spi
