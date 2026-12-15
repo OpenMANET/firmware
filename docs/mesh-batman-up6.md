@@ -1,6 +1,6 @@
 # Testing voice priority on BATMAN mesh floods
 
-The experimental mac80211 switch `mesh_batman_up6` defaults to off.
+The experimental mac80211 switch `mesh_batman_up6` defaults to on.
 It applies to **every 802.11s interface on the node**, including non-HaLow
 radios. Use a dedicated test mesh. Morse presents HaLow channels to
 mac80211 in the 5 GHz band, so a band check would be misleading.
@@ -75,5 +75,4 @@ establish firmware scheduling, encrypted peer interoperability or speech quality
    Include unmarked CoT delivery and background throughput.
 5. Compare unique packets, burst losses, longest arrival gap and active
    speech concealed after FEC at modeled 100 ms and 150 ms deadlines for
-   each listener. Report measured playout separately. Keep the switch
-   off unless repeated trials show a quality gain without regressions.
+   each listener. Report measured playout separately.
