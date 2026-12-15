@@ -32,7 +32,6 @@ struct ieee80211_sub_if_data {
 struct sta_info { struct { bool wme; } sta; };
 struct mac80211_qos_map { int qos_map; };
 static struct ieee80211_tx_info info_buf;
-static bool mesh_batman_up6;
 #define READ_ONCE(x) (x)
 #define NL80211_IFTYPE_MESH_POINT 7
 #define NL80211_IFTYPE_OCB 8
@@ -71,6 +70,10 @@ int main(void)
     packet[ETH_HLEN+1] = BATADV_COMPAT_VERSION;
     struct ieee80211_sub_if_data mesh = {.vif.type = NL80211_IFTYPE_MESH_POINT};
     struct sk_buff skb = {packet, sizeof(packet), 262, htons(ETH_P_BATMAN)};
+    assert(ieee80211_select_queue(&mesh, NULL, &skb) == IEEE80211_AC_VO);
+    assert(skb.priority == 6);
+    mesh_batman_up6 = false;
+    skb.priority = 262;
     assert(ieee80211_select_queue(&mesh, NULL, &skb) == IEEE80211_AC_BE);
     assert(skb.priority == 0);
     mesh_batman_up6 = true;
@@ -123,7 +126,9 @@ int main(void)
 
 def main(tree):
     wme = (tree / "net/mac80211/wme.c").read_text()
-    source = STUBS + "".join(function(wme, name) for name in (
+    setting = next(line for line in wme.splitlines()
+                   if line.startswith("static bool mesh_batman_up6"))
+    source = STUBS + setting + "\n" + "".join(function(wme, name) for name in (
         "static bool ieee80211_mesh_batman_up6",
         "u16 ieee80211_select_queue",
         "void ieee80211_set_qos_hdr",

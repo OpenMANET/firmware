@@ -12,7 +12,7 @@
  	return ieee80211_downgrade_queue(sdata, NULL, skb);
  }
  
-+static bool mesh_batman_up6;
++static bool mesh_batman_up6 = true;
 +module_param(mesh_batman_up6, bool, 0644);
 +MODULE_PARM_DESC(mesh_batman_up6,
 +		 "Preserve explicit UP 6 on batman-adv mesh broadcasts");
