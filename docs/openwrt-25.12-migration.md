@@ -1,6 +1,6 @@
 # OpenMANET 1.10: Migration from OpenWrt 24.10 to 25.12
 
-**Status:** Draft 0. The interview is done; the research that leads to recommendations hasn't started.
+**Status:** Draft 1. Research items R1, R2, R3, R4, R8 and R10 are done (section 4); R5, R6, R7, R9, R11 and R12 are still open. No port work has started.
 **Date:** 2026-12-19
 **Branches (local only, not pushed):**
 
@@ -129,7 +129,7 @@ Each finding lists how it was checked.
 | R1 | Which of the 601 differing files are OpenMANET changes and which are upstream changes the fork lacks? | Compare against later `openwrt-24.10` commits; classify each file. |
 | R2 | For each OpenMANET patch or edit (mac80211, mt76, hostapd, netifd, wifi-scripts, bcm27xx, ramips, imx, generic), is it already in 25.12.7, does it need porting to 6.12 / 6.18, or is it no longer needed? | Patch-by-patch comparison against the v25.12.7 tree; record the evidence for each. |
 | R3 | Do the Morse 2.2.2/2.2.3 drivers (and morse-feed `main`) build against kernel 6.12 and mac80211 6.18.67? | Inspect the driver sources' kernel-version checks, then a test build. This decides the mac80211 recommendation. Because the morse feed is being bumped, also confirm that mm6108-driver's hard-coded `MORSE_MAKEDEFS` still has `CONFIG_MORSE_SPI=y`, and whether the Seeed WM1302 `gpio-line-names` patch (991-0005) needs rebasing. |
-| R4 | Does APK accept the package versions used in the OpenMANET, morse and gateworks feeds (for example `1.16.4-gateworks`, `mm8108-2.0.0`)? | No version check was found in v25.12.7's `include/package*.mk`, so this needs a test build. |
+| R4 | Does APK accept the package versions used in the OpenMANET, morse and gateworks feeds (for example `1.16.4-gateworks`, `mm8108-2.0.0`)? | The check isn't in `include/package*.mk`; it's in `apk mkpkg`. Test with the host apk built from v25.12.7 (done, 4.6). |
 | R5 | APK repo setup on the device: `/etc/apk/repositories.d/` config, `/etc/apk/keys/` key, replacing `15_openmanet_custom_feeds` and `openmanet-opkg-key`. | Read the 25.12 base-files and apk packaging; design the replacements. |
 | R6 | APK signing key generation and the CI changes (index generation and signing, `packages-repo/25.12/` layout, secrets). | Read 25.12's key-build handling and apk index generation. |
 | R7 | Sysupgrade from 1.9.x (OPKG, kernel 6.6) to 1.10 (APK, kernel 6.12) keeping config, on every board. | Read 25.12's sysupgrade and keep.d handling, upstream 25.12 upgrade notes, and the image formats per board. |
@@ -141,7 +141,7 @@ Each finding lists how it was checked.
 
 ## 4. Research results
 
-R1 and R2 are complete; R3 to R12 are still open. Every result below was checked against the v25.12.7 tree or a test application of the patch, and the evidence is recorded with it.
+R1, R2, R3, R4, R8 and R10 are complete; R5, R6, R7, R9, R11 and R12 are still open. Every result below was checked against the v25.12.7 tree, a test application of the patch, or a test build, and the evidence is recorded with it.
 
 ### 4.1 R1: OpenMANET changes versus upstream drift
 
@@ -162,7 +162,7 @@ Most OpenMANET wireless patches carry over. The real porting work is 7 mac80211 
 
 | Package (25.12.7 source) | OpenMANET changes | Result | Action |
 | --- | --- | --- | --- |
-| mac80211 (backports 6.18.67) | 35 patches | 14 already upstream: 900-0003 to 900-0019 (13 patches) are in torvalds v6.18 per GitHub compare, and 904 is present. 14 apply: 900-0020, 900-0021, 901-0001/2/3, 903, 908, 999-0024, 999-0027 clean; mesh-congestion, 999-0008, 999-0009, assoc-timeout, enable_aggr_vo with fuzz. 7 conflict. | Drop 14, carry 14, port 7: 900-0022, 900-0023 (S1G RI), 902-00001, 999-0006, 999-0007, 999-0018, 999-0025 |
+| mac80211 (backports 6.18.67) | 35 patches | 14 already upstream: 900-0003 to 900-0019 (13 patches) are in torvalds v6.18 per GitHub compare, and 904 is present. 14 apply: 900-0020, 900-0021, 901-0001/2/3, 903, 908, 999-0024, 999-0027 clean; mesh-congestion, 999-0008, 999-0009, assoc-timeout, enable_aggr_vo with fuzz. 7 conflict. | Drop 14, carry 14, port 7: 900-0022, 900-0023 (S1G RI), 902-00001, 999-0006, 999-0007, 999-0018, 999-0025. Two of the carried patches apply but need source fixes to compile: mesh-congestion and 999-0027 (4.5) |
 | mt76 (`39c960c3`, 2026-03-19) | 10 patches + mt7915e install hook | 9 clean, 1 fuzz (0010) | Carry; the Makefile hook conflicts only on `PKG_RELEASE` (25.12.7 has 4) |
 | hostapd (hostap `ca266cc2`, 2025-08-26) | 14 patches + 6 source/file edits | Clean: 620, 900-0008, 900-0009, 995. Fuzz: 900-0005, 994. Conflict: 621, 900-0001/2/3/4/6/7, 900-0010. Makefile (3 hunks) and `ap/ubus.h` (2) conflict. `wpa_supplicant/ubus.c/.h` no longer exist (25.12 uses `ucode.c/.h`) | 995 (SAE crash fix) is required. The S1G/DPP series is dormant: `DRIVER_11AH_SUPPORT` and `DPP_SUPPORT` are unset in every board config and feed. Port or drop is an open decision |
 | wifi-scripts | 5 file edits | Clean: `netifd-wireless.sh`, `wireless/mac80211.sh`, `wifi-detect.uc`. Conflict: `hostapd.sh` (3 hunks), `mac80211.uc` (2) | Re-apply 2 by hand |
@@ -211,3 +211,126 @@ The board-level changes port with four real fixes: the Pi camera module must fol
 | `rpi-firmware-nonfree` | No 25.12.7 package installs the same files; source commit still reachable | Carry |
 
 `include/version.mk`'s `VERSION_REPO_CUSTOM` and the `%p` token have no Kconfig symbol and only feed the OPKG feed list, so they are dormant. They don't carry over to APK unless R5 finds a use.
+
+### 4.5 R3: kernel 6.12, mac80211 6.18.67 and the Morse drivers
+
+**Recommendation: take mac80211 6.18.67, the 25.12.7 default.** Kernel 6.12.122, mac80211 6.18.67, `kmod-mm6108` 2.2.2 and `kmod-mm8108` 2.2.3 all build for bcm2711 once four OpenMANET source files are fixed. The test was a real build in a v25.12.7 tree with the R2 port and the ekh-bcm2711 configuration.
+
+Evidence from the build:
+
+- It produced `kmod-mac80211-6.12.122.6.18.67-r1.apk`, `kmod-mm6108-6.12.122.2.2.2-r6.apk` and `kmod-mm8108-6.12.122.2.2.3-r6.apk`.
+- The Morse drivers compiled with `CONFIG_BACKPORT_VERSION=v6.18.67` against the mac80211 backport headers, and modpost reported no unresolved symbols.
+- `morse.ko` has `depends=mac80211,cfg80211,crc7` and `vermagic=6.12.122`, and `apk adbdump` shows `kmod-mm6108` installs it.
+- mm6108-driver's `MORSE_MAKEDEFS` still sets `CONFIG_MORSE_SPI=y`. The WM1302 patch 991-0005 applies clean (4.3).
+
+| Build failure | Cause | Fix, confirmed by the rebuild |
+| --- | --- | --- |
+| Kernel `syncconfig` stops at a prompt for `VIDEO_GC0308` | OpenMANET sets `VIDEO_CAMERA_SENSOR=y`, and 6.12 adds sensor drivers the 6.6 config never mentions | Port the fork's camera kmods in `video.mk` and add `# CONFIG_VIDEO_{GC0308,GC05A2,GC08A3,GC2145,IMX283,MT9M114} is not set` to bcm27xx `config-6.12`. `make listnewconfig` then reports no new symbols on bcm2711 or bcm2710 |
+| mac80211 `rx.c`: `RX_DROP_MONITOR` undeclared | `900-mac80211-restore-mesh-congestion-check.patch` uses a drop reason that 6.18 removed | Port the patch: add `RX_DROP_U_MESH_FWD_QUEUE_STOPPED` to `drop.h` and return it when the forwarding queue is stopped |
+| mac80211: `-Werror=missing-prototypes` for `ieee80211_mpath_dump` and `hwmp_is_mpath_optimal` | 6.12's `scripts/Makefile.extrawarn` adds `-Wmissing-prototypes` to every build (6.6 did only with `W=1`), and bcm27xx sets `CONFIG_WERROR=y`, which adds `-Werror` | In `999-0027-halow_mesh_optimizations.patch`, make both functions `static`, and mark `ieee80211_mpath_dump` `__maybe_unused` because its callers exist only with `CONFIG_MAC80211_MHWMP_DEBUG` |
+| mm6108 and mm8108: `-Werror=missing-prototypes` for `morse_get_active_ap` | Added by OpenMANET's `010-openmanet-spi-integration.patch` (mm6108) and `017-apsta-channel-switch.patch` (mm8108); the Morse Makefiles add `-Wall -Werror` | Make the helper `static` in both patches. A build of mm6108 with `-Wno-error` showed this was its only warning |
+
+Still to do at port time: the same `listnewconfig` check and a full build for bcm2710, ramips mt7621 and mt76x8, and imx cortexa53.
+
+### 4.6 R4: APK version strings
+
+APK rejects several versions that OPKG accepted, in the OpenMANET feed and in morse-feed `main`. Every one has a numeric form that passes. The check lives in `apk mkpkg` (apk-tools 3.0.5 in v25.12.7), not in `include/package*.mk`.
+
+*How:* `apk mkpkg` from the host apk that v25.12.7 builds, plus a validator compiled from apk-tools 3.0.5's own `version.c`, run on the computed `Version:` of every installed OpenMANET, Morse and Gateworks package in a 25.12 `tmp/.packageinfo`. Draft 0 assumed no check existed, and the first scan read literal `PKG_VERSION` lines, which missed computed versions such as morse-regdb's. Both are corrected here.
+
+- `apk mkpkg` refuses `main-r22`, `mm8108-2.0.0-r8`, `v0.1.0-r0`, `v_0_7-r4` and `<kernel>.1.16.4-gateworks-r1` with "package version is invalid" (exit code 99). It accepts `1.4.0-r22`, `2.0.0-r8`, `0.1.0-r0`, `0.7-r4` and `2026.04.01~abcdef12-r1`.
+
+| Feed | Package (current version) | Selected on boards | Numeric form (validator: OK) |
+| --- | --- | --- | --- |
+| openmanet | openmanetd (`main`) | all 6 | `PKG_SOURCE_DATE` plus a commit hash. With `PKG_VERSION` unset, `include/download.mk` builds `<date>~<hash>` itself |
+| openmanet | morsecli, hostapd_s1g, wpa_supplicant_s1g, libwpa_client_s1g, smart_manager (`mm8108-2.0.0`) | all 6 | `2.0.0`, tag kept in `PKG_SOURCE_VERSION` |
+| openmanet | libcamera, libcamera-utils (`v0.1.0`) | bcm27xx boards | `0.1.0` |
+| openmanet | camera-onvif-server (`v_0_7`) | bcm27xx boards | `0.7` |
+| openmanet | kmod-morse (`1.16.4-gateworks`) | none (`=n` where set) | `1.16.4` |
+| morse | morse-regdb (`v2.15.0`, from `PKG_VERSION:=$(PKG_SOURCE_VERSION)`) | all 6 | `2.15.0` |
+| morse | morse-board-config, morse-board-config-hotplug-model (`mm8108-2.2.3`, from `include/morse_version.mk`) | all 6 | `2.2.3` (`2.2.2` for the mm6108 variant) |
+| morse | morse-dppd, morse-fw (`mm8108-2.2.3`), morse-wavemon (`0~0.9.5-4`), mt7603e-txpat-apx (`v1.1`), -artini and -halowlink2 (`v1.0`) | none | Fix if they're ever selected |
+
+- MorseMicro has no branch with APK-valid versions. `main` (`c6d0267`) and `3.3-dev` (`main` plus 7 commits) use the same forms, so OpenMANET has to carry the morse fixes, either as patches applied to the feed or as overrides in the OpenMANET feed. That choice is open.
+- Where a package uses the default source name (`PKG_SOURCE_SUBDIR ?= $(PKG_NAME)-$(PKG_VERSION)` in `include/download.mk`), changing `PKG_VERSION` changes the tarball, so its `PKG_MIRROR_HASH` must be regenerated.
+- These look invalid in `.packageinfo` but aren't errors, because the build fills them in: kmods (`<LINUX_VERSION>-r`), toolchain libraries (`<LIBC_VERSION>`) and LuCI packages (`x`). luci.mk's `findrev` yields `yy.jjj.sssss~hash` inside git or `0.yymmdd.sssss` outside it; both pass. No OpenMANET LuCI package sets its own `PKG_VERSION`.
+
+### 4.7 R10: per-board patches
+
+Three of the per-board patches can go, because 25.12 already contains them. The rest carry, three with small retargets. Each was applied to the v25.12.7 tree or the pinned feed with `patch -N -p1`, as `openmanet_setup.sh` does.
+
+| Patch (boards) | Result on 25.12 | Action |
+| --- | --- | --- |
+| 0001 add_videoparser_plugin_bad (ekh-bcm2711, raven) | gst1-plugins-bad 1.26.4 already builds `videoparsersbad` with `codecparsers` (Makefile lines 156 and 434) | Drop |
+| 0003 iperf3 3.19.1 (ekh-bcm2711, raven) | The packages feed ships iperf3 3.22 | Drop |
+| 0005 golang GCC 15 host fix (ekh-bcm2711, raven) | `golang-bootstrap/Makefile` line 282 already builds go1.4 with `-std=gnu17` | Drop |
+| 0002 / 004 collectd HaLow buffer, 0010 librrd lock, 0011 atomic config publish | 25.12 ships collectd 5.12.3 with `PKG_RELEASE` 1. Patches 951 and 952 and the init hunk apply; only the `PKG_RELEASE` hunks fail | Carry; regenerate `PKG_RELEASE` as 1 → 2 |
+| 0007 Broadcom HCI UART (bcm27xx boards), venice 0001 HCIUART_BCM | 25.12 splits `kmod-bluetooth`: `kmod-hci-uart` and `kmod-btusb` are now separate packages in `bluetooth.mk`. The retargeted patch applies, its Kconfig symbols exist in 6.12.122, and no other kmod ships `btbcm.ko` | Retarget to `KernelPackage/hci-uart`. Add `kmod-hci-uart` and `kmod-btusb` to kitchensink |
+| 0001 bcm27xx-disable-generic-morse-reset (morse-bundle) | morse-feed `main` moved the context line from `morse.sh` to `morse-hostname.sh` (`7f8c515`). `chipreset.sh` still unbinds the first `mmc_host` it finds | Retarget the context line; it then applies to `main` |
+| 0001 wifi-scripts skip Morse HaLow (halowlink2, ht-hd01-v2) | After OpenMANET's core `mac80211.uc` edit is ported (`bands_order` is now `["60G","6G","5G","2G","S1G"]`), the board patch still applies, at offset 6. It adds a second Morse skip (`DRIVER=morse` in `uevent`) next to the core edit's driver-path skip | Carry the core edit. The board patch is redundant; recommend dropping it |
+| 0006 glib2 disable implicit libelf; venice 0003 TIS TPM | Clean | Carry |
+
+### 4.8 R8: packages and options each board loses
+
+Once 2 dependency bugs and 1 missing CLI are fixed, the 25.12 package set matches 24.10 except for items with a known cause and action, listed below.
+
+*How:* real `make defconfig` for all six boards in a v25.12.7 tree with the 25.12 feed pins, morse-feed `main`, Gateworks `25.12` and OpenMANET `1.10.0-dev`, assembled the way CI does it. The result was compared with the same run on 1.10.0-dev (24.10).
+
+Two caveats about the method:
+
+- **Device profiles:** all nine OpenMANET device profiles are fork additions missing from stock 25.12.7, including the ekh `bcm2711_mm6108-*` and `bcm2710_mm6108-*` profiles. Without them a board selects no device and loses its device packages, so the fork's image recipes were ported first (4.4).
+- **Scan bug:** a bug in the scan script skipped package names that contain hyphens. It was fixed and every comparison rerun.
+
+**1. A Kconfig dependency loop drops three Morse UI packages on every board.**
+- **Symptom:** `luci-lib-morseui`, `luci-app-ekhwizards` and `luci-theme-openmanetargon` end up unset, although `openmanet-morse-stack=y` selects them.
+- **Cause:** morse-feed `main` changed morse-mode to `DEPENDS:=+netifd-morse +morse-regdb +rpcd-mod-ucode` (`fc332b0` had no `+rpcd-mod-ucode`).
+  - rpcd plugins depend on `rpcd` without a `+`, so `scripts/package-metadata.pl` gives morse-mode, and every package that selects it, `depends on PACKAGE_rpcd`.
+  - That closes a loop through `luci-base → rpcd-mod-luci → rpcd`.
+  - kconfig marks a symbol valid before computing it (`scripts/config/symbol.c`, line 321), so inside the loop it reads stale values and the three packages come out unset.
+  - The 24.10 runs report no recursive-dependency errors.
+- **Fix (verified on all six boards):** add `+rpcd` to OpenMANET's `luci-theme-morseargon`, `luci-theme-openmanetargon` and `openmanet-morse-stack`. That turns the inherited `depends on` into `select` (package-metadata.pl keeps a `select` over a later `depends on`), and it matches what morse-feed's own `luci-theme-morseargon` already does (`+morse-mode +rpcd`).
+- **Result of the fix:**
+  - The three packages return on every board.
+  - The bcm27xx boards also regain `luci-i18n-morseui-ja`; the other four regain the Lua LuCI runtime the theme needs.
+  - The same package set comes from patching morse-mode itself, but this way touches only OpenMANET/packages.
+- **Second, latent loop:** OpenMANET's `luci-app-rangetest` sits in a loop through `iptasn`, `mwan3` and `wget-ssl`. No board enables it, so images are unaffected, but `CONFIG_PACKAGE_luci-app-rangetest=y` won't stick on 25.12. Changing its `uhttpd uclient-fetch` dependencies to `+uhttpd +uclient-fetch` removes the loop (verified).
+- The six loops that remain are upstream self-references in packages no board uses: dnsdist, dnsdist-full, snort3, knot-resolver, openappid and luci-app-weechat.
+
+**2. The `iwinfo` command drops out of every image.**
+- **Why it drops:** 24.10's `kmod-cfg80211` pulled in `iwinfo` unconditionally. 25.12 does so only when `!WIFI_SCRIPTS_UCODE` (`package/kernel/mac80211/Makefile`, line 104), and `WIFI_SCRIPTS_UCODE=y` on every board. So `iwinfo` falls from `y` to `m`; the board configs only ask for `m`.
+- **Who needs it:** OpenMANET's netifd-morse, which is in every image, calls the command to find the Morse phy: `lib/netifd/wireless/morse.sh` lines 714 and 1441 and `lib/wifi/morse.sh` lines 38 and 60. bsp-bcm271x's `94_openmanet_setup_wifi`, ht-service and morse-bundle's `mm_dumps.sh` call it too. None of them declares the dependency.
+- **Fix (verified):** add `+iwinfo` to netifd-morse's `DEPENDS`. That makes `iwinfo=y` on all six boards and changes nothing else.
+
+**3. Requested items lost only on 25.12.**
+
+| Item (boards) | Cause, checked in the 6.12.122 source or the 25.12 tree | Action |
+| --- | --- | --- |
+| `kmod-camera-bcm2835-unicam`, `kmod-video-imx219/imx477/imx708/ov5647` (bcm27xx) | Fork kmods not yet in the test tree; `kmod-video-fwnode` is now `HIDDEN` and comes in through the sensors | Port as in 4.4 |
+| `kmod-fs-ntfs` (all) | `fs/ntfs` is gone; `fs/ntfs3` remains and `kmod-fs-ntfs3` is already `=m` | Remove the request |
+| `kmod-fs-fscache` (all) | `fs/fscache` is gone; `FSCACHE` is a bool under `fs/netfs`, and `kmod-fs-netfs` is `=m` | Remove the request |
+| `kmod-hwmon-max6642` (all) | `max6642.c` is gone; MAX6642 is supported by lm90, and `kmod-hwmon-lm90` is `=m` | Remove the request |
+| `kmod-sched-act-ipt` (all) | `net/sched/act_ipt.c` is gone; no replacement | Remove the request |
+| `kmod-spi-ks8995` (all) | The driver moved to `drivers/net/dsa/ks8995.c`; 25.12 packages it as `kmod-dsa-ks8995` | Rename the request |
+| `kmod-ledtrig-audio` (kitchensink) | No `LEDS_TRIGGER_AUDIO` in 6.12.122 | Remove the request |
+| `kmod-usb-serial-xr_usb_serial_common` (all) | Not in the 25.12 packages feed | Remove, or port if anyone uses an XR21 adapter |
+| `kmod-wdt-sp805` (all) | 25.12 restricts it to `@TARGET_armsr` (the ARM server/virtual-machine watchdog) | Remove the request |
+| `kmod-hwmon-pwmfan` (halowlink2, ht-hd01-v2) | 25.12 adds `@PWM_SUPPORT`, which ramips doesn't declare in either release; nothing in OpenMANET uses pwm-fan | Remove the request |
+| `luci-app-opkg` (all) | Replaced by APK and `luci-app-package-manager` | Remove the request (R5) |
+| `luci-lib-docker` (bcm27xx, venice) | Removed; 25.12's `luci-app-dockerman` no longer uses it | Remove the request |
+| `docker` (halowlink2, ht-hd01-v2) | docker 29.6.1 filters `mips*` out of its architectures; 24.10's 27.3.1 allowed them | Accept: no docker on the MIPS boards |
+| `ZRAM_DEF_COMP_LZORLE` (venice) | Renamed `KERNEL_ZRAM_DEF_COMP_LZORLE`; already the default | Rename the line |
+| `libmbedtls=n` (all) | APK uses mbedtls (`apk-mbedtls`) | Expected |
+
+`kmod-asn1-encoder` also drops out, harmlessly: `kmod-tpm` no longer depends on it. `brcmfmac-firmware-43430b0-sdio` comes from the fork's `rpi-firmware-nonfree`, already marked Carry (4.4).
+
+**4. The Python aiohttp stack needs repackaging.**
+- **What's missing:** 25.12 ships Python 3.13.18 (24.10: 3.11.14). openwrt/packages commit `6b370bd511` ("treewide: remove Home Assistant dependencies", 2025-12-30) removed python-aiohttp 3.9.3, multidict and yarl.
+- **Who needs it:** only `adsbtocot`, which is `=m` in `boards/common/openmanet_diffconfig` and so is a repository package, not part of any image. adsbcot 9.0.1 imports aiohttp at the top of `classes.py`. pytak 7.6.1 lists aiohttp only as an optional extra and imports it lazily.
+- **Build test:** the 24.10 recipes don't build on 25.12.
+  - They first need `PKG_BUILD_DEPENDS:=python-setuptools/host`, because Python 3.12 and later stopped bundling setuptools.
+  - Even then, multidict 6.0.4's C extension fails against 3.13: `_PyArg_ParseStackAndKeywords`, `Py_TRASHCAN_SAFE_BEGIN` and `Py_TRASHCAN_SAFE_END` are gone.
+- **What a current stack takes:**
+  - 5 new packages: aiohttp 3.14.5, multidict 7.3.0, yarl 1.25.1, propcache 0.5.4 and aiohappyeyeballs 2.7.1. PyPI shows CPython 3.13 wheels for the first four; aiohappyeyeballs is pure Python.
+  - 1 upgrade: aiosignal to 1.4.0 (25.12 has 1.3.1).
+- **Decision needed:** package that stack in the OpenMANET feed and build-test it, or set `adsbtocot=n` for 1.10 and drop pytak's hard `+python3-aiohttp`.
+- `python3-cgi`, `python3-cgitb` and `python3-distutils` are gone from the 3.12/3.13 standard library; no OpenMANET package uses them.
