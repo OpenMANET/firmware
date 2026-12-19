@@ -1,6 +1,6 @@
 # OpenMANET 1.10: Migration from OpenWrt 24.10 to 25.12
 
-**Status:** Draft 1. Research items R1, R2, R3, R4, R8 and R10 are done (section 4); R5, R6, R7, R9, R11 and R12 are still open. The OpenMANET/packages fixes from 4.8 are approved and committed locally (section 1); no other port work has started.
+**Status:** Draft 1. Research items R1, R2, R3, R4, R8 and R10 are done (section 4); R5, R6, R7, R9, R11, R12 and R13 are still open. The OpenMANET/packages fixes from 4.8 are approved and committed locally (section 1); no other port work has started.
 **Date:** 2026-12-19
 **Branches (local only, not pushed):**
 
@@ -31,6 +31,13 @@
 | Disk | Allowed to delete `build_dir` and `staging_dir` in `/home/corey/firmware`; keep `dl/`. |
 | Git | Everything stays local until review. Ask before any push or PR. |
 | OpenMANET/packages fixes (4.8) | Approved 2026-12-19. Committed on packages `1.10.0-dev`, local only: `b9699bf` adds `+rpcd` to openmanet-morse-stack and both themes; `c57d48f` adds `+iwinfo` to netifd-morse; `47aa727` changes luci-app-rangetest to `+uhttpd +uclient-fetch`. |
+| aiohttp stack (4.8) | Package it in the OpenMANET feed: aiohttp, multidict, yarl, propcache and aiohappyeyeballs, plus aiosignal 1.4.0. Decided 2026-12-19. |
+| morse-feed version fixes (4.6) | Carry them as patches applied to morse-feed. Decided 2026-12-19. |
+| hostapd S1G/DPP series (4.2) | Port it to 25.12. Decided 2026-12-19. |
+| mac80211 900-0022 and 900-0023 (4.2) | Explanation requested (4.9). Recommendation: drop. |
+| Kernel modules that no longer exist (4.8) | Remove the requests in the port's board-config commit. Decided 2026-12-19. |
+| docker on halowlink2 and ht-hd01-v2 (4.8) | Accept: no docker on the MIPS boards. Decided 2026-12-19. |
+| Morse Micro | **Required:** all Morse Micro functionality must keep working, and every dependency between OpenMANET and Morse Micro must be understood (R13). |
 
 ---
 
@@ -139,10 +146,11 @@ Each finding lists how it was checked.
 | R10 | `patches/<board>/` feed and tree patches still needed in 25.12? On 1.10.0-dev: morse reset, collectd (HaLow buffer, librrd lock, atomic config publish), glib2 libelf, Broadcom HCI UART, videoparser, iperf3 3.19.1, golang GCC 15, wifi-scripts skip HaLow, venice HCIUART_BCM and TIS TPM. | Check each against the v25.12.7 tree and feed pins. |
 | R11 | Gateworks `25.12` branch: which commit to pin, and do the venice packages still apply? | Inspect the branch. |
 | R12 | CI workflows: APK publishing, 25.12 paths, raven (not currently in the release matrix). | Review `.github/workflows/`. |
+| R13 | Morse Micro end to end: every kernel, mac80211, driver, firmware, userspace and runtime dependency between OpenMANET and Morse Micro, and its status on 25.12. Gateworks' 25.12 Morse integration (GW16167 wiki page and the Gateworks `25.12` feed) as a reference. | Four reviews with file:line evidence: kernel side, userspace packages with 25.12 build tests, runtime integration, and userspace/driver version compatibility. Then one consolidated section. |
 
 ## 4. Research results
 
-R1, R2, R3, R4, R8 and R10 are complete; R5, R6, R7, R9, R11 and R12 are still open. Every result below was checked against the v25.12.7 tree, a test application of the patch, or a test build, and the evidence is recorded with it.
+R1, R2, R3, R4, R8 and R10 are complete; R5, R6, R7, R9, R11, R12 and R13 are still open. Every result below was checked against the v25.12.7 tree, a test application of the patch, or a test build, and the evidence is recorded with it.
 
 ### 4.1 R1: OpenMANET changes versus upstream drift
 
@@ -341,3 +349,31 @@ Two caveats about the method:
   - 1 upgrade: aiosignal to 1.4.0 (25.12 has 1.3.1).
 - **Decision needed:** package that stack in the OpenMANET feed and build-test it, or set `adsbtocot=n` for 1.10 and drop pytak's hard `+python3-aiohttp`.
 - `python3-cgi`, `python3-cgitb` and `python3-distutils` are gone from the 3.12/3.13 standard library; no OpenMANET package uses them.
+
+### 4.9 Why 900-0022 and 900-0023 are proposed for dropping
+
+**Recommendation: drop both.** They add a kernel interface that nothing in the Morse stack calls, and porting them as written would break the nl80211 interface on 25.12.
+
+**What they are.** Morse Micro (Ria Thomas) posted them to linux-wireless on 2025-12-09 as `[PATCH wireless-next v2 1/3]` and `2/3`.
+- **0022** (cfg80211) adds the nl80211 command `NL80211_CMD_SET_S1G_RI` with the attribute `NL80211_ATTR_S1G_RI_FRAME_TYPE`. A program can use it to choose the Response Indication: the immediate response (Block Ack, NDP or none) that an S1G station announces after sending certain frames.
+- **0023** (mac80211) stores that choice and passes it to the driver as `BSS_CHANGED_S1G_RI`. It also adds `IEEE80211_S1G_RI_{NO,NDP,NORMAL,LONG}_RESPONSE`, following IEEE 802.11-2024 Table 10-7.
+
+**Nothing uses them.**
+- *Search:* `S1G_RI`, `s1g_ri` and `BSS_CHANGED_S1G_RI` across:
+  - the Morse drivers: mm6108 2.2.2, mm8108 2.2.3, and MorseMicro `morse_driver` `main` (mm6108-2.3.0, 2026-12-15);
+  - Morse userspace: MorseMicro `hostap` `mm8108-2.0.0` (hostapd_s1g and wpa_supplicant_s1g) and `main`, `morse_cli` `mm8108-2.0.0` and `main`, and `smart_manager` `mm8108-2.0.0`;
+  - the feeds: morse-feed `main`, OpenMANET/packages and the Gateworks `25.12` feed;
+  - the fork's own core edits outside these two patches.
+- *Result:* zero matches. The same search does find identifiers the drivers really use, such as `IEEE80211_CHAN_IGNORE` and `WLAN_ACTION_NDP_*`.
+- The driver names response indication only in `s1g_radiotap.h`, as a monitor-mode radiotap field.
+- No program sends the command and no driver handles `BSS_CHANGED_S1G_RI`, so the patches change nothing in how HaLow runs.
+
+**They aren't upstream.** Mainline `include/uapi/linux/nl80211.h` (torvalds `master`, checked 2026-12-19) has neither identifier. As a control, it does have `S1G_NO_PRIMARY`, which was merged in January 2026.
+
+**Porting them as written would break nl80211.**
+- On 6.18.67, 0022 fails 6 of its 11 hunks and 0023 fails 2 of 9.
+- 0022 inserts the command straight after `NL80211_CMD_SET_TID_TO_LINK_MAPPING` and the attribute straight after `NL80211_ATTR_S1G_PRIMARY_2MHZ`. In 6.18.67, 7 newer commands follow the first (`ASSOC_MLO_RECONF` to `NAN_SCHED_UPDATE_DONE`) and 12 newer attributes follow the second (`EPP_PEER` to `NAN_SCHED_UPDATE_SUCCESS`).
+- Inserting at those points would renumber all of them, which breaks iw, hostapd and wpa_supplicant built against the standard header.
+- A safe port would have to append both at the end. That gives numbers that won't match upstream if the series is merged later.
+
+If Morse userspace starts using Response Indication, take the version that lands upstream.
