@@ -307,13 +307,13 @@ Two caveats about the method:
 
 **2. The `iwinfo` command changes, and the fix committed for it does nothing (corrected 2026-12-19 by R13).**
 - **What changed:** 24.10's `kmod-cfg80211` pulled in the C `iwinfo` package unconditionally. 25.12 does so only when `!WIFI_SCRIPTS_UCODE` (`package/kernel/mac80211/Makefile`, line 104). `WIFI_SCRIPTS_UCODE` defaults to `y` (`wifi-scripts/Config.in`) and is `y` on every board. With it set, the `iwinfo` package installs nothing (`package/network/utils/iwinfo/Makefile`, lines 114-117), and `/usr/bin/iwinfo` is a ucode script shipped by wifi-scripts (`files-ucode/usr/bin/iwinfo`).
-- **Who is affected:** the ucode script accepts only `<dev> info|scan|txpowerlist|freqlist|assoclist|countrylist|htmodelist`, `phy`, `iface` and `nl80211 phyname <uci-section>`. Every OpenMANET call uses C-only syntax, which prints nothing on 25.12:
+- **Who is affected:** the ucode script accepts only `<dev> info|scan|txpowerlist|freqlist|assoclist|countrylist|htmodelist`, `phy`, `iface` and `nl80211 phyname <uci-section>`. These OpenMANET calls use C-only syntax, which prints nothing on 25.12:
   - netifd-morse: `lib/wifi/morse.sh` lines 38 (`nl80211 path`) and 60, and `lib/netifd/wireless/morse.sh` lines 714 and 1441 (`nl80211 phyname path=…`);
   - meshvisualizer, line 37 (`dot11ah phyname`);
   - bsp-bcm271x's `94_openmanet_setup_wifi`, line 26;
   - morse-bundle's `mm_dumps.sh`, line 81.
 
-  Morse's own feed (`main`) makes the same calls.
+  Morse's own feed (`main`) makes the same calls. ht-service's `iwinfo <dev> assoclist` calls still work, with the same output format (Reported).
 - **Correction:** the earlier claim here, that adding `+iwinfo` to netifd-morse restores the command, is wrong. `c57d48f` makes `iwinfo=y`, but on 25.12 that package is empty. The real fix is in 4.10 (gap M2): netifd-morse and the other callers find the phy through sysfs instead of the `iwinfo` command. `c57d48f` should be replaced by that change (decision D-M2 in 4.10).
 
 **Fixes 1 and 2 are committed** (approved 2026-12-19) on OpenMANET/packages `1.10.0-dev`, local only: `b9699bf`, `c57d48f` and `47aa727`.
