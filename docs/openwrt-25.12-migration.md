@@ -138,3 +138,76 @@ Each finding lists how it was checked.
 | R10 | `patches/<board>/` feed and tree patches still needed in 25.12? On 1.10.0-dev: morse reset, collectd (HaLow buffer, librrd lock, atomic config publish), glib2 libelf, Broadcom HCI UART, videoparser, iperf3 3.19.1, golang GCC 15, wifi-scripts skip HaLow, venice HCIUART_BCM and TIS TPM. | Check each against the v25.12.7 tree and feed pins. |
 | R11 | Gateworks `25.12` branch: which commit to pin, and do the venice packages still apply? | Inspect the branch. |
 | R12 | CI workflows: APK publishing, 25.12 paths, raven (not currently in the release matrix). | Review `.github/workflows/`. |
+
+## 4. Research results
+
+R1 and R2 are complete; R3 to R12 are still open. Every result below was checked against the v25.12.7 tree or a test application of the patch, and the evidence is recorded with it.
+
+### 4.1 R1: OpenMANET changes versus upstream drift
+
+250 of the 601 files that differ between OpenWrt 24.10 (`aa8e6a95`) and `1.10.0-dev` are OpenMANET changes that must be carried to 25.12. The rest are upstream content, which 25.12.7 replaces. Each file was classified by checking whether later `openwrt-24.10` commits (shallow history from 2025-10-01, 446 commits) carry the same change.
+
+| Class | Files | What happens in 25.12 |
+| --- | --- | --- |
+| OpenMANET changes on built boards | 250 (191 added, 59 modified) | Port each one (4.2 to 4.4) |
+| Changes under targets OpenMANET doesn't build | 61, across 16 targets (airoha, apm821xx, armsr, ath79, bcm53xx, gemini, ipq40xx, lantiq, mediatek, mpc85xx, mvebu, qualcommax, realtek, rockchip, starfive, x86) | Take stock 25.12.7; spot checks showed upstream content, for example an mvebu patch by Imre Kaloz |
+| Upstream drift (in later 24.10, missing from the fork) | 263 | Superseded by 25.12.7 |
+| Upstream files deleted in the fork | 29 (4 `.github`/`.vscode` files, the rest patches for unbuilt targets) | Take stock 25.12.7; keep the 4 deletions |
+
+Two unbuilt-target patches appear in two classes, so the classes sum to 603 entries for 601 files. Build-system files such as `rules.mk` and `scripts/ext-tools.sh` fall in upstream drift, so they need no port.
+
+### 4.2 R2: wireless and network packages
+
+Most OpenMANET wireless patches carry over. The real porting work is 7 mac80211 patches, the hostapd S1G/DPP series, and a few script and Makefile conflicts. Each patch was applied to the hash-checked 25.12.7 source, after 25.12.7's own patches, and classed as clean, fuzz, already present or conflict.
+
+| Package (25.12.7 source) | OpenMANET changes | Result | Action |
+| --- | --- | --- | --- |
+| mac80211 (backports 6.18.67) | 35 patches | 14 already upstream: 900-0003 to 900-0019 (13 patches) are in torvalds v6.18 per GitHub compare, and 904 is present. 14 apply: 900-0020, 900-0021, 901-0001/2/3, 903, 908, 999-0024, 999-0027 clean; mesh-congestion, 999-0008, 999-0009, assoc-timeout, enable_aggr_vo with fuzz. 7 conflict. | Drop 14, carry 14, port 7: 900-0022, 900-0023 (S1G RI), 902-00001, 999-0006, 999-0007, 999-0018, 999-0025 |
+| mt76 (`39c960c3`, 2026-03-19) | 10 patches + mt7915e install hook | 9 clean, 1 fuzz (0010) | Carry; the Makefile hook conflicts only on `PKG_RELEASE` (25.12.7 has 4) |
+| hostapd (hostap `ca266cc2`, 2025-08-26) | 14 patches + 6 source/file edits | Clean: 620, 900-0008, 900-0009, 995. Fuzz: 900-0005, 994. Conflict: 621, 900-0001/2/3/4/6/7, 900-0010. Makefile (3 hunks) and `ap/ubus.h` (2) conflict. `wpa_supplicant/ubus.c/.h` no longer exist (25.12 uses `ucode.c/.h`) | 995 (SAE crash fix) is required. The S1G/DPP series is dormant: `DRIVER_11AH_SUPPORT` and `DPP_SUPPORT` are unset in every board config and feed. Port or drop is an open decision |
+| wifi-scripts | 5 file edits | Clean: `netifd-wireless.sh`, `wireless/mac80211.sh`, `wifi-detect.uc`. Conflict: `hostapd.sh` (3 hunks), `mac80211.uc` (2) | Re-apply 2 by hand |
+| netifd (`cbb83a18`) | 4 patches + `init.d/network` | All apply | Carry |
+| iw (6.17) | `300-event-formatting` | Clean | Carry |
+| iwinfo (`fddb8642`) | Fork builds MorseMicro/iwinfo `20baf99c` (ABI 20250326) | Makefile (2 hunks) and `100-multi_radio.patch` (5) conflict | Decide source; the morse feed has no iwinfo, so `feeds install -f -p morse iwinfo` in `openmanet_setup.sh` does nothing |
+| uhttpd (`93b05e0b`) | custom-headers patch + config/init | Config and init clean; patch conflicts (2 hunks); upstream has only json_script add-header | Port the patch |
+
+All of these are core OpenWrt packages. OpenMANET's standing preference is to override them from the openmanet feed rather than patch the firmware tree; whether to move them there is an open decision.
+
+### 4.3 R2: kernel patches on 6.12.122
+
+Every OpenMANET kernel patch has a working 6.12 form: 8 carry over, 1 is replaced by Morse Micro's own 6.12 version, and 1 is dropped because 6.12 already has the driver. The test rebuilt OpenWrt's patch order from `include/quilt.mk` on linux-6.12.122 (SHA-256 checked): generic files, backport-6.12, pending-6.12, hack-6.12, then platform files and patches-6.12. Stock 25.12.7 alone applies with 0 failures. With the proposed OpenMANET set in exact build order, all patches apply with 0 failures: generic, bcm27xx 890, ramips 50, imx 11.
+
+| Patch | Result on 6.12.122 | Action |
+| --- | --- | --- |
+| bcm27xx 991-0001 sdio, 991-0003 spi, 991-0004 raven overlays | Clean | Carry |
+| bcm27xx 991-0005 HAT gpio-line-names (WM1302) | Clean | Carry; no rebase needed |
+| bcm27xx 991-dt-overlays-build-morse-overlays | Clean | Carry |
+| bcm27xx 992-0001 board_name/model into userspace | Fuzz 1 | Carry; refresh with quilt |
+| bcm27xx 991-0007 SPI CS pin on init | Conflict: 6.12 moved the code into `spi_toggle_csgpiod()` with `chip_select[0]` | Replace with MorseMicro/rpi-linux commit `000a77f50668` (branch `mm/rpi-6.12.21/mm6108-2.2.x`; same `spi.c` on mm8108-2.2.x), same author and date as the 6.6 patch; applies at `-F0` with line offsets only |
+| ramips 831 mtk-mmc non-removable SDIO | Clean | Carry |
+| ramips 851 leds-pwm-multicolor default intensity | Clean | Carry |
+| ramips 850 GPIO PWM driver | Conflict: a 6.6 backport of upstream `7f61257cd6e1` (v6.11), native in 6.12 with the same `pwm-gpio` compatible and `PWM_GPIO` symbol | Drop |
+| generic pending 981 devcoredump selectable | Clean, applied in order before hack 904 | Carry as pending-6.12 |
+| generic hack 904 debloat_dma_buf (OpenMANET removes the `heaps/Makefile` section for the Pi camera stack) | 25.12.7's section is byte-identical, so the same edit applies | Carry the edit |
+
+The Morse driver guards its use of the 991-0007 flag with `#ifdef SPI_CONTROLLER_ENABLE_CS_GPIOD` and only emits a `#warning` when it is missing. Without the patch the SPI builds would compile but lose chip-select sequencing, so the replacement is required.
+
+### 4.4 R2: kernel configs, kmods, device trees and image recipes
+
+The board-level changes port with four real fixes: the Pi camera module must follow a driver rename, and three OpenMANET kmods duplicate packages 25.12.7 now ships. Each symbol was looked up in the patched 6.12 trees' Kconfig files, and each file delta was applied to its 25.12.7 version.
+
+| Area | Finding | Action |
+| --- | --- | --- |
+| Pi camera unicam driver | In 6.12 the downstream driver is `CONFIG_VIDEO_BCM2835_UNICAM_LEGACY` (`bcm2835-unicam-legacy.ko`), which binds `brcm,bcm2835-unicam`, the compatible used by `bcm283x.dtsi` and 18 overlays. `CONFIG_VIDEO_BCM2835_UNICAM` is now the mainline driver, which binds only `brcm,bcm2835-unicam-upstream`. Same driver code, same `unicam` model name | Point kmod-camera-bcm2835-unicam at the legacy symbol, file and module name |
+| `kmod-i2c-mux-pinctrl` (OpenMANET `i2c.mk`) | 25.12.7 defines it with the same module and priority; its `@PINCTRL_SUPPORT @USES_DEVICETREE` are met on bcm2710/bcm2711 | Drop OpenMANET's copy |
+| `kmod-pwm-gpio` (OpenMANET `pwm.mk`) | 25.12.7's `kmod-gpio-pwm` ships the same `pwm-gpio.ko`; nothing selects OpenMANET's package | Drop `pwm.mk` |
+| Other OpenMANET kmods | leds-pwm-multicolor, video-cci, video-dw9807-vcm, sensors imx477/imx219/ov5647/imx708: none exist in 25.12.7; all symbols and sources exist in 6.12. `generic video.mk` conflicts only on moved context | Carry |
+| Kernel config deltas | All carry, except: `VIDEO_ST_VGXY61` is renamed `VIDEO_VGXY61`; `PWM_SYSFS` is gone (part of PWM core). The eight `PSTORE_*_COMPRESS` lines were already absent in 6.6.138, so they are dead today | Write as config-6.12; drop dead lines |
+| ramips device trees | halowlink2 and HT-HD01-V2 compile on 25.12.7's dtsi. Their warnings (`mm6108_sdio@0` reg format) are identical on 24.10. Upstream adds always-on USB regulators (mt7621) and a PCIe perst pinctrl (mt7628) | No change |
+| Pi overlays | mm610x-spi, mm810x-spi, mm_wlan, raven and sysinfo compile on 6.12; all 14 overlays named in the ekh01 distroconfig files exist | No change |
+| Image recipes | All referenced kmods, image steps, `Device/rpi-3`/`rpi-4` and firmware blobs exist. Gateworks venice is byte-identical to 24.10. The mt7621 and mt76x8 additions apply (one with fuzz) | Carry |
+| halowlink2 image size | The 1.8.0 sysupgrade image is 32,375,608 bytes against a 32128k limit, about 511 KiB of headroom | Measure in the build phase |
+| Small conflicts | bcm27xx `Makefile` CI filter, `version.mk`, banner, mac80211 and mt76 `PKG_RELEASE`: context only | Re-apply by hand |
+| `rpi-firmware-nonfree` | No 25.12.7 package installs the same files; source commit still reachable | Carry |
+
+`include/version.mk`'s `VERSION_REPO_CUSTOM` and the `%p` token have no Kconfig symbol and only feed the OPKG feed list, so they are dormant. They don't carry over to APK unless R5 finds a use.
