@@ -1,6 +1,6 @@
 # OpenMANET 1.10: Migration from OpenWrt 24.10 to 25.12
 
-**Status:** Draft 1. Research items R1, R2, R3, R4, R8 and R10 are done (section 4). R13 (Morse Micro) has its kernel, version and runtime reviews done (4.10); its userspace build check is still running. R5, R6, R7, R9, R11 and R12 are still open. The OpenMANET/packages fixes from 4.8 are approved and committed locally (section 1), but R13 found that one of them, `c57d48f`, does nothing on 25.12 (4.8 item 2, 4.10 M2). No other port work has started.
+**Status:** Draft 1. Research items R1, R2, R3, R4, R8 and R10 are done (section 4). R13 (Morse Micro) is done except for the hardware tests (4.10); the findings of its userspace build check are not yet folded into this plan. R5, R6, R7, R9, R11 and R12 are still open. The OpenMANET/packages fixes from 4.8 are approved and committed locally (section 1). On 2026-12-19 a working `iwinfo` command became a requirement: 4.10 now restores the C `iwinfo` with Morse's S1G support, built and tested in the 25.12 test tree, and `c57d48f` is needed for it. No other port work has started.
 **Date:** 2026-12-19
 **Branches (local only, not pushed):**
 
@@ -30,7 +30,7 @@
 | Commit structure | One commit importing stock v25.12.7, then one commit per OpenMANET customization area. |
 | Disk | Allowed to delete `build_dir` and `staging_dir` in `/home/corey/firmware`; keep `dl/`. |
 | Git | Everything stays local until review. Ask before any push or PR. |
-| OpenMANET/packages fixes (4.8) | Approved 2026-12-19. Committed on packages `1.10.0-dev`, local only: `b9699bf` adds `+rpcd` to openmanet-morse-stack and both themes; `c57d48f` adds `+iwinfo` to netifd-morse (a no-op on 25.12, found by R13; replacement proposed in 4.10, D-M2); `47aa727` changes luci-app-rangetest to `+uhttpd +uclient-fetch`. |
+| OpenMANET/packages fixes (4.8) | Approved 2026-12-19. Committed on packages `1.10.0-dev`, local only: `b9699bf` adds `+rpcd` to openmanet-morse-stack and both themes; `c57d48f` adds `+iwinfo` to netifd-morse (empty on stock 25.12; with 4.10 M2 it puts the C `iwinfo` in every image, D-M2); `47aa727` changes luci-app-rangetest to `+uhttpd +uclient-fetch`. |
 | aiohttp stack (4.8) | Package it in the OpenMANET feed: aiohttp, multidict, yarl, propcache and aiohappyeyeballs, plus aiosignal 1.4.0. Decided 2026-12-19. |
 | morse-feed version fixes (4.6) | Carry them as patches applied to morse-feed. Decided 2026-12-19. |
 | hostapd S1G/DPP series (4.2) | Port it to 25.12. Decided 2026-12-19. |
@@ -174,10 +174,10 @@ Most OpenMANET wireless patches carry over. The real porting work is 6 mac80211 
 | mac80211 (backports 6.18.67) | 35 patches | 15 already upstream: 900-0003 to 900-0019 (13 patches) are in torvalds v6.18 per GitHub compare, 904 is present, and 902-00001 (S1G_NO_PRIMARY) is present in 6.18.67 at include/uapi/linux/nl80211.h:4629 and net/wireless/nl80211.c:1389-1391. 14 apply: 900-0020, 900-0021, 901-0001/2/3, 903, 908, 999-0024, 999-0027 clean; mesh-congestion, 999-0008, 999-0009, assoc-timeout, enable_aggr_vo with fuzz. 6 conflict. | Drop 15, carry 14, port 6: 900-0022, 900-0023 (S1G RI; proposed for dropping instead, see 4.9), 999-0006, 999-0007, 999-0018, 999-0025. Two of the carried patches apply but need source fixes to compile: mesh-congestion and 999-0027 (4.5) |
 | mt76 (`39c960c3`, 2026-03-19) | 10 patches + mt7915e install hook | 9 clean, 1 fuzz (0010) | Carry; the Makefile hook conflicts only on `PKG_RELEASE` (25.12.7 has 4) |
 | hostapd (hostap `ca266cc2`, 2025-08-26) | 14 patches + 6 source/file edits | Clean: 620, 900-0008, 900-0009, 995. Fuzz: 900-0005, 994. Conflict: 621, 900-0001/2/3/4/6/7, 900-0010. Makefile (3 hunks) and `ap/ubus.h` (2) conflict. `wpa_supplicant/ubus.c/.h` no longer exist (25.12 uses `ucode.c/.h`) | 995 (SAE crash fix) is required. The S1G/DPP series is dormant: `DRIVER_11AH_SUPPORT` and `DPP_SUPPORT` are unset in every board config and feed. Port or drop is an open decision |
-| wifi-scripts | 5 file edits | Clean: `netifd-wireless.sh`, `wireless/mac80211.sh`, `wifi-detect.uc`. Conflict: `hostapd.sh` (3 hunks), `mac80211.uc` (2) | Re-apply 2 by hand |
+| wifi-scripts | 5 file edits | Clean: `netifd-wireless.sh`, `wireless/mac80211.sh`, `wifi-detect.uc`. Conflict: `hostapd.sh` (3 hunks), `mac80211.uc` (2) | Re-apply 2 by hand; add the 4.10 M2 edit (don't install the ucode `iwinfo`) |
 | netifd (`cbb83a18`) | 4 patches + `init.d/network` | All apply | Carry |
 | iw (6.17) | `300-event-formatting` | Clean | Carry |
-| iwinfo (`fddb8642`) | Fork builds MorseMicro/iwinfo `20baf99c` (ABI 20250326) | Makefile (2 hunks) and `100-multi_radio.patch` (5) conflict | Decide source; the morse feed has no iwinfo, so `feeds install -f -p morse iwinfo` in `openmanet_setup.sh` does nothing |
+| iwinfo (`fddb8642`) | Fork builds MorseMicro/iwinfo `20baf99c` (ABI 20250326) | Makefile (2 hunks) and `100-multi_radio.patch` (5) conflict | Carry as an openmanet feed override: 25.12's source plus one merged Morse patch, C CLI always installed (4.10 M2 and M4, built and tested). The morse feed has no iwinfo, so `feeds install -f -p morse iwinfo` in `openmanet_setup.sh` does nothing; point it at the openmanet feed |
 | uhttpd (`93b05e0b`) | custom-headers patch + config/init | Config and init clean; patch conflicts (2 hunks); upstream has only json_script add-header | Port the patch |
 
 All of these are core OpenWrt packages. OpenMANET's standing preference is to override them from the openmanet feed rather than patch the firmware tree; whether to move them there is an open decision.
@@ -305,20 +305,20 @@ Two caveats about the method:
 - **Second, latent loop:** OpenMANET's `luci-app-rangetest` sits in a loop through `iptasn`, `mwan3` and `wget-ssl`. No board enables it, so images are unaffected, but `CONFIG_PACKAGE_luci-app-rangetest=y` won't stick on 25.12. Changing its `uhttpd uclient-fetch` dependencies to `+uhttpd +uclient-fetch` removes the loop (verified).
 - The six loops that remain are upstream self-references in packages no board uses: dnsdist, dnsdist-full, snort3, knot-resolver, openappid and luci-app-weechat.
 
-**2. The `iwinfo` command changes, and the fix committed for it does nothing (corrected 2026-12-19 by R13).**
+**2. The `iwinfo` command changes; 1.10 puts the C command back (revised 2026-12-19).**
 - **What changed:** 24.10's `kmod-cfg80211` pulled in the C `iwinfo` package unconditionally. 25.12 does so only when `!WIFI_SCRIPTS_UCODE` (`package/kernel/mac80211/Makefile`, line 104). `WIFI_SCRIPTS_UCODE` defaults to `y` (`wifi-scripts/Config.in`) and is `y` on every board. With it set, the `iwinfo` package installs nothing (`package/network/utils/iwinfo/Makefile`, lines 114-117), and `/usr/bin/iwinfo` is a ucode script shipped by wifi-scripts (`files-ucode/usr/bin/iwinfo`).
-- **Who is affected:** the ucode script accepts only `<dev> info|scan|txpowerlist|freqlist|assoclist|countrylist|htmodelist`, `phy`, `iface` and `nl80211 phyname <uci-section>`. These OpenMANET calls use C-only syntax, which prints nothing on 25.12:
-  - netifd-morse: `lib/wifi/morse.sh` lines 38 (`nl80211 path`) and 60, and `lib/netifd/wireless/morse.sh` lines 714 and 1441 (`nl80211 phyname path=…`);
-  - meshvisualizer, line 37 (`dot11ah phyname`);
-  - bsp-bcm271x's `94_openmanet_setup_wifi`, line 26;
-  - morse-bundle's `mm_dumps.sh`, line 81.
-
-  Morse's own feed (`main`) makes the same calls. ht-service's `iwinfo <dev> assoclist` calls still work, with the same output format (Reported).
-- **Correction:** the earlier claim here, that adding `+iwinfo` to netifd-morse restores the command, is wrong. `c57d48f` makes `iwinfo=y`, but on 25.12 that package is empty. The real fix is in 4.10 (gap M2): netifd-morse and the other callers find the phy through sysfs instead of the `iwinfo` command. `c57d48f` should be replaced by that change (decision D-M2 in 4.10).
+- **Who is affected:** the ucode script accepts only `<dev> info|scan|txpowerlist|freqlist|assoclist|countrylist|htmodelist`, `phy`, `iface` and `nl80211 phyname <uci-section>`.
+  - `nl80211 path`, `nl80211 phyname path=…` and `dot11ah phyname path=…` print nothing. netifd-morse, meshvisualizer, bsp-bcm271x's `94_openmanet_setup_wifi` and morse-bundle's `mm_dumps.sh` use them (line numbers in 4.10, "iwinfo on 25.12"). Morse's own feed (`main`) makes the same calls.
+  - `iwinfo` with no arguments and `<dev> info` fail on the Morse interface (4.10 M3). openmanetd's status page and ht-service use those.
+- **Requirement (2026-12-19):** "iwinfo must work for all scripts and openmanetd that relies on it."
+- **Fix:** 4.10 M2 and M4. The C command and Morse's S1G library, built from 25.12's iwinfo source, replace the ucode script. They were built and tested in the 25.12 tree (4.10, "iwinfo on 25.12").
+- **`c57d48f`:** it makes `iwinfo=y` on every board.
+  - On stock 25.12 that package is empty, so on its own it does nothing. The earlier claim here, that it restored the command, was wrong.
+  - With M2 the package holds the C command again, and `c57d48f` is what puts it in every image. Without it `iwinfo` stays `m`, because 25.12's `kmod-cfg80211` no longer selects it. Keep it (D-M2).
 
 **Fixes 1 and 2 are committed** (approved 2026-12-19) on OpenMANET/packages `1.10.0-dev`, local only: `b9699bf`, `c57d48f` and `47aa727`.
 - *Check:* six-board `make defconfig` with the packages branch before (`e387cea`) and after (`47aa727`), each after deleting the test tree's `tmp/` so every Makefile is rescanned.
-- *Result on every board:* Kconfig loops 7 → 6 (the rpcd loop is gone); `iwinfo` m → y (an empty package on 25.12, see item 2); `luci-lib-morseui`, `luci-app-ekhwizards` and `luci-theme-openmanetargon` n → y.
+- *Result on every board:* Kconfig loops 7 → 6 (the rpcd loop is gone); `iwinfo` m → y (empty on stock 25.12; it holds the C command with 4.10 M2); `luci-lib-morseui`, `luci-app-ekhwizards` and `luci-theme-openmanetargon` n → y.
 - *Also:* on ekh-bcm2710, halowlink2, ht-hd01-v2 and venice, `luci-lua-runtime`, `luci-lib-base`, `luci-lib-ip`, `luci-lib-jsonc`, `luci-lib-nixio`, `liblucihttp-lua` and `libubus-lua` n → y and `ucode-mod-lua` m → y. `luci-i18n-morseui-ja` becomes y on the two ekh boards. Nothing else changes.
 - *rangetest:* with `CONFIG_PACKAGE_luci-app-rangetest=y` added to ekh-bcm2711, it stays `y`, selects uhttpd and uclient-fetch, and no loop through iptasn is reported.
 
@@ -386,10 +386,12 @@ If Morse userspace starts using Response Indication, take the version that lands
 
 ### 4.10 R13: Morse Micro on 25.12
 
-**Summary.** Morse Micro HaLow can keep working on 25.12, but not with a straight port. Ten fixes are needed beyond the patch carry in 4.2 and 4.3 (M1 to M5, M7, M8, M10, M11 and M15), and an eleventh (M6) if the hardware test shows setup close to the 30 s limit:
-- M1 breaks the image build on three boards, and M4 breaks the rpcd build.
-- M2, M3, M5, M7, M8, M10 and M11 break or degrade a Morse feature at run time.
+**Summary.** Morse Micro HaLow can keep working on 25.12, but not with a straight port. Nine fixes are needed beyond the patch carry in 4.2 and 4.3 (M1, M2, M4, M5, M7, M8, M10, M11 and M15), and a tenth (M6) if the hardware test shows setup close to the 30 s limit:
+- M1 breaks the image build on three boards. M4 breaks the rpcd build with 1.9's iwinfo, or loses S1G with stock iwinfo.
+- M2, M5, M7, M8, M10 and M11 break or degrade a Morse feature at run time.
 - M15 is housekeeping.
+
+M2 and M4 together restore the C `iwinfo`. They were built and tested on 2026-12-19 (see "iwinfo on 25.12" after the gaps table). They also remove M3.
 
 Each finding is marked:
 - **Verified**: Claude checked it against the source, a dry run or the build tree.
@@ -404,7 +406,7 @@ Each finding is marked:
 | Firmware and calibration | `mm6108-firmware`, `mm8108-firmware` (openmanet); `morse-board-config` (morse `main`, BCF set mm8108-2.2.3) | Chip firmware; board calibration files (BCF) |
 | Regulatory | `morse-regdb` (morse `main`, v2.15.0) | Country, channel and op class tables that netifd-morse writes into the hostapd and wpa_supplicant configs |
 | Userspace | `hostapd_s1g`, `wpa_supplicant_s1g`, `morsecli`, `smart-manager` (openmanet, mm8108-2.0.0) | AP, STA, mesh, the chip CLI, channel management |
-| Runtime glue | `netifd-morse` (openmanet), `wifi-scripts` (core, with OpenMANET's `mac80211.uc` edit), `iwinfo`/`libiwinfo` (core; the fork builds MorseMicro/iwinfo) | Detects the radio, writes UCI, starts hostapd/wpa_supplicant; reports S1G to rpcd and LuCI |
+| Runtime glue | `netifd-morse` (openmanet), `wifi-scripts` (core, with OpenMANET's `mac80211.uc` edit), `iwinfo`/`libiwinfo` (openmanet override: 25.12's source plus Morse's S1G support, C CLI; M2, M4) | Detects the radio, writes UCI, starts hostapd/wpa_supplicant; reports S1G to rpcd and LuCI |
 | Mesh and UI | `openmanet_mesh11sd` (meshvisualizer), Morse LuCI apps, the OpenMANET/luci fork (`halow.js`) | Mesh topology, HaLow pages in LuCI |
 | Board | base-files `01_sysinfo` (board_name for BCF choice), bcm27xx overlays, ramips DTS and patch 831 | Bus wiring, reset and power GPIOs, card detect |
 
@@ -429,12 +431,12 @@ That proves the driver builds and runs basic AP, STA and mesh on stock 25.12 mac
 | # | Gap | Effect | Status | Fix | Where |
 | --- | --- | --- | --- | --- | --- |
 | M1 | `mm8108-firmware` and `morse-board-config` both install `bcf_mm8108_m20_us.bin` and `bcf_boardtype_0808.bin` | **Image build fails** on raven, halowlink2 and venice: `apk` refuses ("trying to overwrite … owned by mm8108-firmware") | Verified: the 24.10 BCF set (mm8108-2.0.0) has 22 files and neither of these; the 2.2.3 set has 24 including both; bytes identical (sha256 `84834f88…`); conflict reproduced in a real `apk add` | Drop the two install lines from `mm8108-firmware`, add `+morse-board-config` to its `DEPENDS`, bump `PKG_RELEASE` | packages |
-| M2 | The 25.12 `iwinfo` command is a ucode script without the C-only syntax netifd-morse and others use (4.8 item 2) | New installs record the radio by MAC, not path; `15-morse-wifi-re-enable` then can't bring HaLow back after a USB replug or chip reset; meshvisualizer falls back to wiphy 0 (correct only if Morse is phy0); the Pi setup AP and `mm_dumps.sh` lose the phy | Verified (script source; every call site) | A sysfs helper in netifd-morse (path = `readlink -f /sys/class/ieee80211/<phy>/device` minus `/sys/devices/`; phy by path = suffix match, the same rule 25.12's `wifi/utils.uc` uses); use it in netifd-morse, meshvisualizer, `94_openmanet_setup_wifi` and `mm_dumps.sh`. Replace `c57d48f` | packages |
-| M3 | 25.12 `iwinfo.uc` line 334 reads `bands['S1G'].modes` with no null check; the Morse phy has only a 5G band | `iwinfo` and `iwinfo wlh0 info` error out; openmanetd's Wi-Fi status falls back to `iw dev`, and `mm_dumps.sh` loses that output (Reported) | Verified (source); the exit status was not run | One-line null guard (`?.`) in `iwinfo.uc`, carried with OpenMANET's existing `mac80211.uc` edit | core patch |
-| M4 | libiwinfo: upstream `fddb8642` has no S1G (`ah`) support; MorseMicro/iwinfo `20baf99c` (used on 24.10) lacks the `he_chan_info`/`eht_chan_info` fields 25.12 rpcd reads (`iwinfo.c` 440-455) | Upstream: LuCI shows HaLow as a 5 GHz 11n/ac radio and the Morse LuCI pages can't find it. Fork: **rpcd does not compile** | Verified (both sources, rpcd source) | Rebase Morse's S1G commits onto `fddb8642` (the runtime report counts 43; not re-checked) and build every libiwinfo user against it | core package or packages override |
+| M2 | The 25.12 `iwinfo` command is a ucode script. It lacks the `nl80211 path`, `phyname path=` and `dot11ah` forms OpenMANET uses, and it fails on the Morse interface (M3; 4.8 item 2) | New installs record the radio by MAC, not path; `15-morse-wifi-re-enable` then can't bring HaLow back after a USB replug or chip reset; meshvisualizer falls back to wiphy 0 (correct only if Morse is phy0); the Pi setup AP and `mm_dumps.sh` lose the phy; openmanetd's Wi-Fi status falls back to `iw dev` | Verified: fix built and tested | The iwinfo package installs the C CLI whatever `WIFI_SCRIPTS_UCODE` is. wifi-scripts stops installing `/usr/bin/iwinfo` and `iwinfo.uc`. Keep `c57d48f` | packages override + 2-line core edit (D-M6) |
+| M3 | 25.12 `iwinfo.uc` line 334 reads `bands['S1G'].modes` with no null check; the Morse phy has only a 5G band | `iwinfo` and `iwinfo wlh0 info` would error out | Verified (source) | None: M2 removes `iwinfo.uc` (Verified: the rebuilt wifi-scripts package has neither file) | — |
+| M4 | libiwinfo: upstream `fddb8642` has no S1G (`ah`) support; MorseMicro/iwinfo `20baf99c` (used on 24.10) lacks the `he_chan_info`/`eht_chan_info` fields 25.12 rpcd reads (`iwinfo.c` 440-455) | Upstream: LuCI shows HaLow as a 5 GHz 11n/ac radio and the Morse LuCI pages can't find it. Fork: **rpcd does not compile** | Verified: merged source built; every libiwinfo user builds against it | Merge `20baf99c` into `fddb8642` (7 conflict blocks resolved, 2 Morse bugs fixed). Carry it as one patch, with 1.9's Morse-adapted `100-multi_radio.patch` and ABI `20261219` | packages override (D-M5) |
 | M5 | 25.12 netifd numbers interfaces `01`, `02`, … (`wireless-device.uc:119`); 24.10 used `0`, `1` | netifd-morse `morse.sh:1006` treats the first AP as a secondary BSS, so RAW is never configured | Verified (both sources) | Pick primary with a "first AP seen" flag instead of comparing the key to `0` | packages |
 | M6 | 25.12 netifd stops a wireless handler after 30 s (`wireless-device.uc:13`), then tears down and retries; 24.10 had no limit | Morse setup can reload the module (`sleep 5`), load firmware and start daemons; if it runs past 30 s it loops | Verified that the limit exists; setup time not measured | Measure setup time on each board; if close, move the module reload out of setup | hardware test |
-| M7 | `94_openmanet_setup_wifi` looks for `disabled=1` on the wifi-device and uses the old `iwinfo` syntax; 25.12 `mac80211.uc` puts `disabled` on the wifi-iface (line 115) | The OpenMANETSetup onboarding AP is never created on ekh-bcm2711 and ekh-bcm2710 | Verified (both sources) | Test `wireless.default_<radio>.disabled` and find the phy with the M2 helper | packages |
+| M7 | `94_openmanet_setup_wifi` looks for `disabled=1` on the wifi-device; 25.12 `mac80211.uc` puts `disabled` on the wifi-iface (line 115) | The OpenMANETSetup onboarding AP is never created on ekh-bcm2711 and ekh-bcm2710 | Verified (both sources) | Test `wireless.default_<radio>.disabled`. Its `iwinfo nl80211 phyname path=` call works again with M2 | packages |
 | M8 | Morse LuCI (ekhwizards) needs `halow.js`, which only the OpenMANET/luci fork has | HaLow LuCI pages missing until the fork is rebuilt for 25.12 | Reported | R9 | luci fork |
 | M9 | OpenMANET's `mac80211.uc` Morse skip | Without it, `/sbin/wifi config` writes a second, enabled `type=mac80211 band=5g` radio on the Morse phy, because the driver reports 5 GHz and `mac80211.uc` runs before `detect_morse` | Verified (driver band; fork's skip at `mac80211.uc` lines 35-38) | Carry (already planned in 4.2); it must not be dropped | core patch |
 | M10 | Morse userspace is mm8108-2.0.0 but the drivers are 2.2.x and morse-regdb is v2.15.0 | Channel maps disagree for KR, SG and JP 850 MHz: wrong channel or wrong frequency (KR ch1: hostapd 2.0.0 HT132, driver 2.2.3 HT36 at 917.5 MHz). US, AU, NZ, CA, IN and BR agree | Verified for KR and the regdb rows; other countries Reported | Move `hostapd_s1g`, `wpa_supplicant_s1g`, `morsecli` and `smart-manager` to mm8108-2.2.3, Morse's matched set: take morse-feed `main`'s hostap patches and add OpenMANET 950 (dry run 16/16, Reported) | packages |
@@ -446,19 +448,85 @@ That proves the driver builds and runs basic AP, STA and mesh on stock 25.12 mac
 | M16 | HS2.0 helper functions were removed from 25.12 `hostapd.sh` | Only matters with `hs20=1` | Reported | None unless HS2.0 is used | — |
 | M17 | OpenMANET's S1G edits to the shell `mac80211.sh`, `netifd-wireless.sh` and parts of `hostapd.sh` | None: on 25.12 the ucode handler replaces `mac80211.sh`, and netifd-morse writes those settings itself | Reported | Drop at port time | — |
 
+**iwinfo on 25.12 (M2, M4): built and tested 2026-12-19.** The requirement is that "iwinfo must work for all scripts and openmanetd that relies on it." Everything here is Verified in the v25.12.7 test tree for bcm2711 (aarch64) unless marked otherwise.
+
+*Who uses it.*
+
+| How | Callers | Needs |
+| --- | --- | --- |
+| `iwinfo nl80211 phyname path=<path>` | netifd-morse `lib/wifi/morse.sh:60`, `lib/netifd/wireless/morse.sh:714` and `:1441`; bsp-bcm271x `94_openmanet_setup_wifi:26`; morse-bundle `mm_dumps.sh:81` | C CLI |
+| `iwinfo nl80211 path <phy>` | netifd-morse `lib/wifi/morse.sh:38` | C CLI |
+| `iwinfo dot11ah phyname path=<path>` | meshvisualizer:37 | C CLI with Morse's `dot11ah` backend |
+| `iwinfo <dev> assoclist`, `iwinfo <dev> info` | ht-service `checkstatus` 105, 147, 183, 207, 211 and 252; `mm_dumps.sh:223` | CLI with S1G |
+| `iwinfo` (no arguments) | openmanetd `internal/frontend/handlers.go:480`, which reads the `ESSID:`, `Mode:` and `Channel:` lines | CLI with S1G |
+| ubus `iwinfo` (rpcd-mod-iwinfo) | openmanetd `internal/iwinfo/iwinfo.go:222` and `244` (`devices`, `info`); morse-wireless-defaults and morse-client-config (`countrylist`); morselinkeval `collect.uc` (`assoclist`); LuCI `network.js`, `widgets.js`, `channel_analysis.js`, `morseui.js` and `rangetest.js` | libiwinfo with S1G |
+| libiwinfo directly | rpcd-mod-luci (`dlopen`), luci-bwc (luci-mod-status), collectd-mod-iwinfo, libiwinfo-lua (luci-app-morseconfig, luci-mod-network) | libiwinfo with S1G |
+
+*What changes.*
+1. **An iwinfo override in the openmanet feed.** It uses 25.12's iwinfo Makefile and source (`fddb8642`), with these changes:
+   - `010-morse-s1g.patch`: the merge of MorseMicro/iwinfo `20baf99c` into `fddb8642` (19 files, +2,816/−315 lines).
+   - 1.9's `100-multi_radio.patch` instead of 25.12's. It is the same change, but it keeps Morse's hostapd config path `/var/run/hostapd-%s-%s.conf`; 25.12's version fails 1 of its 4 `iwinfo_nl80211.c` hunks on the merged source.
+   - `IWINFO_ABI_VERSION` goes from `20230701` to `20261219`. Morse changes `struct iwinfo_ops`, so this library must not satisfy packages built against stock libiwinfo. Morse's fork did the same with `20250326`.
+   - The `iwinfo` package installs `/usr/bin/iwinfo` and selects libiwinfo whatever `WIFI_SCRIPTS_UCODE` is.
+   - `PKG_RELEASE` goes from 1 to 2.
+   - `openmanet_setup.sh` line 228 changes from `feeds install -f -p morse iwinfo` to `-p openmanet`. A feed can override a core package only with `-f` (`scripts/feeds`: "use -f to force"). The morse feed has no iwinfo (checked at `fc332b0` and at `main`), so the line does nothing today; 1.9 builds MorseMicro/iwinfo from the core Makefile instead.
+2. **wifi-scripts (core edit).** After copying `files-ucode`, the Makefile deletes `usr/bin/iwinfo` and `usr/share/ucode/iwinfo.uc`, and `PKG_RELEASE` goes from 2 to 3.
+   - APK refuses two packages that own the same file, and only `/usr/bin/iwinfo` imports `iwinfo.uc`.
+   - A feed copy of wifi-scripts would be 34 files and 12,059 lines to keep in step (D-M6).
+3. **Keep `c57d48f`** (`+iwinfo` in netifd-morse). It is what makes `iwinfo=y` on every board.
+
+*The merge.*
+- MorseMicro/iwinfo has 43 commits on top of upstream `b94f066e` (2024-10-20), and upstream has 26 more up to `fddb8642`.
+- One merge of `20baf99c` gave 7 conflict blocks in 4 files: `devices.txt` (1), `include/iwinfo.h` (1), `iwinfo_cli.c` (3) and `iwinfo_nl80211.c` (2).
+  - *Kept from both sides:* `devices.txt` and `iwinfo.h`, so the HE, EHT and S1G channel info all survive.
+  - *Taken from upstream:* the 6 GHz width formatting, and the hostapd frequency fallback with its op-class argument.
+  - *Kept in the scan parser:* upstream's extension-element case alongside Morse's RSNXE and S1G cases.
+
+*Two Morse bugs, fixed in the merge.* 1.9 ships both.
+- **Scan parser:** the RSNXE case (`case 244`) falls through into the S1G operation case (`case 232`). The merge adds a `break`. Evidence: 1.9's source tarball, `iwinfo_nl80211.c` lines 2766-2774.
+- **Frequency fallback:** the hostapd fallback computes `MHZ_TO_KHZ(nl80211_channel2freq(...))`, but `nl80211_channel2freq` already returns kHz in both trees. When iwinfo falls back to hostapd's config, the frequency comes out 1000 times too large. The merge takes upstream's call.
+
+*Results.*
+- **Builds:** libiwinfo, libiwinfo-lua, iwinfo, rpcd with rpcd-mod-iwinfo, rpcd-mod-luci, luci-mod-status (luci-bwc), collectd-mod-iwinfo and wifi-scripts all build with exit 0. None of the logs has an implicit-declaration or incompatible-pointer warning.
+- **Library:** it exports `dot11ah_ops` and the S1G helpers, and `devices.txt` has 8 Morse Micro entries, including `USB-MM810x`. rpcd-mod-luci `dlopen`s `/usr/lib/libiwinfo.so*` and looks up 9 symbols; all 9 are exported.
+- **Packages:** `iwinfo` contains `/usr/bin/iwinfo`. wifi-scripts contains neither `iwinfo` nor `iwinfo.uc`. rpcd-mod-iwinfo, luci-mod-status and collectd-mod-iwinfo depend on `libiwinfo20261219`.
+- **Install test:** `apk add` of iwinfo, wifi-scripts, rpcd-mod-iwinfo, libiwinfo-lua, collectd-mod-iwinfo, rpcd-mod-luci and luci-mod-status, with their dependencies (46 packages), into an empty root. No conflict; `/usr/bin/iwinfo` is the aarch64 C binary and belongs to `iwinfo`.
+- **Run test:** the CLI ran under qemu-user (aarch64) against a fake sysfs, with phy0 on an SDIO path:
+
+  | Command | Output |
+  | --- | --- |
+  | `iwinfo` | nothing, exit 0 (no radio) |
+  | `iwinfo nl80211 path phy0` | `platform/soc/fe300000.mmc/mmc_host/mmc1/mmc1:0001/mmc1:0001:1` |
+  | `iwinfo nl80211 phyname path=…`, `iwinfo dot11ah phyname path=…` | `Phy not found`: the phy name comes from the kernel over nl80211, and the test has no radio |
+  | `iwinfo wlan0 assoclist` | `No such wireless device: wlan0` |
+  | `iwinfo bogus phyname path=x` | `No such wireless backend: bogus` |
+
+- **Same code as 1.9:** 1.9's source is MorseMicro `20baf99c` plus 1.9's multi-radio patch. These functions in the merged source are byte-identical to it:
+  - in the CLI: `main`, `lookup_phy`, `lookup_path`, `print_info`, `print_assoclist`, `print_countrylist`, `print_freqlist`, `format_frequency` and `format_channel`;
+  - in libiwinfo: the phy lookup (`nl80211_phy_path_str`, `nl80211_phy_idx_from_path`, `_from_macaddr` and `_from_uci`, `nl80211_phyidx2name`, `nl80211_lookup_phyname`), `nl80211_probe`, `dot11ah_probe`, and the assoclist, noise, channel, mode, htmode, txpower, encryption and countrylist functions.
+
+  Two functions differ: `nl80211_get_frequency` (the kHz fix above) and `nl80211_get_ssid` (upstream's `ssid2` fallback).
+- **Morse detection:** the `dot11ah` backend claims an interface when its driver link contains `/morse_`. mm6108 2.2.2 and mm8108 2.2.3 register `morse_sdio`, `morse_usb` and `morse_spi`. For noise it runs `morse_cli -i <if> stats -u`; `/sbin/morse_cli` comes from `morsecli`, which every board selects.
+- **ubus:** the `iwinfo` ubus object comes from rpcd-mod-iwinfo; wifi-scripts registers none. 1.9 carries no rpcd patches, and 25.12's rpcd `iwinfo.c` differs from 1.9's only by a `tolower` cast, the HE/EHT scan output and the survey call.
+
 **Considered and not recommended: `CONFIG_WIFI_SCRIPTS_UCODE=n`.** Turning it off would put the C `iwinfo` command back, but it isn't a fix:
 - M5, M6, M7 and M9 remain, because `wireless-device.uc` and `mac80211.uc` are in wifi-scripts' always-installed `files/` (Verified).
 - It would move every non-Morse radio onto the shell `mac80211.sh` handler, which is no longer 25.12's default.
-- The M2 sysfs helper works with either setting.
+- M2 restores the C command without changing the wireless stack.
 
 **Not a 25.12 problem, but it affects 1.9.** The 24.10 line (packages `1.9.0-dev`) pairs the 2.2.x drivers with morse-regdb v2.7.0 (feed pin `fc332b01`) and userspace 2.0.0. The regdb and hostapd offer EU/GB 2 MHz ch2/ch6 and the old KR map, which the 2.2.x drivers no longer have (Verified: regdb rows, firmware `feeds.conf.default` pin). This mix has never shipped in a release (1.8.1 was a matched 2.0.x set). A 1.9 release should not ship it untested.
 
 **Decisions needed.**
 - **D-M1:** fix M1 by removing the duplicate BCF install from `mm8108-firmware`.
-- **D-M2:** replace the approved `c57d48f` (`+iwinfo`, an empty package on 25.12) with the M2 sysfs helper.
+- **D-M2:** keep the approved `c57d48f`. With M2 it puts the C `iwinfo` in every image. (Withdrawn: the earlier proposal to replace it with a sysfs helper. The requirement of 2026-12-19 needs the command itself.)
 - **D-M3:** move Morse userspace to mm8108-2.2.3 (M10).
 - **D-M4:** add the EU/GB 2 MHz migration (M11).
-- **D-M5:** rebase MorseMicro/iwinfo onto 25.12's iwinfo (M4).
+- **D-M5:** where the merged iwinfo source lives. The merge itself is now required (M4). Choose one:
+  - **Recommended:** `010-morse-s1g.patch` in the openmanet feed's iwinfo override. This is what was tested, and it needs no new repository.
+  - An OpenMANET fork of iwinfo carrying the merge commit. It needs a new GitHub repository and a push.
+- **D-M6:** where the wifi-scripts change lives. Choose one:
+  - **Recommended:** a 2-line core edit in the firmware tree, against the standing preference for feed overrides.
+  - A feed copy of the whole package (34 files, 12,059 lines), which would have to follow every 25.12 update.
 - 900-0022 and 900-0023 (4.9) are still open.
 
 **Hardware test plan (per chip and bus).**
@@ -473,7 +541,7 @@ That proves the driver builds and runs basic AP, STA and mesh on stock 25.12 mac
 5. AP and STA: association, the first AP is primary (M5), DPP push button.
 6. Setup time from `logread` timestamps is well under 30 s, including a module reload (M6).
 7. USB replug or chip reset: HaLow comes back by itself (M2).
-8. `iwinfo`, `iwinfo wlh0 info`, LuCI wireless status and the Morse LuCI pages show HaLow correctly (M3, M4, M8).
+8. Each `iwinfo` form in the "Who uses it" table, `ubus call iwinfo info`, LuCI wireless status and the Morse LuCI pages show HaLow correctly, with its channel and frequency in the 900 MHz band (M2, M4, M8).
 9. Channels: US 1/2/4/8 MHz with the centre frequency checked; EU with DCS and a smart-manager channel switch; one channel per op class for KR, SG and JP if any users there.
 10. An EU 2 MHz ch2 config upgraded from 1.8.1 or 1.9 is migrated (M11).
 11. Mixed mesh: a 1.8.1 node with a 25.12 node, A-MSDU on and off (the 2.2.x vendor IE changed a bit's meaning; Reported).
@@ -483,5 +551,5 @@ That proves the driver builds and runs basic AP, STA and mesh on stock 25.12 mac
 - Anything on hardware.
 - Driver builds for bcm2710, mt7621, mt76x8 and imx, and any build with the M12 patches.
 - Whether the mm6108 driver also registers a 5 GHz band (only mm8108 was read; the 24.10 OpenMANET edits suggest it does).
-- The behaviour of the ucode `iwinfo` script was read from source, not run.
+- The C `iwinfo` ran only under qemu-user, which tested argument parsing and `nl80211 path` against a fake sysfs. Phy-name lookups, `info` and `assoclist` need a live radio (hardware test 8). Only aarch64 was built.
 - The OpenMANET/luci fork (R9).
