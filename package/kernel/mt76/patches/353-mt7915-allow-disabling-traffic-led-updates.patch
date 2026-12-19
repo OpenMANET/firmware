@@ -1,0 +1,31 @@
+Subject: [PATCH] wifi: mt76: mt7915: allow disabling traffic LED updates
+
+Allow isolating LED-related PCIe accesses on boards without connected
+traffic LEDs. Skip blink and brightness register updates by default
+without changing the LED mux or other radio settings. Set the load-time
+parameter disable_traffic_led=0 to restore traffic LED updates.
+
+--- a/mt7915/init.c
++++ b/mt7915/init.c
+@@ -229,6 +229,11 @@
+ 	return PTR_ERR_OR_ZERO(hwmon);
+ }
+ 
++static bool disable_traffic_led = true;
++module_param(disable_traffic_led, bool, 0444);
++MODULE_PARM_DESC(disable_traffic_led,
++		 "Skip MT7915 traffic LED register updates on both bands");
++
+ static void mt7915_led_set_config(struct led_classdev *led_cdev,
+ 				  u8 delay_on, u8 delay_off)
+ {
+@@ -236,6 +241,9 @@
+ 	struct mt76_phy *mphy;
+ 	u32 val;
+ 
++	if (disable_traffic_led)
++		return;
++
+ 	mphy = container_of(led_cdev, struct mt76_phy, leds.cdev);
+ 	dev = container_of(mphy->dev, struct mt7915_dev, mt76);
+ 
