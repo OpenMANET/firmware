@@ -1,6 +1,6 @@
 # OpenMANET 1.10: Migration from OpenWrt 24.10 to 25.12
 
-**Status:** Draft 1. Research items R1, R2, R3, R4, R8 and R10 are done (section 4); R5, R6, R7, R9, R11 and R12 are still open. No port work has started.
+**Status:** Draft 1. Research items R1, R2, R3, R4, R8 and R10 are done (section 4); R5, R6, R7, R9, R11 and R12 are still open. The OpenMANET/packages fixes from 4.8 are approved and committed locally (section 1); no other port work has started.
 **Date:** 2026-12-19
 **Branches (local only, not pushed):**
 
@@ -30,6 +30,7 @@
 | Commit structure | One commit importing stock v25.12.7, then one commit per OpenMANET customization area. |
 | Disk | Allowed to delete `build_dir` and `staging_dir` in `/home/corey/firmware`; keep `dl/`. |
 | Git | Everything stays local until review. Ask before any push or PR. |
+| OpenMANET/packages fixes (4.8) | Approved 2026-12-19. Committed on packages `1.10.0-dev`, local only: `b9699bf` adds `+rpcd` to openmanet-morse-stack and both themes; `c57d48f` adds `+iwinfo` to netifd-morse; `47aa727` changes luci-app-rangetest to `+uhttpd +uclient-fetch`. |
 
 ---
 
@@ -291,7 +292,7 @@ Two caveats about the method:
 - **Fix (verified on all six boards):** add `+rpcd` to OpenMANET's `luci-theme-morseargon`, `luci-theme-openmanetargon` and `openmanet-morse-stack`. That turns the inherited `depends on` into `select` (package-metadata.pl keeps a `select` over a later `depends on`), and it matches what morse-feed's own `luci-theme-morseargon` already does (`+morse-mode +rpcd`).
 - **Result of the fix:**
   - The three packages return on every board.
-  - The bcm27xx boards also regain `luci-i18n-morseui-ja`; the other four regain the Lua LuCI runtime the theme needs.
+  - ekh-bcm2711 and ekh-bcm2710, the two boards that enable Japanese (`boards/common_extras/languages_diffconfig`), also regain `luci-i18n-morseui-ja`, as on 24.10. ekh-bcm2710, halowlink2, ht-hd01-v2 and venice regain the Lua LuCI runtime the theme needs.
   - The same package set comes from patching morse-mode itself, but this way touches only OpenMANET/packages.
 - **Second, latent loop:** OpenMANET's `luci-app-rangetest` sits in a loop through `iptasn`, `mwan3` and `wget-ssl`. No board enables it, so images are unaffected, but `CONFIG_PACKAGE_luci-app-rangetest=y` won't stick on 25.12. Changing its `uhttpd uclient-fetch` dependencies to `+uhttpd +uclient-fetch` removes the loop (verified).
 - The six loops that remain are upstream self-references in packages no board uses: dnsdist, dnsdist-full, snort3, knot-resolver, openappid and luci-app-weechat.
@@ -300,6 +301,12 @@ Two caveats about the method:
 - **Why it drops:** 24.10's `kmod-cfg80211` pulled in `iwinfo` unconditionally. 25.12 does so only when `!WIFI_SCRIPTS_UCODE` (`package/kernel/mac80211/Makefile`, line 104), and `WIFI_SCRIPTS_UCODE=y` on every board. So `iwinfo` falls from `y` to `m`; the board configs only ask for `m`.
 - **Who needs it:** OpenMANET's netifd-morse, which is in every image, calls the command to find the Morse phy: `lib/netifd/wireless/morse.sh` lines 714 and 1441 and `lib/wifi/morse.sh` lines 38 and 60. bsp-bcm271x's `94_openmanet_setup_wifi`, ht-service and morse-bundle's `mm_dumps.sh` call it too. None of them declares the dependency.
 - **Fix (verified):** add `+iwinfo` to netifd-morse's `DEPENDS`. That makes `iwinfo=y` on all six boards and changes nothing else.
+
+**Fixes 1 and 2 are committed** (approved 2026-12-19) on OpenMANET/packages `1.10.0-dev`, local only: `b9699bf`, `c57d48f` and `47aa727`.
+- *Check:* six-board `make defconfig` with the packages branch before (`e387cea`) and after (`47aa727`), each after deleting the test tree's `tmp/` so every Makefile is rescanned.
+- *Result on every board:* Kconfig loops 7 → 6 (the rpcd loop is gone); `iwinfo` m → y; `luci-lib-morseui`, `luci-app-ekhwizards` and `luci-theme-openmanetargon` n → y.
+- *Also:* on ekh-bcm2710, halowlink2, ht-hd01-v2 and venice, `luci-lua-runtime`, `luci-lib-base`, `luci-lib-ip`, `luci-lib-jsonc`, `luci-lib-nixio`, `liblucihttp-lua` and `libubus-lua` n → y and `ucode-mod-lua` m → y. `luci-i18n-morseui-ja` becomes y on the two ekh boards. Nothing else changes.
+- *rangetest:* with `CONFIG_PACKAGE_luci-app-rangetest=y` added to ekh-bcm2711, it stays `y`, selects uhttpd and uclient-fetch, and no loop through iptasn is reported.
 
 **3. Requested items lost only on 25.12.**
 
