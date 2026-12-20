@@ -72,7 +72,7 @@ Each finding lists how it was checked.
 | Item | 1.10.0-dev today | v25.12.7 | Where checked |
 |---|---|---|---|
 | Kernel (bcm27xx, ramips, imx) | 6.6.138 | 6.12 | `target/linux/{bcm27xx,ramips,imx}/Makefile` `KERNEL_PATCHVER` |
-| mac80211 backports | 6.12.61 (+34 fork patches) | 6.18.67 | `package/kernel/mac80211/Makefile` `PKG_VERSION` |
+| mac80211 backports | 6.12.61 (+35 fork patches) | 6.18.67 | `package/kernel/mac80211/Makefile` `PKG_VERSION` |
 | Package manager | OPKG (`USE_APK` depends on `BROKEN`) | APK, `USE_APK` default `y` | `config/Config-build.in` |
 | Default feeds | packages, luci, routing, telephony | adds **video** | `feeds.conf.default` |
 
@@ -85,8 +85,8 @@ Each finding lists how it was checked.
 
 | Area | Added or modified |
 |---|---|
-| `package/kernel/mac80211/patches` | 34 added |
-| `package/kernel/mt76/patches` | 8 added |
+| `package/kernel/mac80211/patches` | 35 added |
+| `package/kernel/mt76/patches` | 10 added |
 | `package/network/services/hostapd` | 13 patches added, plus edits to the Makefile, Config.in, `hostapd.uc` and the ubus sources |
 | `package/network/config/netifd` | 4 patches, plus edits to `init.d/network` |
 | `package/network/config/wifi-scripts` | 5 files modified (`hostapd.sh`, `netifd-wireless.sh`, `mac80211.sh`, `mac80211.uc`, `wifi-detect.uc`) |
@@ -96,7 +96,7 @@ Each finding lists how it was checked.
 | `target/linux/generic` | hack-6.6 and pending-6.6 edits |
 | Kernel module packages | `pwm.mk` added; `i2c.mk`, `leds.mk`, `video.mk` modified |
 | Other packages | `rpi-firmware-nonfree` added; uhttpd, iw and iwinfo patches |
-| Build system | `include/feeds.mk`, `include/version.mk`, `rules.mk` (ccache compiler check), `scripts/feeds`, `scripts/ext-tools.sh`, `scripts/patch-kernel.sh` (check for reject files) |
+| Build system | `include/feeds.mk`, `include/version.mk`. The diff also lists `rules.mk`, `scripts/feeds`, `scripts/ext-tools.sh` and `scripts/patch-kernel.sh`, but those are later upstream 24.10 commits, not OpenMANET changes (upstream drift, 4.1; rechecked 2026-12-20) |
 | OpenMANET-only | `boards/`, `patches/<board>/`, `scripts/openmanet_setup.sh`, `.github/workflows/` |
 
 ### 2.4 Custom repo setup (needs a full rework for APK)
@@ -192,7 +192,7 @@ Most OpenMANET wireless patches carry over. The real porting work is 6 mac80211 
 | iwinfo (`fddb8642`) | Fork builds MorseMicro/iwinfo `20baf99c` (ABI 20250326) | Makefile (2 hunks) and `100-multi_radio.patch` (5) conflict | Carry as an openmanet feed override: 25.12's source plus one merged Morse patch, C CLI always installed (4.10 M2 and M4, built and tested). The morse feed has no iwinfo, so `feeds install -f -p morse iwinfo` in `openmanet_setup.sh` does nothing; point it at the openmanet feed |
 | uhttpd (`93b05e0b`) | custom-headers patch + config/init | Config and init clean; patch conflicts (2 hunks); upstream has only json_script add-header | Port the patch |
 
-All of these are core OpenWrt packages. OpenMANET's standing preference is to override them from the openmanet feed rather than patch the firmware tree; whether to move them there is an open decision.
+All of these are core OpenWrt packages. OpenMANET's standing preference is to override them from the openmanet feed rather than patch the firmware tree; whether to move them there was left open. The port (2026-12-20) follows the Action column: it carries them in the firmware tree, as 1.9 does, and only iwinfo moves to the openmanet feed (D-M5). Moving others to the feed later is still possible.
 
 **hostapd port details (checked 2026-12-19).** Every OpenMANET hostapd change was checked against v25.12.7. Fixed tree and diffs: `/home/corey/openmanet-1.10-artifacts/hostapd/` (`h2512b-tree.bundle`, the `ported-*.diff` files, the drafts and the apply logs).
 - **DPP is now compiled.** 25.12's wpad full variants add `CONFIG_DPP=y CONFIG_DPP2=y` (OpenSSL and mbedtls; 24.10 had neither). So `wpad-openssl` compiles DPP even though `DPP_SUPPORT` is unset, and "dormant" no longer holds for the DPP patches. 900-0001, 0002, 0003 and 0007 also have no `CONFIG_IEEE80211AH` guard, so their `freq_offset` code is in every wpad.
@@ -1302,3 +1302,6 @@ The whole plan was approved on 2026-12-20, and the port started the same day. Ea
 |---|---|---|
 | 1 | D-K1: make the production APK key on openmanet-build | Done 2026-12-20. ECDSA P-256 key in `~/.openmanet-keys/apk/` (private key mode 600, never printed). Public key `openmanet-packages.pem`, SHA-256 fingerprint `bc1071e5de5b5312`. **Open for the user:** load it with `gh secret set APK_SIGNING_KEY -R OpenMANET/firmware < ~/.openmanet-keys/apk/openmanet-apk-private-key.pem`, and keep an offline copy. |
 | 2 | Import stock v25.12.7 | Done 2026-12-20, commit `1c6e7912`. Every file has the same mode and blob as the tag (10,480 files; tag object `518da412`, commit `9b2171e9`, checked against git.openwrt.org). The plan document is the only other file. |
+| 3 | OpenMANET project files | Done 2026-12-20, commit `85f43813`. `LICENSE`, `docs/mt7915-mesh-er-su.md` and the 4 `scripts/tests` files are byte-identical to 1.9. The banner is hand-ported (OpenMANET's artwork, 25.12's version line). `README.md` is 1.9's, except that its software list now names 25.12.7, Linux 6.12.122, Wi-Fi drivers from 6.18.67 and Morse drivers 2.2.x. `include/version.mk` and `include/feeds.mk` are not carried (only a dormant OPKG hook). |
+| 4 | mac80211 | Done 2026-12-20, commit `75fe0341`. 20 patches: the 14 carried and the 6 ported in 4.2, byte-identical to the series that applied with 0 failures and compiled with 0 warnings. `PKG_RELEASE` 1 to 2. |
+| 5 | mt76 | Done 2026-12-20, commit `139e1112`. All 10 patches carried: Morse's mt7603 patches 0010–0017 (byte-identical to MorseMicro `mm/v24.10.8`) and OpenMANET's 351 and 352. 0010 is refreshed: mt76 replaced `mt7603_sta_assoc()` with `mt7603_sta_event()`, and the refreshed patch gives the same function that 1.9 built with fuzz. All 108 patches apply with no fuzz. The kmod-mt7915e install hook is kept; `PKG_RELEASE` 4 to 5. |
