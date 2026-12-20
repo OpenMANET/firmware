@@ -42,11 +42,52 @@ function reset_config(phy, radio) {
 	system(`ucode /usr/share/hostap/wdev.uc ${name} set_config '{}'`);
 }
 
-function get_channel_frequency(band, channel) {
+/*
+ * OpenMANET / Morse Micro HaLow: the s1g band (iw "Band 5") has fractional
+ * MHz frequencies. Same command and result as OpenMANET 1.9's shell
+ * get_freq(): the channel's frequency, a space, and the band's first
+ * enabled frequency.
+ */
+const s1g_freq_awk = `
+$1 ~ /Band/ {
+	band_match = band == $2
+}
+
+band_match && $3 == "MHz" {
+	if (band == "5:" && first_enabled_freq == "" && $5 != "(disabled)") {
+		first_enabled_freq = $2
+	}
+	if ($4 == channel) {
+		freq = $2
+	}
+}
+
+END {
+	if (band == "5:")
+		print freq, first_enabled_freq
+	else
+		print int(freq)
+}
+`;
+
+function get_s1g_frequency(phy, channel) {
+	let p = fs.popen(`iw "${phy}" info | awk -v band="5:" -v channel="[${channel}]" '${s1g_freq_awk}'`, 'r');
+	if (!p)
+		return null;
+
+	let freq = p.read('all');
+	p.close();
+
+	return rtrim(freq, '\n');
+}
+
+function get_channel_frequency(band, channel, phy) {
 	if (channel < 1)
 		return null;
 
 	switch (band) {
+	case 's1g':
+		return get_s1g_frequency(phy, channel);
 	case '2g':
 		if (channel == 14)
 			return 2484;
@@ -68,7 +109,7 @@ function setup_phy(phy, config, data) {
 	if (config.channel == "auto")
 		config.channel = 0;
 	config.channel = +config.channel;
-	config.frequency = get_channel_frequency(config.band, config.channel);
+	config.frequency = get_channel_frequency(config.band, config.channel, phy);
 
 	if (config.country) {
 		log(`Setting country code to ${config.country}`);

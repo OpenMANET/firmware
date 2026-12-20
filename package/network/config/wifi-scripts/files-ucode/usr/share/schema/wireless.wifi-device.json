@@ -48,7 +48,8 @@
 				"2g",
 				"5g",
 				"6g",
-				"60g"
+				"60g",
+				"s1g"
 			]
 		},
 		"basic_rate": {
@@ -635,6 +636,10 @@
 			"description": "Supports receiving LDPC coded pkts",
 			"type": "boolean",
 			"default": true
+		},
+		"s1g_oper_chwidth": {
+			"description": "OpenMANET: S1G (HaLow) operating channel width index for the s1g band: 0 = 1 MHz, 1 = 2 MHz, 2 = 4 MHz, 3 = 8 MHz, 4 = 16 MHz. Sets op_class (68 + index) and s1g_oper_centr_freq_idx",
+			"type": "number"
 		},
 		"scan_list": {
 			"description": "List of frequencies (in MHz) to scan when looking for networks in client mode",

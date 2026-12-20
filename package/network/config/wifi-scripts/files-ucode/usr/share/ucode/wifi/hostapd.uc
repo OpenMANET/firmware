@@ -32,7 +32,7 @@ function set_device_defaults(config) {
 	/* validate band */
 	if (config.band == '2g')
 		config.hw_mode = 'g';
-	else if (config.band in [ '5g', '6g' ])
+	else if (config.band in [ '5g', '6g', 's1g' ])
 		config.hw_mode = 'a';
 	else if (config.band == '60g')
 		config.hw_mode = 'ad';
@@ -472,6 +472,40 @@ function device_htmode_append(config) {
 	append_vars(config, [ 'tx_queue_data2_burst', 'stationary_ap' ]);
 }
 
+/*
+ * OpenMANET / Morse Micro HaLow: S1G base configuration for the s1g band,
+ * ported from OpenMANET 1.9's shell mac80211_hostapd_setup_base(). The
+ * results equal the shell's, including for an unset s1g_oper_chwidth: the
+ * shell's [ "" -le 1 ] test is false (start channel 5, no op_class), while
+ * $(( 1 << s1g_oper_chwidth )) counts the unset option as 0 (1 MHz).
+ */
+function device_s1g_append(config) {
+	if (config.band != 's1g')
+		return;
+
+	append('ieee80211ah', 1);
+
+	let chwidth = config.s1g_oper_chwidth;
+	let channel = config.channel;
+
+	let start_channel = (chwidth != null && chwidth <= 1) ? 1 : 5;
+	let op_class = (chwidth != null && chwidth >= 0 && chwidth <= 4) ? 68 + chwidth : null;
+	let width_mhz = 1 << (chwidth ?? 0);
+
+	let centr_freq_idx;
+	if (channel >= 1 && channel <= 51 && channel % 2 == 1 && channel >= start_channel)
+		centr_freq_idx = start_channel + (width_mhz - 1) +
+			2 * width_mhz * ((channel - start_channel) / (2 * width_mhz));
+
+	/* 2 MHz operating channel index used to calculate s1g_pri_loc */
+	let centr_freq_idx_2mhz = 2 + 4 * ((channel - 1) / 4);
+	append('s1g_pri_loc', channel > centr_freq_idx_2mhz ? 1 : 0);
+
+	if (centr_freq_idx != null && centr_freq_idx <= 51)
+		append('s1g_oper_centr_freq_idx', centr_freq_idx);
+	append('op_class', op_class);
+}
+
 function device_extended_features(data, flag) {
 	return !!(data[flag / 8] | (1 << (flag % 8)));
 }
@@ -481,6 +515,9 @@ function device_capabilities(config) {
 
 	phy = wiphy_info(phy);
 	let band = wiphy_band(phy, config.band);
+	/* OpenMANET: the s1g band has no entry in wiphy_band(); no HT/VHT/HE capabilities */
+	if (config.band == 's1g')
+		band ??= {};
 
 	phy_capabilities.ht_capa = band.ht_capa ?? 0;
 	phy_capabilities.vht_capa = band.vht_capa ?? 0;
@@ -551,6 +588,8 @@ function generate(config) {
 		append(require_mode[config.require_mode], 1);
 	}
 	device_htmode_append(config);
+
+	device_s1g_append(config);
 
 	if (config.ieee80211ax || config.ieee80211be)
 		append_vars(config, [ 'mbssid' ]);

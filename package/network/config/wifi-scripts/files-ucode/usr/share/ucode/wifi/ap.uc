@@ -534,6 +534,12 @@ function iface_interworking(config) {
 	]);
 }
 
+let has_dpp2;
+function hostapd_has_dpp2() {
+	has_dpp2 ??= (system('/usr/sbin/hostapd -vdpp2') == 0);
+	return has_dpp2;
+}
+
 export function generate(interface, data, config, vlans, stas, phy_features) {
 	config.ctrl_interface = '/var/run/hostapd';
 
@@ -607,6 +613,10 @@ export function generate(interface, data, config, vlans, stas, phy_features) {
 	if (config.rsn_override_omit_rsnxe) {
 		append_vars(config, ['rsn_override_omit_rsnxe']);
 	}
+
+	/* OpenMANET: DPP Configurator Connectivity when hostapd supports DPP2 (1.9 hostapd.sh) */
+	if (config.dpp_configurator_connectivity && hostapd_has_dpp2())
+		append('dpp_configurator_connectivity', 1);
 
 	/* raw options */
 	for (let raw in config.hostapd_bss_options)

@@ -293,6 +293,10 @@ export function generate(config_list, data, interface) {
 
 	append_vars(interface.config, [ 'country', 'beacon_int', 'freq_list' ]);
 
+	/* OpenMANET / Morse Micro HaLow: s1g uses SAE hash-to-element (1.9 hostapd.sh) */
+	if (data.config.band == 's1g')
+		append('sae_pwe', 1);
+
 	setup_sta(data.config, interface.config);
 
 	let file_name = `/var/run/wpa-supplicant-${interface.config.ifname}.conf`;
