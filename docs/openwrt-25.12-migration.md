@@ -1,6 +1,6 @@
 # OpenMANET 1.10: Migration from OpenWrt 24.10 to 25.12
 
-**Status:** Draft 1. Research items R1, R2, R3, R4, R8 and R10 are done (section 4). R13 (Morse Micro) is done except for the hardware tests (4.10), and its userspace build check (U) is folded in. On 2026-12-19 a patch policy became a requirement (section 1). All patches were checked against it on 2026-12-19: Morse hostap (4.10), mac80211 (4.2, 4.9, M12) and the core hostapd and wifi-scripts edits (4.2, M17). Every OpenMANET patch is now ported, carried, or shown to be already upstream; only dead code and non-working parts are dropped, each named and confirmed on 2026-12-20. D-M1's calibration condition holds on all six boards (4.10), and that check found a new boot-order risk (M18), whose fix was approved on 2026-12-20 (D-M7). R7 (sysupgrade from 1.9.x) is done except for its hardware tests (4.11): it lists 16 findings (S1–S16), and its 8 decisions (D-S1 to D-S8) were approved on 2026-12-20. R5 (APK repository setup on the device) is done (4.12); its 4 decisions (D-A1 to D-A4) wait for approval. R6, R9, R11 and R12 are still open. The OpenMANET/packages fixes from 4.8 are approved and committed locally (section 1). On 2026-12-19 a working `iwinfo` command became a requirement: 4.10 now restores the C `iwinfo` with Morse's S1G support, built and tested in the 25.12 test tree, and `39b6e32` is needed for it. No other port work has started.
+**Status:** Draft 1. Research items R1, R2, R3, R4, R8 and R10 are done (section 4). R13 (Morse Micro) is done except for the hardware tests (4.10), and its userspace build check (U) is folded in. On 2026-12-19 a patch policy became a requirement (section 1). All patches were checked against it on 2026-12-19: Morse hostap (4.10), mac80211 (4.2, 4.9, M12) and the core hostapd and wifi-scripts edits (4.2, M17). Every OpenMANET patch is now ported, carried, or shown to be already upstream; only dead code and non-working parts are dropped, each named and confirmed on 2026-12-20. D-M1's calibration condition holds on all six boards (4.10), and that check found a new boot-order risk (M18), whose fix was approved on 2026-12-20 (D-M7). R7 (sysupgrade from 1.9.x) is done except for its hardware tests (4.11): it lists 16 findings (S1–S16), and its 8 decisions (D-S1 to D-S8) were approved on 2026-12-20. R5 (APK repository setup on the device) is done (4.12); its 4 decisions (D-A1 to D-A4) wait for approval. R6 (APK signing key and CI signing) is done (4.13); its 5 decisions (D-K1 to D-K5) wait for approval. R9, R11 and R12 are still open. The OpenMANET/packages fixes from 4.8 are approved and committed locally (section 1). On 2026-12-19 a working `iwinfo` command became a requirement: 4.10 now restores the C `iwinfo` with Morse's S1G support, built and tested in the 25.12 test tree, and `39b6e32` is needed for it. No other port work has started.
 **Date:** 2026-12-19
 **Branches (local only, not pushed):**
 
@@ -19,7 +19,7 @@
 | Deliverable | Plan first. After approval, port and build. |
 | Upstream base | OpenWrt tag `v25.12.7`. Feeds pinned to the commits in v25.12.7's `feeds.conf.default`. |
 | Package manager | Move to **APK** (the upstream default). |
-| APK signing key | Generate the production ECDSA key pair on openmanet-build. Never print the private key. The user loads it into GitHub secrets. |
+| APK signing key | Generate the production ECDSA key pair on openmanet-build. Never print the private key. The user loads it into GitHub secrets. How: 4.13 (D-K1). |
 | Version strings | `CONFIG_VERSION_NUMBER="25.12"`, `CONFIG_VERSION_CODE="1.10.0"`. Packages publish under `packages-repo/25.12/`. |
 | Morse feed | Move the pin from `fc332b0` to `main`. |
 | mac80211 (6.12.61 → 6.18.67) | Research first, then recommend. |
@@ -98,7 +98,7 @@ Each finding lists how it was checked.
   - `uci-defaults/15_openmanet_custom_feeds` writes `/etc/opkg/customfeeds.conf` with `src/gz` lines pointing at
     `https://openmanet.github.io/packages-repo/${DISTRIB_RELEASE}/packages/${DISTRIB_ARCH}/openmanet` and `.../targets/${DISTRIB_TARGET}/packages`.
   - `init.d/openmanet-opkg-key` installs the usign public key `/etc/opkg/keys/a0e0dd4a324a953d` on every boot.
-- **In CI** (`.github/workflows/build-firmware.yml`, `build-release.yml`): package indexes are signed with usign (`USIGN_PRIVATE_KEY` / `USIGN_PUBLIC_KEY` secrets) and published to `OpenMANET/packages-repo` under the hard-coded path `24.10/`.
+- **In CI** (`.github/workflows/build-firmware.yml`, `build-release.yml`): package indexes are signed with usign (`USIGN_PRIVATE_KEY` / `USIGN_PUBLIC_KEY` secrets) and published to `OpenMANET/packages-repo` under the hard-coded path `24.10/`. R6 replaces the usign signing with APK signing (4.13).
 - **In the build system** (`include/feeds.mk`, `include/version.mk`): the fork adds a custom repo URL (`%p`, `CONFIG_VERSION_REPO_CUSTOM`, `CONFIG_FEEDS_WITH_CUSTOM_REPO`) to the **OPKG** feed generator only. No Kconfig option defines either setting anywhere in the tree, so this code can't currently be turned on.
 - In v25.12.7, `include/feeds.mk` has a separate `FeedSourcesAppendAPK` that writes `.../packages.adb` URLs. The fork's custom-repo hook would have to be re-added there if it's kept. **R5's design (4.12):** the feed script writes APK lines into `customfeeds.list`, bsp-common ships the APK public key, and `luci-app-package-manager` replaces `luci-app-opkg`.
 
@@ -144,7 +144,7 @@ Each finding lists how it was checked.
 | R3 | Do the Morse 2.2.2/2.2.3 drivers (and morse-feed `main`) build against kernel 6.12 and mac80211 6.18.67? | Inspect the driver sources' kernel-version checks, then a test build. This decides the mac80211 recommendation. Because the morse feed is being bumped, also confirm that mm6108-driver's hard-coded `MORSE_MAKEDEFS` still has `CONFIG_MORSE_SPI=y`, and whether the Seeed WM1302 `gpio-line-names` patch (991-0005) needs rebasing. |
 | R4 | Does APK accept the package versions used in the OpenMANET, morse and gateworks feeds (for example `1.16.4-gateworks`, `mm8108-2.0.0`)? | The check isn't in `include/package*.mk`; it's in `apk mkpkg`. Test with the host apk built from v25.12.7 (done, 4.6). |
 | R5 | APK repo setup on the device: `/etc/apk/repositories.d/` config, `/etc/apk/keys/` key, replacing `15_openmanet_custom_feeds` and `openmanet-opkg-key`. | Read the 25.12 base-files and apk packaging; design the replacements (done, 4.12). |
-| R6 | APK signing key generation and the CI changes (index generation and signing, `packages-repo/25.12/` layout, secrets). | Read 25.12's key-build handling and apk index generation. |
+| R6 | APK signing key generation and the CI changes (index generation and signing, `packages-repo/25.12/` layout, secrets). | Read 25.12's key-build handling and apk index generation (done, 4.13). |
 | R7 | Sysupgrade from 1.9.x (OPKG, kernel 6.6) to 1.10 (APK, kernel 6.12) keeping config, on every board. | Read 25.12's sysupgrade and keep.d handling, upstream 25.12 upgrade notes, and the image formats per board. |
 | R8 | Which packages selected in `boards/*_diffconfig` are missing, renamed or moved (for example to the `video` feed) in 25.12? | Resolve each selected symbol against the v25.12.7 feeds. |
 | R9 | Rebuilding OpenMANET/luci on luci `openwrt-25.12` (commit `4574ce50` from v25.12.7). | Diff OpenMANET/luci against upstream luci 24.10 to get the change set to re-apply. |
@@ -155,7 +155,7 @@ Each finding lists how it was checked.
 
 ## 4. Research results
 
-R1, R2, R3, R4, R8 and R10 are complete. R13 is complete apart from its hardware tests (4.10); its userspace build check is folded in. R7 is complete apart from its hardware tests (4.11). R5 is complete (4.12). R6, R9, R11 and R12 are still open. Every result below was checked against the v25.12.7 tree, a test application of the patch, or a test build, and the evidence is recorded with it.
+R1, R2, R3, R4, R8 and R10 are complete. R13 is complete apart from its hardware tests (4.10); its userspace build check is folded in. R7 is complete apart from its hardware tests (4.11). R5 is complete (4.12). R6 is complete (4.13). R9, R11 and R12 are still open. Every result below was checked against the v25.12.7 tree, a test application of the patch, or a test build, and the evidence is recorded with it.
 
 ### 4.1 R1: OpenMANET changes versus upstream drift
 
@@ -807,14 +807,14 @@ The question: how a 1.10 device finds and trusts OpenMANET's package repository 
 - **The LuCI Software page needs a new package name.** 25.12's LuCI has no `luci-app-opkg`; `luci-app-package-manager` replaces it (A3).
 - **The opkg files restored from a 1.9 backup are harmless** (A4, which closes S16).
 - **A risk 1.9 already has:** upstream's feeds follow the live release branch, so an upgrade can swap a package OpenMANET patches for upstream's build (A5). On 1.9 this applies to uhttpd today.
-- **It needs the production key from R6.** Its public half goes into bsp-common.
+- **It needs the production key from R6 (4.13).** Its public half goes into bsp-common.
 
 **How 25.12 sets up APK on a device.**
 - **Repository lists.** apk reads `/etc/apk/repositories` and every `*.list` file in `/etc/apk/repositories.d/` and `/lib/apk/repositories.d/`. It skips files with other endings (apk `database.c` 1428–1433, 2153–2161). Each line is the URL of a `packages.adb` index, and may start with a `@tag`.
 - **`distfeeds.list`.** base-files writes it at build time (Makefile 252–255; `FeedSourcesAppendAPK`, `include/feeds.mk` 49–60). It holds the target line `%U/targets/%S/packages/packages.adb`, then `base`, then one line per enabled feed. `%U` is `CONFIG_VERSION_REPO`, by default `https://downloads.openwrt.org/releases/25.12.7` (`include/version.mk` 35–36). As on 1.9, the `openmanet`, `morse` and `gateworks` lines point at directories that upstream doesn't have.
 - **`customfeeds.list`.** The apk package ships it as its only conffile (apk Makefile 74–76, 88). LuCI's Software page shows and edits only `customfeeds.list`, `distfeeds.list` and `/etc/apk/repositories` (`package-manager.js` 898–921; ACL lines 11–13 and 29–31).
 - **Keys.** apk loads every file in `/etc/apk/keys/` and `/lib/apk/keys/` (`context.c` 151–167). It matches an index signature by the key's fingerprint (a SHA-512 of the public key), not by file name (`crypto_mbedtls.c` 191–208, `adb.c` 1373). base-files copies the build's `public-key.pem` there unless `CONFIG_BUILDBOT` is set (Makefile 123–129). OpenMANET doesn't set it.
-- **Signing.** The build signs packages and indexes with `private-key.pem` in the build root. If there is none, it makes a throwaway ECDSA P-256 pair (`rules.mk` 296–297; `package/Makefile` 62–80 and 128–143). OpenWrt's own `openwrt-25.12.pem` has the same format: P-256, plain PEM. Signature checking stays on, because `CONFIG_SIGNED_PACKAGES` and `CONFIG_SIGNATURE_CHECK` default to y (`config/Config-build.in` 59–65).
+- **Signing.** The build signs the package indexes with `private-key.pem` in the build root. It doesn't sign the packages themselves (4.13 K1). If there is none, it makes a throwaway ECDSA P-256 pair (`rules.mk` 296–297; `package/Makefile` 62–80 and 128–143). OpenWrt's own `openwrt-25.12.pem` has the same format: P-256, plain PEM. Signature checking stays on, because `CONFIG_SIGNED_PACKAGES` and `CONFIG_SIGNATURE_CHECK` default to y (`config/Config-build.in` 59–65).
 - **Image signatures.** 25.12's sysupgrade still checks image signatures against `/etc/opkg/keys`, but only when `ucert` is installed (`fwtool.sh` 1–25). No OpenMANET image has `ucert`, so dropping the opkg key changes nothing there.
 
 **What 1.9 does today.**
@@ -832,7 +832,7 @@ The question: how a 1.10 device finds and trusts OpenMANET's package repository 
 | # | Finding | Effect | New? | Fix | Where |
 | --- | --- | --- | --- | --- | --- |
 | A1 | `15_openmanet_custom_feeds` writes opkg `src/gz` lines to `/etc/opkg/customfeeds.conf` | apk never reads them, so a 1.10 device has no OpenMANET feeds | New (APK) | Rewrite it for APK (D-A1). Write `https://openmanet.github.io/packages-repo/${DISTRIB_RELEASE}/packages/${DISTRIB_ARCH}/openmanet/packages.adb` and `…/targets/${DISTRIB_TARGET}/packages/packages.adb` into `customfeeds.list`, replacing only lines for packages-repo. `DISTRIB_RELEASE` is `25.12`, so the device uses `packages-repo/25.12/`. A prototype passes 4 busybox ash tests, run with busybox applets only: fresh install, second run, a user's line kept with the release moved, file missing | packages (bsp-common) |
-| A2 | `openmanet-opkg-key` installs a usign key in `/etc/opkg/keys` | apk ignores it. With no OpenMANET key in `/etc/apk/keys`, apk warns "UNTRUSTED signature" and loads 0 packages from the repository (test 2) | New (APK) | Ship the production APK public key (R6) as `/etc/apk/keys/openmanet-packages.pem` in bsp-common. Delete the init script and the two Makefile lines that install `files/init.d/*`, and bump `PKG_RELEASE` from 7 to 8. A packaged file is now safe, for three reasons: its name differs from base-files' `public-key.pem`, so nothing clashes; apk matches keys by fingerprint (test 1); and a sysupgrade backup never contains package-owned files that aren't conffiles (v25.12.7 `sbin/sysupgrade` 173–179 for the default backup, 202–233 for the overlay backup) | packages (bsp-common) |
+| A2 | `openmanet-opkg-key` installs a usign key in `/etc/opkg/keys` | apk ignores it. With no OpenMANET key in `/etc/apk/keys`, apk warns "UNTRUSTED signature" and loads 0 packages from the repository (test 2) | New (APK) | Ship the production APK public key (R6, 4.13) as `/etc/apk/keys/openmanet-packages.pem` in bsp-common. Delete the init script and the two Makefile lines that install `files/init.d/*`, and bump `PKG_RELEASE` from 7 to 8. A packaged file is now safe, for three reasons: its name differs from base-files' `public-key.pem`, so nothing clashes; apk matches keys by fingerprint (test 1); and a sysupgrade backup never contains package-owned files that aren't conffiles (v25.12.7 `sbin/sysupgrade` 173–179 for the default backup, 202–233 for the overlay backup) | packages (bsp-common) |
 | A3 | 25.12's LuCI has no `luci-app-opkg` (only a stray `po/` folder). `luci-app-package-manager` declares `PKG_PROVIDES:=luci-app-opkg`, but a `.config` request doesn't follow provides | No LuCI Software page on any board. 1.9 requests the page on all six boards (`openmanet_diffconfig` 153) | New | Replace the request with `CONFIG_PACKAGE_luci-app-package-manager=y` (D-A4). The page moves from `admin/system/opkg` to `admin/system/package-manager`. Add the new page name to the five `admin-system-opkg` rules in `luci-theme-openmanetargon`: `dark.css` 733 and 874, `cascade.css` 3508, 3512 and 3535 | firmware (board config); packages (theme) |
 | A4 (S16) | A 1.9 backup brings back `/etc/opkg/customfeeds.conf` (an opkg conffile that the 1.9 feed script changes) and `/etc/opkg/keys/` (an opkg conffile directory) | None: nothing on 1.10 reads `/etc/opkg`. apk and LuCI read only `/etc/apk`, and `ucert` isn't installed | New | None: leave them. Release note: opkg feeds aren't migrated, and packages added with opkg after flashing must be reinstalled with apk | — |
 | A5 | Upstream's feeds follow the live release branch. `releases/25.12.7/packages/<arch>/<feed>/packages.adb` is the same file as `releases/packages-25.12/…`: same ETag, changed 2026-12-19. The same holds for 24.10.5. `distfeeds.list` lists these feeds with no tag | `apk upgrade`, or the Upgrade button on LuCI's Updates tab, takes the higher version and replaces OpenMANET's build of a package it patches (test S1). At risk: `netifd`, `uhttpd`, `iwinfo`, `wifi-scripts`, `hostapd`/`wpad`, `odhcp6c` and `iw` (base feed); the LuCI packages built from OpenMANET/luci (R9); `batctl-full`. Kernel modules are safe: each depends on the exact kernel build, `kernel=6.12.122~<hash>-r1`, where the hash is taken from the kernel config (`include/kernel.mk` 216; `kernel-defaults.mk` 129) | 1.9, live today: upstream's 24.10 base feed has `uhttpd …-r6`, and 1.9.0-dev builds `-r4`. None on 1.10 yet: of the 179 package names the 25.12 test-tree build (aarch64_cortex-a72) shares with upstream, none has a lower version than upstream's | D-A2 | packages (bsp-common), or none |
@@ -851,7 +851,7 @@ The question: how a 1.10 device finds and trusts OpenMANET's package repository 
    - LuCI's manual-install box refuses names that aren't in that list (`package-manager.js` 875–878), so `name@openwrt` can't be installed from LuCI.
 
 **For R6 and R12.**
-- Release builds must put the production key pair in the build root as `private-key.pem` and `public-key.pem`. Then the packages, the indexes and base-files' installed key all use it.
+- Release builds must put the production key pair in the build root as `private-key.pem` and `public-key.pem`. Then the indexes and base-files' installed key both use it (4.13).
 - `packages-repo/25.12/` must hold `packages/<arch>/openmanet/packages.adb` and `targets/<target>/<subtarget>/packages/packages.adb` for every board.
 - Until CI publishes `25.12/`, those two lines only warn (test 5).
 - On 2026-12-20, upstream's 25.12.7 directory had a target repository only for halowlink2's `ramips/mt7621`. Until upstream publishes the rest, the `distfeeds` target line also only warns on the other five boards:
@@ -877,6 +877,108 @@ Evidence: `/home/corey/openmanet-1.10-artifacts/r5/`. It holds:
 21. The LuCI Software page loads and lists installed and available packages.
 
 **Not verified yet.**
-- apk on a device. The device runs the mbedtls build; the tests used the host's OpenSSL build of the same source. OpenWrt ships its own key in the same format to that mbedtls build.
+- apk on a device. The device runs the mbedtls build. These tests used the host's OpenSSL build; 4.13 (K2) repeated the trust checks with an mbedtls build of the same source, on x86.
 - HTTPS fetches from openmanet.github.io: `25.12/` doesn't exist until CI publishes it (R6, R12).
 - OpenMANET/luci: the LuCI behaviour above was read from upstream LuCI 25.12, which R9 rebuilds OpenMANET/luci on.
+
+### 4.13 R6: APK signing key and CI signing
+
+The question: how to make OpenMANET's production APK key, how 25.12 signs with it, and what CI must change to sign and publish with it. Checked on 2026-12-20 in the v25.12.7 tree, in the apk-tools 3.0.5 source, in the six boards' resolved configs, in the 1.10.0-dev workflows, and in GitHub's Actions documentation. The tests used the host apk 3.0.5 (OpenSSL), and a second apk 3.0.5 built with the mbedtls backend the way the device's `apk-mbedtls` is built. Every key in the tests was a throwaway key, and no private key was printed.
+
+**Summary.**
+- **One ECDSA P-256 key pair signs every OpenMANET package index.** The private key stays on openmanet-build and in one GitHub secret. The public key ships in bsp-common (4.12 A2).
+- **25.12 signs the indexes, not the packages** (K1). The signed index still protects every package: apk refuses one that doesn't match it.
+- **The devices' apk accepts these signatures** (K2). An mbedtls build made from the device's sources and options passed every test.
+- **CI needs one new secret and one new step.** The step fails a release build that lacks the right key (K3). The 25.12 branch stops using the usign key, which does nothing there (K4).
+
+**How 25.12 signs (v25.12.7).**
+- **Key files.** `rules.mk` 295–297: `private-key.pem` and `public-key.pem` in the build root. Both are in `.gitignore` (v25.12.7 lines 24–25; 1.10.0-dev lines 23–24).
+- **Throwaway pair.** `package/Makefile` 62–66 makes the pair only if the files are missing, and lines 82–93 make every package build wait for it. A key placed before `make` is used and never replaced.
+- **Indexes.** `make` ends with `package/index` (top `Makefile` 133–134). It runs on every feed directory under `bin/packages/<arch>/` and on the target's `packages/` directory (`include/feeds.mk` 11–14). In each one, `package/Makefile` 128–147 runs `apk mkndx --sign private-key.pem`, which writes `packages.adb`, then writes `index.json` and `Packages.manifest`.
+  - `--sign` is apk's `--sign-key` (`apk.c` 270, 285–292). apk accepts any unique prefix of an option name (`apk.c` 371–376, 418–419).
+- **Packages.** `include/package-pack.mk` 593–608 makes each `.apk` with `apk mkpkg`, with no signing option.
+- **Image.** `package/Makefile` 95–108 installs the image's packages from the merged index. It runs with `--keys-dir` set to the build root (`include/rootfs.mk` 46–52), and without `--allow-untrusted` because `CONFIG_SIGNED_PACKAGES=y`. So the image build checks the index signature against `public-key.pem`.
+- **Device key.** base-files copies `public-key.pem` to `/etc/apk/keys/` (Makefile 123–129), unless `CONFIG_BUILDBOT` is set. `$(CP)` is `cp -fpR` (`rules.mk` 314), so the file keeps its mode.
+- **usign.** In an APK build, base-files no longer makes `key-build` or `key-build.ucert`: that code is in the opkg branch (Makefile 130–147). An image gets a usign signature only if both files exist (`include/image-commands.mk` 91–100).
+- **The six boards** (resolved configs):
+  - all have `CONFIG_USE_APK=y`, `CONFIG_SIGNED_PACKAGES=y` and `apk-mbedtls=y`;
+  - none sets `CONFIG_BUILDBOT` or selects `ucert`;
+  - all have `MBEDTLS_ECP_DP_SECP256R1_ENABLED`. ECDSA, key and PEM parsing aren't board options, so they keep mbedtls's defaults, which are on (`package/libs/mbedtls/Makefile` 23–80 and 141–148).
+
+**What CI does today (1.9.0-dev; 1.10.0-dev is the same).**
+- `build-firmware.yml` 98–123: a release build writes the `USIGN_PRIVATE_KEY` and `USIGN_PUBLIC_KEY` secrets to `key-build` and `key-build.pub`. If they're missing, it prints a note and goes on with a throwaway key (104–107).
+- `build-release.yml` 104–133: the publish job copies each board's `bin/targets/<target>/<subtarget>/packages/` and `bin/packages/<arch>/` to `packages-repo/24.10/` as built, signatures included. It signs nothing itself.
+- Only bcm2711, halowlink2 and venice upload their arch packages. bcm2710 and ht-hd01-v2 have an empty `cpu_arch`, and raven isn't in the matrix. In the resolved configs:
+  - bcm2710 and venice are both `aarch64_cortex-a53`;
+  - ht-hd01-v2 and halowlink2 are both `mipsel_24kc`;
+  - raven and bcm2711 are both `aarch64_cortex-a72`.
+
+| # | Finding | Effect | New? | Fix | Where |
+|---|---|---|---|---|---|
+| K1 | 25.12 signs the package indexes, not the packages | A package is protected only through the signed index. Test 5: a package replaced after signing is refused ("ADB integrity error"), and so is a corrupted one ("file format is invalid or inconsistent"). Bytes added after a package's end are ignored, and the signed content installs. 4.12 wrongly said the build signs packages too | New (APK) | Correct 4.12 (done) | plan |
+| K2 | Does the devices' `apk-mbedtls` accept P-256 index signatures? | Yes. The test apk was built from the device's apk 3.0.5 sources, its five OpenWrt patches and meson options, and mbedtls 3.6.8 with ekh-bcm2711's options. It gave the same results as the OpenSSL build in tests 1–9. It also accepted OpenWrt's own signed 25.12.7 base index with `openwrt-25.12.pem`, and refused it without the key | Closes 4.12's crypto question, on x86 | None | — |
+| K3 | A release build without the secret goes on with a throwaway key | On 25.12 every device would refuse the published indexes: "UNTRUSTED signature", 0 packages (4.12 test 2) | No: same as today with usign | The new key step fails the build if the secret is missing or doesn't match bsp-common's public key | firmware CI |
+| K4 | The usign key does nothing on 25.12 | APK builds don't sign indexes with usign. Images get a usign signature only with `key-build.ucert`, which nothing makes in an APK build. And no OpenMANET device checks image signatures: without `/usr/bin/ucert`, `fwtool_check_signature` returns 0 on 1.9 and 25.12 alike (`fwtool.sh` 1–10). No image has ucert, and no OpenMANET file sets `REQUIRE_IMAGE_SIGNATURE` | New (APK) | Stop writing `key-build` on the 25.12 branch. Keep the USIGN secrets for 1.9.x builds | firmware CI |
+| K5 | A build root whose public key doesn't match its private key | The image step can't read the index: "unable to select packages" (test 6) | No | The key step makes `public-key.pem` from the secret, so the two always match | firmware CI |
+| K6 | One index can carry several signatures | `apk mkndx` signs with every `--sign` key (`adb.c` 1334). A device that trusts any one of them accepts the index (test 7). A later key change can ship the new public key in firmware while indexes carry both signatures | No | None now | — |
+
+**The key.**
+- **Type.** ECDSA P-256, made with the same openssl commands as `package/Makefile` 62–66. OpenWrt's own `openwrt-25.12.pem` is the same type (test 1).
+- **Making it.** `proposed/make-apk-key.sh` runs once on openmanet-build. It writes `~/.openmanet-keys/apk/openmanet-apk-private-key.pem` (mode 600) and `openmanet-packages.pem` (mode 644). It refuses to overwrite either, and prints only the public key and a fingerprint.
+- **Loading it into GitHub.** The user runs `gh secret set APK_SIGNING_KEY -R OpenMANET/firmware < ~/.openmanet-keys/apk/openmanet-apk-private-key.pem`. `gh secret set` reads the value from standard input and encrypts it before sending (`gh secret set --help`), so the key is never shown.
+- **The public key** is committed as bsp-common's `files/apk/keys/openmanet-packages.pem` (`proposed/bsp-common-Makefile.diff`; 4.12 A2). It can also be published in packages-repo, as `openmanet.pub` is for 24.10.
+- **Backup.** Keep an offline copy of the private key. Devices trust only the keys in their image. If the key is lost, a firmware release must ship a new public key before packages can be signed again (K6).
+
+**The proposed CI step** (`proposed/build-firmware-apk-key-step.yml`, for R12). It replaces `build-firmware.yml` 98–123 on the 25.12 branch and runs after "Configure build", once `feeds/openmanet` is checked out.
+- It fails if `APK_SIGNING_KEY` is empty.
+- It writes `private-key.pem` (mode 600) and makes `public-key.pem` from it (mode 644, like the build's own key).
+- It fails unless that public key matches bsp-common's `openmanet-packages.pem` in `feeds/openmanet`.
+
+**Tests** (`tests/apk-signing-test.sh`). The host apk signs. The device steps ran twice, with the OpenSSL apk and with the mbedtls apk, and gave the same results.
+
+1. **Key format:** `EC PRIVATE KEY` and `PUBLIC KEY` PEM, P-256 (`prime256v1`), the same as `openwrt-25.12.pem`.
+2. **The public key made again from the private key** is identical: this is the CI check.
+3. **An index signed as `package/Makefile` signs it:** 3 packages.
+4. **The same key twice in `/etc/apk/keys`** (base-files' `public-key.pem` and bsp-common's `openmanet-packages.pem`): the index loads and a package installs.
+5. **A package changed after signing:**
+   - replaced by another package with the same name, version and arch: "ADB integrity error";
+   - one byte overwritten: "file format is invalid or inconsistent";
+   - one byte added at the end: ignored, and the signed content installs.
+6. **A build root whose public key doesn't match the signing key:** the image step fails with "unable to select packages". With the matching key it works.
+7. **An index signed with two keys:** a device that trusts either key accepts it.
+8. **A key file with no final newline:** signs and verifies.
+9. **OpenWrt's own 25.12.7 base index for `aarch64_cortex-a72`:** 742 packages with `openwrt-25.12.pem`. Without the key: "UNTRUSTED signature", 0 packages.
+
+**Tests of the CI step and the key script** (`tests/ci-key-step-test.sh`, using this host's OpenSSL 3.0.13 from Ubuntu 24.04, the release the workflow runs on).
+- The key script writes the two files with modes 600 and 644, prints no private key, and refuses a second run.
+- The step fails, with an error, in three cases: the secret is missing, it holds another key, or bsp-common has no key file.
+- With the right key, given without a final newline, the step writes the two files. `public-key.pem` is identical to bsp-common's copy, and the build signs with the pair and installs from the index.
+
+**For R12.**
+- On the 25.12 branch, replace the usign step with the proposed step. Declare `APK_SIGNING_KEY` under `workflow_call` secrets and drop the USIGN ones there. The 1.9.x workflows keep theirs, for two reasons from GitHub's documentation:
+  - a run uses the workflow file "present in the associated commit SHA or Git ref of the event";
+  - a reusable workflow called as `./.github/workflows/...` is "from the same commit as the caller workflow".
+- The publish job can keep copying each build's signed directories unchanged. Each of the three package architectures is built by two boards. If R12 merges two boards' packages into one directory, the publish job must rebuild and sign that index, and then it needs apk and the secret.
+- Publish `openmanet-packages.pem` in packages-repo.
+
+Evidence: `/home/corey/openmanet-1.10-artifacts/r6/`. It holds:
+- `proposed/`: `make-apk-key.sh`, `build-firmware-apk-key-step.yml` and `bsp-common-Makefile.diff`;
+- `tests/`: `apk-signing-test.sh` with both outputs, `ci-key-step-test.sh` with its output, and `build-apk-mbedtls.sh` with the mbedtls options it applies.
+
+**Decisions (waiting for approval).**
+- **D-K1:** make the production key with `make-apk-key.sh` on openmanet-build, in `~/.openmanet-keys/apk/`, as the first port step. The user then loads it with `gh secret set` and keeps an offline copy.
+- **D-K2:** where the key signs. Two options:
+  - **(a) Recommended.** In the build: a release build gets the key in its build root, as it gets the usign key today, and the build signs every index itself (K5 guards the pair).
+  - **(b)** Only in the publish job: builds use throwaway keys, and the publish job rebuilds and signs every index. The key never enters the long build, which runs code from many feeds. But the publish job then needs apk and a re-index step, and the published `index.json` files must be rebuilt too.
+- **D-K3:** one secret, `APK_SIGNING_KEY`. CI makes the public key from it and checks it against bsp-common's copy. (Not chosen: a second secret for the public key, which could disagree with the first.)
+- **D-K4:** the 25.12 branch stops writing `key-build` (K4). The USIGN secrets stay for 1.9.x builds.
+- **D-K5:** a release build fails without the right key (K3).
+
+**Hardware test (added to 4.10's list).**
+
+22. On one board built by release CI: `/etc/apk/keys/public-key.pem` and `openmanet-packages.pem` are the same key, and test 20 passes.
+
+**Not verified yet.**
+- apk on the device itself: the mbedtls build ran on x86, not on ARM or MIPS.
+- The CI step on GitHub: it was tested locally in bash, not in a workflow run.
+- `gh secret set`: not run, because it changes the repository. The user runs it.
