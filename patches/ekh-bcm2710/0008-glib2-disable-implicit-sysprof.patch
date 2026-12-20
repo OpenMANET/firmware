@@ -1,0 +1,25 @@
+Subject: [PATCH] glib2: disable undeclared optional sysprof dependency
+
+GLib leaves its sysprof feature on auto. Meson then clones the sysprof
+subproject from gitlab.gnome.org during the build and enables it only if
+libunwind is already in the staging directory, which glib2 does not
+declare. Two builds of the same configuration can therefore ship
+different libglib and libgio binaries, depending on package build order.
+Disable sysprof so the build is independent of staging contents and
+package build order and does not fetch sources during the build. The
+sysprof collector only records when SYSPROF_CONTROL_FD is set by the
+sysprof profiler, which is not packaged.
+
+--- a/feeds/packages/libs/glib2/Makefile
++++ b/feeds/packages/libs/glib2/Makefile
+@@ -68,6 +68,10 @@
+ # default feature=auto see meson_options.txt
+ COMP_ARGS+=-Dintrospection=disabled
+ 
++# sysprof tracing is optional; libunwind is not a declared dependency and
++# meson would fetch the sysprof subproject with git during the build.
++COMP_ARGS+=-Dsysprof=disabled
++
+ # set runtime dir to /var/run
+ COMP_ARGS+=-Druntime_dir=/var/run
+ 
