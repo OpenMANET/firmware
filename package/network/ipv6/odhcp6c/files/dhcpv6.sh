@@ -119,6 +119,8 @@ proto_dhcpv6_setup() {
 		append opts "-P$reqprefix"
 	}
 
+	# OpenMANET (D-S7): an unset sendclientid keeps the OpenWrt 24.10 client identity
+	[ -z "$sendclientid" ] && { [ -n "$clientid" ] && sendclientid=auto || sendclientid=hardware; }
 	case "$sendclientid" in
 		global)
 			clientid="$(proto_dhcpv6_get_default_duid)"

@@ -71,6 +71,8 @@ proto_dhcp_setup() {
 	[ "$defaultreqopts" = 0 ] && defaultreqopts="-o" || defaultreqopts=
 	[ "$broadcast" = 1 ] && broadcast="-B" || broadcast=
 	[ "$norelease" = 1 ] && norelease="" || norelease="-R"
+	# OpenMANET (D-S7): an unset sendclientid keeps the OpenWrt 24.10 client identity
+	[ -z "$sendclientid" ] && { [ -n "$clientid" ] && sendclientid=auto || sendclientid=none; }
 	case "$sendclientid" in
 		global)
 			clientid="$(proto_dhcp_get_default_clientid "$iface")"
