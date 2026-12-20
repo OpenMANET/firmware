@@ -78,7 +78,6 @@ CONFIG_PACKAGE_tailscale=n
 CONFIG_PACKAGE_gpiod-tools=y
 
 # Add packages present in working build
-CONFIG_PACKAGE_ip-tiny=y
 CONFIG_PACKAGE_kmod-crypto-michael-mic=y
 CONFIG_PACKAGE_kmod-hwmon-core=y
 CONFIG_PACKAGE_kmod-pps=y
