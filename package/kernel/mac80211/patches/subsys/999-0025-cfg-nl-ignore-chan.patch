@@ -1,0 +1,40 @@
+[OpenMANET: 999-0025 ported to backports-6.18.67. The added lines are
+ identical to the 6.12.61 version; only the kernel-doc line moved after
+ 6.18's new @IEEE80211_CHAN_NO_UHR entry. BIT(31) is unused in 6.18.67's
+ enum ieee80211_channel_flags (highest is IEEE80211_CHAN_NO_16MHZ, BIT(30)).]
+---
+--- a/include/net/cfg80211.h
++++ b/include/net/cfg80211.h
+@@ -127,6 +127,8 @@
+  * @IEEE80211_CHAN_NO_8MHZ: 8 MHz bandwidth is not permitted on this channel.
+  * @IEEE80211_CHAN_NO_16MHZ: 16 MHz bandwidth is not permitted on this channel.
+  * @IEEE80211_CHAN_NO_UHR: UHR operation is not permitted on this channel.
++ * @IEEE80211_CHAN_IGNORE: Mark this channel as disabled when
++ *	communicating channel list via nl80211.
+  */
+ enum ieee80211_channel_flags {
+ 	IEEE80211_CHAN_DISABLED			= BIT(0),
+@@ -157,8 +159,11 @@
+ 	IEEE80211_CHAN_NO_4MHZ			= BIT(28),
+ 	IEEE80211_CHAN_NO_8MHZ			= BIT(29),
+ 	IEEE80211_CHAN_NO_16MHZ			= BIT(30),
++	IEEE80211_CHAN_IGNORE                   = BIT(31),
+ };
+ 
++#define HAS_IEEE80211_CHAN_IGNORE
++
+ #define IEEE80211_CHAN_NO_HT40 \
+ 	(IEEE80211_CHAN_NO_HT40PLUS | IEEE80211_CHAN_NO_HT40MINUS)
+ 
+--- a/net/wireless/nl80211.c
++++ b/net/wireless/nl80211.c
+@@ -1298,6 +1298,9 @@
+ 	if ((chan->flags & IEEE80211_CHAN_DISABLED) &&
+ 	    nla_put_flag(msg, NL80211_FREQUENCY_ATTR_DISABLED))
+ 		goto nla_put_failure;
++	if ((chan->flags & IEEE80211_CHAN_IGNORE) &&
++	    nla_put_flag(msg, NL80211_FREQUENCY_ATTR_DISABLED))
++		goto nla_put_failure;
+ 	if (chan->flags & IEEE80211_CHAN_NO_IR) {
+ 		if (nla_put_flag(msg, NL80211_FREQUENCY_ATTR_NO_IR))
+ 			goto nla_put_failure;

@@ -1,0 +1,14 @@
+[OpenMANET: 999-0006 ported to backports-6.18.67. Same one-line change as
+ the 6.12.61 version; only the context changed (6.18 uses us_to_ktime()).]
+---
+--- a/net/mac80211/mlme.c
++++ b/net/mac80211/mlme.c
+@@ -2997,7 +2997,7 @@
+ 
+ 	/* we may have to handle timeout for deactivated link in software */
+ 	now = ktime_get_boottime();
+-	csa_time_tu = (max_t(int, csa_ie.count, 1) - 1) * link->conf->beacon_int;
++	csa_time_tu = (max_t(int, csa_ie.count, 1) - 1) * sdata->vif.bss_conf.dtim_period * link->conf->beacon_int;
+ 	link->u.mgd.csa.time = now + us_to_ktime(ieee80211_tu_to_usec(csa_time_tu));
+ 
+ 	if (ieee80211_vif_link_active(&sdata->vif, link->link_id) &&

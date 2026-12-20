@@ -1,0 +1,178 @@
+From: Ria Thomas <ria.thomas@morsemicro.com>
+Subject: [PATCH wireless-next v2 1/3] wifi: cfg80211: Add support for S1G
+ Response Indication Configuration
+Date: Tue,  9 Dec 2025 11:54:22 +0530
+
+In S1G, a STA distributes a Response Indication (RI) to protect the
+frame expected at SIFS after the eliciting frame. Introduce a
+userspace configurable selector for the expected response frame
+type (i.e., Block Ack, NDP, or no response) after transmitting
+certain S1G frames.
+
+Signed-off-by: Ria Thomas <ria.thomas@morsemicro.com>
+[OpenMANET: ported from backports-6.12.52 to backports-6.18.67.
+ NL80211_CMD_SET_S1G_RI and NL80211_ATTR_S1G_RI_FRAME_TYPE are appended at
+ the end of enum nl80211_commands and enum nl80211_attrs, after the newest
+ 6.18.67 values, so no existing command or attribute number changes. The
+ values therefore differ from the v2 posting. The policy entry, op and
+ trace event are placed after the newest 6.18.67 entries.]
+---
+--- a/include/net/cfg80211.h
++++ b/include/net/cfg80211.h
+@@ -4937,6 +4937,7 @@
+  * @del_link_station: Remove a link of a station.
+  *
+  * @set_hw_timestamp: Enable/disable HW timestamping of TM/FTM frames.
++ * @set_s1g_ri: Set response indication frame type.
+  * @set_ttlm: set the TID to link mapping.
+  * @set_epcs: Enable/Disable EPCS for station mode.
+  * @get_radio_mask: get bitmask of radios in use.
+@@ -5316,6 +5317,8 @@
+ 				    struct link_station_del_parameters *params);
+ 	int	(*set_hw_timestamp)(struct wiphy *wiphy, struct net_device *dev,
+ 				    struct cfg80211_set_hw_timestamp *hwts);
++	int	(*set_s1g_ri)(struct wiphy *wiphy, struct net_device *dev,
++			      u8 val);
+ 	int	(*set_ttlm)(struct wiphy *wiphy, struct net_device *dev,
+ 			    struct cfg80211_ttlm_params *params);
+ 	u32	(*get_radio_mask)(struct wiphy *wiphy, struct net_device *dev);
+--- a/include/uapi/linux/nl80211.h
++++ b/include/uapi/linux/nl80211.h
+@@ -1381,6 +1381,11 @@
+  *	%NL80211_CMD_NAN_SET_LOCAL_SCHED and %NL80211_ATTR_NAN_SCHED_DEFERRED)
+  *	has been completed. The presence of %NL80211_ATTR_NAN_SCHED_UPDATE_SUCCESS
+  *	indicates that the update was successful.
++ *
++ * @NL80211_CMD_SET_S1G_RI: This command is used to enable and set the
++ *	response indication type for an S1G station. The frame type is
++ *	indicated by %NL80211_ATTR_S1G_RI_FRAME_TYPE.
++ *
+  * @NL80211_CMD_MAX: highest used command number
+  * @__NL80211_CMD_AFTER_LAST: internal use
+  */
+@@ -1650,6 +1655,8 @@
+ 
+ 	NL80211_CMD_NAN_SCHED_UPDATE_DONE,
+ 
++	NL80211_CMD_SET_S1G_RI,
++
+ 	/* add new commands above here */
+ 
+ 	/* used to define NL80211_CMD_MAX below */
+@@ -3070,6 +3077,12 @@
+  *	association response etc., since it's abridged in the beacon. Used
+  *	for START_AP etc.
+  *
++ * @NL80211_ATTR_S1G_RI_FRAME_TYPE: (u8) Integer attibute used with
++ *	%NL80211_CMD_SET_S1G_RI that represents the RID
++ *	(Response Indication Deferral) information distributed by
++ *	an S1G STA in order to protect the response frame, which is
++ *	expected a SIFS time after the frame that elicits that response.
++ *
+  * @NUM_NL80211_ATTR: total number of nl80211_attrs available
+  * @NL80211_ATTR_MAX: highest attribute number currently defined
+  * @__NL80211_ATTR_AFTER_LAST: internal use
+@@ -3655,6 +3668,8 @@
+ 	NL80211_ATTR_NAN_SCHED_DEFERRED,
+ 	NL80211_ATTR_NAN_SCHED_UPDATE_SUCCESS,
+ 
++	NL80211_ATTR_S1G_RI_FRAME_TYPE,
++
+ 	/* add attributes here, update the policy in nl80211.c */
+ 
+ 	__NL80211_ATTR_AFTER_LAST,
+--- a/net/wireless/nl80211.c
++++ b/net/wireless/nl80211.c
+@@ -1004,6 +1004,7 @@
+ 	[NL80211_ATTR_NAN_AVAIL_BLOB] =
+ 		NLA_POLICY_VALIDATE_FN(NLA_BINARY, validate_nan_avail_blob),
+ 	[NL80211_ATTR_NAN_SCHED_DEFERRED] = { .type = NLA_FLAG },
++	[NL80211_ATTR_S1G_RI_FRAME_TYPE] = { .type = NLA_U8 },
+ };
+ 
+ /* policy for the key attributes */
+@@ -18242,6 +18243,23 @@
+ 	return rdev_set_epcs(rdev, dev, val);
+ }
+ 
++static int nl80211_set_s1g_ri(struct sk_buff *skb, struct genl_info *info)
++{
++	struct cfg80211_registered_device *rdev = info->user_ptr[0];
++	struct net_device *dev = info->user_ptr[1];
++	u8 val;
++
++	if (!rdev->ops->set_s1g_ri)
++		return -EOPNOTSUPP;
++
++	if (!info->attrs[NL80211_ATTR_S1G_RI_FRAME_TYPE])
++		return -EINVAL;
++
++	val = nla_get_u8(info->attrs[NL80211_ATTR_S1G_RI_FRAME_TYPE]);
++
++	return rdev_set_s1g_ri(rdev, dev, val);
++}
++
+ #define NL80211_FLAG_NEED_WIPHY		0x01
+ #define NL80211_FLAG_NEED_NETDEV	0x02
+ #define NL80211_FLAG_NEED_RTNL		0x04
+@@ -19453,6 +19471,12 @@
+ 		.flags = GENL_ADMIN_PERM,
+ 		.internal_flags = IFLAGS(NL80211_FLAG_NEED_WDEV_UP),
+ 	},
++	{
++		.cmd = NL80211_CMD_SET_S1G_RI,
++		.doit = nl80211_set_s1g_ri,
++		.flags = GENL_UNS_ADMIN_PERM,
++		.internal_flags = IFLAGS(NL80211_FLAG_NEED_NETDEV_UP),
++	},
+ };
+ 
+ static struct genl_family nl80211_fam __ro_after_init = {
+--- a/net/wireless/rdev-ops.h
++++ b/net/wireless/rdev-ops.h
+@@ -1603,4 +1603,18 @@
+ 	return ret;
+ }
+ 
++static inline int
++rdev_set_s1g_ri(struct cfg80211_registered_device *rdev,
++		struct net_device *dev, u8 val)
++{
++	struct wiphy *wiphy = &rdev->wiphy;
++	int ret = -EOPNOTSUPP;
++
++	trace_rdev_set_s1g_ri(wiphy, dev, val);
++	ret = rdev->ops->set_s1g_ri(wiphy, dev, val);
++	trace_rdev_return_int(wiphy, ret);
++
++	return ret;
++}
++
+ #endif /* __CFG80211_RDEV_OPS */
+--- a/net/wireless/trace.h
++++ b/net/wireless/trace.h
+@@ -3147,6 +3147,24 @@
+ 		  WIPHY_PR_ARG, NETDEV_PR_ARG, __entry->val)
+ );
+ 
++TRACE_EVENT(rdev_set_s1g_ri,
++	TP_PROTO(struct wiphy *wiphy, struct net_device *netdev,
++		 u8 val),
++	TP_ARGS(wiphy, netdev, val),
++	TP_STRUCT__entry(
++		WIPHY_ENTRY
++		NETDEV_ENTRY
++		__field(u8, val)
++	),
++	TP_fast_assign(
++		WIPHY_ASSIGN;
++		NETDEV_ASSIGN;
++		__entry->val = val;
++	),
++	TP_printk(WIPHY_PR_FMT ", " NETDEV_PR_FMT ", ri=%u",
++		  WIPHY_PR_ARG, NETDEV_PR_ARG, __entry->val)
++);
++
+ /*************************************************************
+  *	     cfg80211 exported functions traces		     *
+  *************************************************************/

@@ -1,0 +1,26 @@
+[OpenMANET: 999-0007 ported to backports-6.18.67. Only the second hunk
+ (count the CSA counter down on long/DTIM beacons only, in
+ __ieee80211_beacon_get_ap()) is kept, unchanged. The first hunk (move
+ the decrement in __ieee80211_beacon_update_cntdwn() after the
+ WARN_ON_ONCE(!counter)) is dropped: 6.18 rewrote that function so it
+ never decrements a counter of 1 and reports the late switch with
+ link_err_once() instead of a WARN, so the WARN the hunk moved no longer
+ exists and a counter of 0 cannot be reached.]
+---
+--- a/net/mac80211/tx.c
++++ b/net/mac80211/tx.c
+@@ -5664,7 +5664,13 @@
+ 	u16 csa_off_base = 0;
+ 	int mbssid_len;
+ 
+-	if (beacon->cntdwn_counter_offsets[0]) {
++	bool short_beacon = (vif->bss_conf.dtim_period > 1);
++
++	if (ap->ps.dtim_count > 0)
++		short_beacon = ((ap->ps.dtim_count-1) != 0);
++
++	 /* Do not count channel switch count for short beacons */
++	if (beacon->cntdwn_counter_offsets[0] && !short_beacon) {
+ 		if (!is_template)
+ 			ieee80211_beacon_update_cntdwn(vif, link->link_id);
+ 

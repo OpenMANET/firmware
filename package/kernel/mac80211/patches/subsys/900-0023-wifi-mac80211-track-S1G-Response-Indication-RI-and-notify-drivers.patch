@@ -1,0 +1,138 @@
+From: Ria Thomas <ria.thomas@morsemicro.com>
+Subject: [PATCH wireless-next v2 2/3] wifi: mac80211: track S1G Response
+ Indication (RI) and notify drivers
+Date: Tue,  9 Dec 2025 11:54:23 +0530
+
+S1G STAs advertise a Response Indication (RI) that signals which
+immediate response (at SIFS) is expected to the eliciting frame.
+
+Updates mac80211 to track this configured response indication throughout
+the device's operation. It ensures that changes are recognized and
+communicated to the driver layer via BSS_CHANGED_S1G_RI, allowing
+firmware/hardware to be configured accordingly while also maintaining
+correct behaviour during interface restarts and ensuring that
+non-S1G interfaces are unaffected.
+
+enum defined for the RI types per IEEE Std 802.11-2024 Table 10-7.
+
+Signed-off-by: Ria Thomas <ria.thomas@morsemicro.com>
+[OpenMANET: ported from backports-6.12.52 to backports-6.18.67.
+ enum ieee80211_s1g_ri goes into include/linux/ieee80211-s1g.h, as in the
+ v2 posting (6.18 has that header). BSS_CHANGED_S1G_RI stays BIT_ULL(36),
+ the first free bit after BSS_CHANGED_TPE in 6.18.67. The cfg80211 op is
+ placed after ieee80211_set_epcs, the newest 6.18.67 op.]
+---
+--- a/include/linux/ieee80211-s1g.h
++++ b/include/linux/ieee80211-s1g.h
+@@ -110,6 +110,20 @@
+ };
+ 
+ /**
++ * enum ieee80211_s1g_ri - S1G Response Indication type
++ * @IEEE80211_S1G_RI_NO_RESPONSE: No immediate response
++ * @IEEE80211_S1G_RI_NDP_RESPONSE: NDP Ack/CTS/BlockAck
++ * @IEEE80211_S1G_RI_NORMAL_RESPONSE: Ack/CTS/BlockAck/TACK
++ * @IEEE80211_S1G_RI_LONG_RESPONSE: Not an individual control response frame
++ */
++enum ieee80211_s1g_ri {
++	IEEE80211_S1G_RI_NO_RESPONSE = 0,
++	IEEE80211_S1G_RI_NDP_RESPONSE = 1,
++	IEEE80211_S1G_RI_NORMAL_RESPONSE = 2,
++	IEEE80211_S1G_RI_LONG_RESPONSE = 3,
++};
++
++/**
+  * struct ieee80211_s1g_bcn_compat_ie - S1G Beacon Compatibility element
+  * @compat_info: Compatibility Information
+  * @beacon_int: Beacon Interval
+--- a/include/net/mac80211.h
++++ b/include/net/mac80211.h
+@@ -365,6 +365,7 @@
+  * @BSS_CHANGED_MLD_VALID_LINKS: MLD valid links status changed.
+  * @BSS_CHANGED_MLD_TTLM: negotiated TID to link mapping was changed
+  * @BSS_CHANGED_TPE: transmit power envelope changed
++ * @BSS_CHANGED_S1G_RI: S1G response indication type changed
+  */
+ enum ieee80211_bss_change {
+ 	BSS_CHANGED_ASSOC		= 1<<0,
+@@ -402,6 +403,7 @@
+ 	BSS_CHANGED_MLD_VALID_LINKS	= BIT_ULL(33),
+ 	BSS_CHANGED_MLD_TTLM		= BIT_ULL(34),
+ 	BSS_CHANGED_TPE			= BIT_ULL(35),
++	BSS_CHANGED_S1G_RI		= BIT_ULL(36),
+ 
+ 	/* when adding here, make sure to change ieee80211_reconfig */
+ };
+@@ -760,6 +762,8 @@
+  *	(as opposed to hearing its value from another link's beacon).
+  * @s1g_long_beacon_period: number of beacon intervals between each long
+  *	beacon transmission.
++ * @s1g_ri: Response indication type expected for the frame sent on this
++ *	BSS
+  */
+ struct ieee80211_bss_conf {
+ 	struct ieee80211_vif *vif;
+@@ -861,6 +865,7 @@
+ 	u8 bss_param_ch_cnt_link_id;
+ 
+ 	u8 s1g_long_beacon_period;
++	enum ieee80211_s1g_ri s1g_ri;
+ };
+ 
+ /**
+--- a/net/mac80211/cfg.c
++++ b/net/mac80211/cfg.c
+@@ -5598,6 +5598,23 @@
+ 	return ieee80211_mgd_set_epcs(sdata, enable);
+ }
+ 
++static int
++ieee80211_set_s1g_ri(struct wiphy *wiphy, struct net_device *dev, u8 ri)
++{
++	struct ieee80211_sub_if_data *sdata = IEEE80211_DEV_TO_SUB_IF(dev);
++
++	if (!sdata->vif.cfg.s1g)
++		return -EOPNOTSUPP;
++
++	sdata->vif.bss_conf.s1g_ri = ri;
++
++	if (ieee80211_sdata_running(sdata))
++		ieee80211_link_info_change_notify(sdata, &sdata->deflink,
++						  BSS_CHANGED_S1G_RI);
++
++	return 0;
++}
++
+ const struct cfg80211_ops mac80211_config_ops = {
+ 	.add_virtual_intf = ieee80211_add_iface,
+ 	.del_virtual_intf = ieee80211_del_iface,
+@@ -5710,6 +5727,7 @@
+ 	.mod_link_station = ieee80211_mod_link_station,
+ 	.del_link_station = ieee80211_del_link_station,
+ 	.set_hw_timestamp = ieee80211_set_hw_timestamp,
++	.set_s1g_ri = ieee80211_set_s1g_ri,
+ 	.set_ttlm = ieee80211_set_ttlm,
+ 	.get_radio_mask = ieee80211_get_radio_mask,
+ 	.assoc_ml_reconf = ieee80211_assoc_ml_reconf,
+--- a/net/mac80211/link.c
++++ b/net/mac80211/link.c
+@@ -109,6 +109,7 @@
+ 	link->conf = link_conf;
+ 	link_conf->link_id = link_id;
+ 	link_conf->vif = &sdata->vif;
++	link_conf->s1g_ri = IEEE80211_S1G_RI_NDP_RESPONSE;
+ 	link->ap_power_level = IEEE80211_UNSET_POWER_LEVEL;
+ 	link->user_power_level = sdata->local->user_power_level;
+ 	link_conf->txpower = INT_MIN;
+--- a/net/mac80211/util.c
++++ b/net/mac80211/util.c
+@@ -1980,6 +1980,9 @@
+ 			ieee80211_assign_chanctx(local, sdata, link);
+ 		}
+ 
++		if (sdata->vif.cfg.s1g)
++			changed |= BSS_CHANGED_S1G_RI;
++
+ 		switch (sdata->vif.type) {
+ 		case NL80211_IFTYPE_AP_VLAN:
+ 		case NL80211_IFTYPE_MONITOR:
