@@ -13,17 +13,17 @@ CONFIG_KERNEL_ZRAM_DEF_COMP_LZORLE=y
 CONFIG_ZSTD_OPTIMIZE_O3=y
 
 ## Morse Micro Specific ##
-# Venice is MM8108-only (USB). Select the split driver =y so the morse
-# userspace stack's kmod-morse dependency resolves at =y (see
-# boards/ekh-bcm2711/target_diffconfig for the full rationale), and keep
-# the old unified Gateworks kmod-morse driver off: it ships its own
-# dot11ah.ko and clashes with kmod-dot11ah at package/install.
+# Venice is MM8108-only (USB): build kmod-mm8108 and its firmware into the
+# image. Keep the old unified Gateworks driver (kmod-morse) off: it ships its
+# own morse.ko and dot11ah.ko, so it and kmod-mm8108 would both own
+# /lib/modules/<kernel>/morse.ko, which APK refuses to install.
+# morse-board-config is not listed: mm8108-firmware depends on it and
+# openmanet-morse-stack selects it, so a =n line here has no effect.
 CONFIG_PACKAGE_kmod-mm8108=y
 CONFIG_PACKAGE_mm8108-firmware=y
 CONFIG_PACKAGE_kmod-mm6108=n
 CONFIG_PACKAGE_mm6108-firmware=n
 CONFIG_PACKAGE_kmod-morse=n
-CONFIG_PACKAGE_morse-board-config=n
 CONFIG_MORSE_USB=y
 CONFIG_MORSE_USER_ACCESS=y
 CONFIG_MORSE_VENDOR_COMMAND=y

@@ -14,11 +14,12 @@ CONFIG_TARGET_DEVICE_bcm27xx_bcm2711_DEVICE_bcm2711_mm8108-usb=y
 # own driver and firmware into its per-device rootfs. They both provide
 # morse.ko and must never be installed together in the shared rootfs.
 # Common Morse userspace depends on mac80211 and remains selected at =y.
+# The old unified Gateworks driver (kmod-morse) stays off: it ships its own
+# morse.ko and dot11ah.ko. The 2.2 drivers build dot11ah into morse.ko.
 CONFIG_PACKAGE_kmod-mm6108=m
 CONFIG_PACKAGE_kmod-mm8108=m
 CONFIG_PACKAGE_mm6108-firmware=m
 CONFIG_PACKAGE_mm8108-firmware=m
-CONFIG_PACKAGE_kmod-dot11ah=n
 CONFIG_PACKAGE_kmod-morse=n
 
 # The upstream Raspberry Pi profile adds wpad-basic-mbedtls; OpenMANET
