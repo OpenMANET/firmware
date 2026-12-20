@@ -1,0 +1,45 @@
+From 2400b806b7a18551942d40a4d39e03b3e2057e3c Mon Sep 17 00:00:00 2001
+From: Tim Harvey <tharvey@gateworks.com>
+Date: Fri, 15 Aug 2025 14:15:51 -0700
+Subject: [PATCH] kernel: add support for HCIUART_BCM
+
+Enable support for the Bluetooth Broadcom HCI protocol supporting
+various broadcom chip BT HCI devices we must enable:
+ - BT_HCIUART_BCM=y
+ - BT_HCIUART_SERDEV=y (dependency of BT_HCIUART_BCM)
+ - SERIAL_DEV_CTRL_TTYPORT=y (dependency of BT_HCIUART_BCM)
+ - SERIAL_DEV_BUS=y (dependency of SERIAL_DEV_CTRL_TTYPORT)
+ - RAVE_SP_CORE=n (selected by above and we do not need)
+
+Signed-off-by: Tim Harvey <tharvey@gateworks.com>
+
+[OpenMANET: retargeted for OpenWrt 25.12, which moved hci_uart.ko out of
+kmod-bluetooth (other.mk) into its own package, kmod-hci-uart
+(bluetooth.mk). The Kconfig lines and btbcm.ko now go there.]
+---
+ package/kernel/linux/modules/bluetooth.mk | 9 +++++++--
+ 1 file changed, 7 insertions(+), 2 deletions(-)
+
+diff --git a/package/kernel/linux/modules/bluetooth.mk b/package/kernel/linux/modules/bluetooth.mk
+--- a/package/kernel/linux/modules/bluetooth.mk
++++ b/package/kernel/linux/modules/bluetooth.mk
+@@ -41,12 +41,17 @@
+   DEPENDS:=+kmod-bluetooth
+   KCONFIG:= \
+ 	CONFIG_BT_HCIUART \
+-	CONFIG_BT_HCIUART_BCM=n \
++	CONFIG_BT_HCIUART_BCM=y \
++	CONFIG_BT_HCIUART_SERDEV=y \
++	CONFIG_SERIAL_DEV_CTRL_TTYPORT=y \
++	CONFIG_SERIAL_DEV_BUS=y \
++	CONFIG_RAVE_SP_CORE=n \
+ 	CONFIG_BT_HCIUART_INTEL=n \
+ 	CONFIG_BT_HCIUART_H4 \
+ 	CONFIG_BT_HCIUART_NOKIA=n
+   FILES:= \
+-	$(LINUX_DIR)/drivers/bluetooth/hci_uart.ko
++	$(LINUX_DIR)/drivers/bluetooth/hci_uart.ko \
++	$(LINUX_DIR)/drivers/bluetooth/btbcm.ko
+   AUTOLOAD:=$(call AutoProbe,hci_uart)
+ endef
+ 

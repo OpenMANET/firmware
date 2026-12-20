@@ -1,0 +1,57 @@
+Subject: [PATCH] morse-feed: use APK-valid versions for morse-board-config and morse-regdb
+
+OpenWrt 25.12 builds packages with APK, and "apk mkpkg" refuses
+versions such as "mm8108-2.2.3" and "v2.15.0" ("package version is
+invalid", exit 99). morse-feed main has no branch with valid versions,
+so OpenMANET carries this patch (plan 4.6, U1).
+
+- morse-board-config: PKG_VERSION becomes the numeric part of
+  MORSE_FEED_SOURCE_VERSION (2.2.3, or 2.2.2 for MM61X). The tag stays
+  in PKG_SOURCE_VERSION, and PKG_SOURCE_SUBDIR, PKG_SOURCE and
+  PKG_BUILD_DIR keep their old names, so the tarball and its
+  PKG_MIRROR_HASH don't change.
+- morse-board-config: drop PKG_SOURCE_MIRROR:=0. 25.12's wrap_mirror
+  (include/download.mk) then starts its else branch with a newline,
+  which splits the download command, and a clean download fails with
+  "unexpected EOF while looking for matching" (plan 4.10, U2).
+- morse-regdb: PKG_VERSION becomes PKG_SOURCE_VERSION without its
+  leading "v" (2.15.0). It builds from the cached files in the feed,
+  so no download is affected.
+
+---
+--- a/feeds/morse/essentials/mm-board-config/Makefile
++++ b/feeds/morse/essentials/mm-board-config/Makefile
+@@ -14,13 +14,18 @@
+ PKG_NAME:=morse-board-config
+ PKG_RELEASE=6
+ 
+-PKG_VERSION:=$(MORSE_FEED_SOURCE_VERSION)
++# OpenMANET: APK needs a numeric version (2.2.3, not mm8108-2.2.3). The
++# tag stays in PKG_SOURCE_VERSION, and the tarball and build directory keep
++# their old names, so PKG_MIRROR_HASH still matches.
++PKG_VERSION:=$(lastword $(subst -, ,$(MORSE_FEED_SOURCE_VERSION)))
+ PKG_RELEASE=1
+ 
+-PKG_SOURCE_VERSION:=$(PKG_VERSION)
++PKG_SOURCE_VERSION:=$(MORSE_FEED_SOURCE_VERSION)
++PKG_SOURCE_SUBDIR:=$(PKG_NAME)-$(PKG_SOURCE_VERSION)
++PKG_SOURCE:=$(PKG_SOURCE_SUBDIR).tar.zst
++PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_SOURCE_SUBDIR)
+ PKG_SOURCE_URL:=https://github.com/MorseMicro/morse-firmware.git
+ PKG_MIRROR_HASH:=$(MORSE_BCF_HASH)
+-PKG_SOURCE_MIRROR:=0
+ PKG_SOURCE_PROTO:=git
+ 
+ PKG_MAINTAINER:=Morse Micro <info@morsemicro.com>
+--- a/feeds/morse/essentials/morse-regdb/Makefile
++++ b/feeds/morse/essentials/morse-regdb/Makefile
+@@ -25,7 +25,8 @@
+ PKG_SOURCE_PROTO:=git
+ PKG_MIRROR_HASH:=cda804cc47f599a380e91d2b2f54b6e669056283b8f597496d317c5019529a64
+ 
+-PKG_VERSION:=$(PKG_SOURCE_VERSION)
++# OpenMANET: APK needs a numeric version (2.15.0, not v2.15.0).
++PKG_VERSION:=$(patsubst v%,%,$(PKG_SOURCE_VERSION))
+ 
+ include $(INCLUDE_DIR)/package.mk
+ 
