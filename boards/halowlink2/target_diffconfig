@@ -77,6 +77,14 @@ CONFIG_PACKAGE_kmod-ptp=y
 # Initramfs must use XZ compression (board u-boot requires it)
 CONFIG_TARGET_INITRAMFS_COMPRESSION_XZ=y
 
+# Flash: the sysupgrade image and the JFFS2 overlay (rootfs_data, which also
+# carries the config backup through sysupgrade) share the 32128k firmware
+# partition. 25.12's default apk-mbedtls is the only user of mbedtls here
+# (about 240 KB of squashfs); everything else already uses OpenSSL, so use
+# apk-openssl and leave that space to rootfs_data.
+CONFIG_PACKAGE_apk-openssl=y
+CONFIG_PACKAGE_apk-mbedtls=n
+
 # Kernel support for RGB LEDs (PWM multicolor): HIGH_RES_TIMERS,
 # LEDS_CLASS_MULTICOLOR, LEDS_PWM_MULTICOLOR, PWM and PWM_GPIO are set in
 # target/linux/ramips/mt7621/config-6.12. Kernel symbols listed here have no
