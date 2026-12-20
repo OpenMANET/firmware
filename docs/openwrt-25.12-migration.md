@@ -1,6 +1,6 @@
 # OpenMANET 1.10: Migration from OpenWrt 24.10 to 25.12
 
-**Status:** Draft 1. Research items R1, R2, R3, R4, R8 and R10 are done (section 4). R13 (Morse Micro) is done except for the hardware tests (4.10), and its userspace build check (U) is folded in. On 2026-12-19 a patch policy became a requirement (section 1). All patches were checked against it on 2026-12-19: Morse hostap (4.10), mac80211 (4.2, 4.9, M12) and the core hostapd and wifi-scripts edits (4.2, M17). Every OpenMANET patch is now ported, carried, or shown to be already upstream; only dead code and non-working parts are dropped, each named and confirmed on 2026-12-20. D-M1's calibration condition holds on all six boards (4.10), and that check found a new boot-order risk (M18), whose fix was approved on 2026-12-20 (D-M7). R7 (sysupgrade from 1.9.x) is done except for its hardware tests (4.11): it lists 16 findings (S1–S16), and its 8 decisions (D-S1 to D-S8) were approved on 2026-12-20. R5 (APK repository setup on the device) is done (4.12), and its 4 decisions (D-A1 to D-A4) were approved on 2026-12-20. R6 (APK signing key and CI signing) is done (4.13), and its 5 decisions (D-K1 to D-K5) were approved on 2026-12-20. On 2026-12-20 the package upload became a requirement: the 25.12 release must not overwrite the 24.10 packages (section 1, R12). R9, R11 and R12 are still open. The OpenMANET/packages fixes from 4.8 are approved and committed locally (section 1). On 2026-12-19 a working `iwinfo` command became a requirement: 4.10 now restores the C `iwinfo` with Morse's S1G support, built and tested in the 25.12 test tree, and `39b6e32` is needed for it. No other port work has started.
+**Status:** Draft 1. Research items R1, R2, R3, R4, R8 and R10 are done (section 4). R13 (Morse Micro) is done except for the hardware tests (4.10), and its userspace build check (U) is folded in. On 2026-12-19 a patch policy became a requirement (section 1). All patches were checked against it on 2026-12-19: Morse hostap (4.10), mac80211 (4.2, 4.9, M12) and the core hostapd and wifi-scripts edits (4.2, M17). Every OpenMANET patch is now ported, carried, or shown to be already upstream; only dead code and non-working parts are dropped, each named and confirmed on 2026-12-20. D-M1's calibration condition holds on all six boards (4.10), and that check found a new boot-order risk (M18), whose fix was approved on 2026-12-20 (D-M7). R7 (sysupgrade from 1.9.x) is done except for its hardware tests (4.11): it lists 16 findings (S1–S16), and its 8 decisions (D-S1 to D-S8) were approved on 2026-12-20. R5 (APK repository setup on the device) is done (4.12), and its 4 decisions (D-A1 to D-A4) were approved on 2026-12-20. R6 (APK signing key and CI signing) is done (4.13), and its 5 decisions (D-K1 to D-K5) were approved on 2026-12-20. On 2026-12-20 the package upload became a requirement: the 25.12 release must not overwrite the 24.10 packages (section 1, R12). The GitHub Pages changes are deferred until the user chooses a new storage system: 4.14 records the facts for that choice and proposes D-P1. R9, R11 and R12 are still open. The OpenMANET/packages fixes from 4.8 are approved and committed locally (section 1). On 2026-12-19 a working `iwinfo` command became a requirement: 4.10 now restores the C `iwinfo` with Morse's S1G support, built and tested in the 25.12 test tree, and `39b6e32` is needed for it. No other port work has started.
 **Date:** 2026-12-19
 **Branches (local only, not pushed):**
 
@@ -45,7 +45,7 @@
 | Morse decisions (4.10) | Approved 2026-12-19: D-M1, on condition that every device still gets its correct calibration (BCF) files (checked: it holds on all six boards, 4.10); D-M2 (keep `39b6e32`); D-M3 (Morse userspace to mm8108-2.2.3); D-M4 (EU/GB 2 MHz migration); D-M5 (merged iwinfo as a patch in the openmanet feed); D-M6 (2-line wifi-scripts edit in the firmware tree). Approved 2026-12-20: D-M7 (the M18 boot-order fix). |
 | APK repository decisions (4.12) | Approved 2026-12-20, as recommended: D-A1 (OpenMANET's lines in `customfeeds.list`), D-A2 option (b) (upstream feed lines tagged `@openwrt`), D-A3 (venice's stale `CONFIG_VERSION_REPO` deleted) and D-A4 (`luci-app-package-manager` replaces `luci-app-opkg`). |
 | APK signing decisions (4.13) | Approved 2026-12-20, as recommended: D-K1 (production key made on openmanet-build as the first port step), D-K2 option (a) (indexes signed in the release build), D-K3 (one secret, `APK_SIGNING_KEY`), D-K4 (no usign key on the 25.12 branch) and D-K5 (a release build fails without the right key). |
-| Package upload | **Required** (2026-12-20): packages are uploaded to packages-repo as part of each firmware release. The upload must be updated for 25.12, and it must not overwrite the 24.10 packages already there (R12). |
+| Package upload | **Required** (2026-12-20): packages are uploaded to packages-repo as part of each firmware release. The upload must be updated for 25.12, and it must not overwrite the 24.10 packages already there (R12). **Deferred** (2026-12-20): the user will choose a new storage system for the 25.12 packages, so the GitHub Pages changes wait until then. Until then, the 25.12 branch must not run the 24.10 publish job (4.14, D-P1). |
 
 ---
 
@@ -153,12 +153,12 @@ Each finding lists how it was checked.
 | R9 | Rebuilding OpenMANET/luci on luci `openwrt-25.12` (commit `4574ce50` from v25.12.7). | Diff OpenMANET/luci against upstream luci 24.10 to get the change set to re-apply. |
 | R10 | `patches/<board>/` feed and tree patches still needed in 25.12? On 1.10.0-dev: morse reset, collectd (HaLow buffer, librrd lock, atomic config publish), glib2 libelf, Broadcom HCI UART, videoparser, iperf3 3.19.1, golang GCC 15, wifi-scripts skip HaLow, venice HCIUART_BCM and TIS TPM. | Check each against the v25.12.7 tree and feed pins. |
 | R11 | Gateworks `25.12` branch: which commit to pin, and do the venice packages still apply? | Inspect the branch. |
-| R12 | CI workflows: APK publishing, 25.12 paths, raven (not currently in the release matrix). The 25.12 package upload must not overwrite the 24.10 packages (required, 2026-12-20). | Review `.github/workflows/`. |
+| R12 | CI workflows: APK publishing, 25.12 paths, raven (not currently in the release matrix). The 25.12 package upload must not overwrite the 24.10 packages (required, 2026-12-20). Its storage is deferred (4.14). | Review `.github/workflows/`. |
 | R13 | Morse Micro end to end: every kernel, mac80211, driver, firmware, userspace and runtime dependency between OpenMANET and Morse Micro, and its status on 25.12. Gateworks' 25.12 Morse integration (GW16167 wiki page and the Gateworks `25.12` feed) as a reference. | Four reviews with file:line evidence: kernel side, userspace packages with 25.12 build tests, runtime integration, and userspace/driver version compatibility. Then one consolidated section. |
 
 ## 4. Research results
 
-R1, R2, R3, R4, R8 and R10 are complete. R13 is complete apart from its hardware tests (4.10); its userspace build check is folded in. R7 is complete apart from its hardware tests (4.11). R5 is complete (4.12). R6 is complete (4.13). R9, R11 and R12 are still open. Every result below was checked against the v25.12.7 tree, a test application of the patch, or a test build, and the evidence is recorded with it.
+R1, R2, R3, R4, R8 and R10 are complete. R13 is complete apart from its hardware tests (4.10); its userspace build check is folded in. R7 is complete apart from its hardware tests (4.11). R5 is complete (4.12). R6 is complete (4.13). R9, R11 and R12 are still open; 4.14 is the first part of R12. Every result below was checked against the v25.12.7 tree, a test application of the patch, or a test build, and the evidence is recorded with it.
 
 ### 4.1 R1: OpenMANET changes versus upstream drift
 
@@ -881,7 +881,7 @@ Evidence: `/home/corey/openmanet-1.10-artifacts/r5/`. It holds:
 
 **Not verified yet.**
 - apk on a device. The device runs the mbedtls build. These tests used the host's OpenSSL build; 4.13 (K2) repeated the trust checks with an mbedtls build of the same source, on x86.
-- HTTPS fetches from openmanet.github.io: `25.12/` doesn't exist until CI publishes it (R6, R12).
+- HTTPS fetches of `25.12/`: it doesn't exist until CI publishes it, and where it will be stored is deferred (4.14).
 - OpenMANET/luci: the LuCI behaviour above was read from upstream LuCI 25.12, which R9 rebuilds OpenMANET/luci on.
 
 ### 4.13 R6: APK signing key and CI signing
@@ -962,7 +962,7 @@ The question: how to make OpenMANET's production APK key, how 25.12 signs with i
   - a run uses the workflow file "present in the associated commit SHA or Git ref of the event";
   - a reusable workflow called as `./.github/workflows/...` is "from the same commit as the caller workflow".
 - The publish job can keep copying each build's signed directories unchanged. Each of the three package architectures is built by two boards. If R12 merges two boards' packages into one directory, the publish job must rebuild and sign that index, and then it needs apk and the secret.
-- Publish `openmanet-packages.pem` in packages-repo.
+- Publish `openmanet-packages.pem` beside the 25.12 indexes (4.14).
 
 Evidence: `/home/corey/openmanet-1.10-artifacts/r6/`. It holds:
 - `proposed/`: `make-apk-key.sh`, `build-firmware-apk-key-step.yml` and `bsp-common-Makefile.diff`;
@@ -985,3 +985,55 @@ Evidence: `/home/corey/openmanet-1.10-artifacts/r6/`. It holds:
 - apk on the device itself: the mbedtls build ran on x86, not on ARM or MIPS.
 - The CI step on GitHub: it was tested locally in bash, not in a workflow run.
 - `gh secret set`: not run, because it changes the repository. The user runs it.
+
+### 4.14 R12, part 1: package upload (storage deferred)
+
+On 2026-12-20 the user deferred the GitHub Pages changes: they will choose a new storage system for the 25.12 packages. This section records what that storage must serve, the facts for the choice, and what the 25.12 branch must do until it exists. The rest of R12 is still open.
+
+**What a release publishes today.** `.github/workflows/build-release.yml` is the same on 1.9.0-dev and 1.10.0-dev.
+- It runs for every pushed tag, and by hand (lines 6–15).
+- Five boards build with `releasepackages: true`. raven isn't one of them (lines 18–76).
+- Each build uploads its target directory and its whole `bin/packages/<arch>/` (every feed, not just `openmanet`) as artifacts kept for 1 day (`build-firmware.yml` 163–179).
+- The `publish-packages` job (lines 78–146) checks out OpenMANET/packages-repo. For each target it runs `rm -rf packages-repo/24.10/targets/<target>/<subtarget>/packages` and copies the build's files in (lines 104–119). It does the same for `24.10/packages/<arch>` (lines 121–133). Then it commits and pushes (lines 135–146).
+- The `release` job doesn't wait for it: its `needs:` lists only the five builds (line 150). It attaches only images and checksums to the GitHub release (lines 193–216).
+
+**Why the 25.12 branch can't keep that job.** A tag pushed on the 25.12 branch runs that branch's copy of the workflow (4.13: a run uses the workflow file "present in the associated commit SHA or Git ref of the event"). Unchanged, the job would delete the 24.10 files in those directories and put 25.12's APK files in their place. 1.9.x devices read those directories: 1.9's `15_openmanet_custom_feeds` writes `https://openmanet.github.io/packages-repo/24.10/` lines for the `openmanet` feed and the target directory (packages `1.9.0-dev`, lines 34–38; `CONFIG_VERSION_NUMBER="24.10"` in `boards/common/general_diffconfig` line 7).
+
+**packages-repo today** (GitHub API, 2026-12-20).
+- It's public and served by GitHub Pages, and its default branch is `main`. The last push was on 2026-11-14.
+- The published tree is 737.9 MB, all under `24.10/`. With its history, the repository is about 3.9 GB (3,929,761 KB).
+- Devices use 272.1 MB of it: the `openmanet` feed directories and `targets/`. The rest is the other feeds that each build uploads.
+- GitHub's documented limits: "Published GitHub Pages sites may be no larger than 1 GB". Source repositories have "a recommended limit of 1 GB". Deployments time out after 10 minutes, and bandwidth has a soft limit of 100 GB a month.
+- Keeping 24.10 and adding only the parts of 25.12 that devices use comes to about 1,010 MB, using 24.10's sizes. That's over the limit if GitHub's GB is 10⁹ bytes, and 6% under it if it's 2³⁰ bytes.
+
+**What the new storage must serve.**
+- Static files over HTTPS. The device fetches with `uclient-fetch` and `libustream-openssl`, and checks the certificate against `ca-bundle` (all six boards, 4.13).
+- For each board, under one base URL:
+  - `<base>/25.12/packages/<arch>/openmanet/`: `packages.adb` and the `.apk` files;
+  - `<base>/25.12/targets/<target>/<subtarget>/packages/`: `packages.adb` and the kmods.
+- The indexes come signed from the build (D-K2 (a)), so the storage only holds files. `openmanet-packages.pem` goes beside them (4.13).
+- The 24.10 files stay at `openmanet.github.io/packages-repo/24.10/`, the URL 1.9.x devices have.
+- Size, measured on 24.10: about 272 MB for one release's used parts. Whether older 25.12 releases stay is part of the choice.
+- The base URL is one line in the proposed `15_openmanet_custom_feeds` (`repo=`, line 12, R5 `proposed/`). D-A1 still holds; only that line changes.
+
+**raven and ekh-bcm2711 can't share a target directory.** Both are `bcm27xx/bcm2711` with `aarch64_cortex-a72`, so both would publish to `targets/bcm27xx/bcm2711/packages`. Every kmod depends on its exact kernel build, `kernel=6.12.122~<hash>-r1` (`include/kernel.mk` 216). The hash is the md5 of the kernel config's `=y` and `=m` lines (`kernel-defaults.mk` 129). It was computed with v25.12.7's own steps (`kernel-defaults.mk` 104–130) on both boards' resolved configs (`tests/vermagic-compare.sh`):
+- ekh-bcm2711: `5c11faafc383a5af81312da4210bc392`;
+- raven: `728a4d2f843750e935c988ce2f1d445d`.
+
+Four kmods are selected by only one board. Two of them set kernel options: raven selects `kmod-pps-gpio` (`CONFIG_PPS_CLIENT_GPIO=m`), and ekh-bcm2711 selects `kmod-rfkill` (`CONFIG_RFKILL_FULL=m`, `CONFIG_RFKILL_INPUT=y`, `CONFIG_RFKILL_LEDS=y`). The other two, `kmod-mm6108` and `kmod-trelay` (ekh-bcm2711 only), set none. The 13 kmods both boards select differ only in y or m, which `package-metadata.pl` treats alike (line 64).
+
+The hash values come from the test tree's kernel configs, not the port's. The difference doesn't depend on them, because the two boards share every kernel config file. It matters only if raven joins the release (R12). Then either raven gets its own target directory, or the two boards select the same kmods. No other two boards share a target (resolved configs).
+
+**Until the storage exists.** With no `25.12/` published, the two OpenMANET lines in `customfeeds.list` only warn on `apk update`, and the upstream lines still work (4.12 test 5). Hardware tests 20 and 22 wait for the storage.
+
+**Not verified yet.**
+- 25.12's package sizes: the estimate uses 24.10's.
+- Whether GitHub's 1 GB means 10⁹ or 2³⁰ bytes.
+- The two hashes from real builds: they were computed with the build's steps, not built.
+
+Evidence: `/home/corey/openmanet-1.10-artifacts/r12/`. It holds:
+- `evidence/`: the GitHub API answers (`repo.json`, `tree.json`) and `packages-repo-sizes.txt`;
+- `tests/`: `vermagic-compare.sh` with its output.
+
+**Decision (proposed).**
+- **D-P1:** in the 25.12 branch's CI commit, delete the `publish-packages` job from `build-release.yml` (lines 78–146). A 1.10 tag then builds the images and makes the GitHub release, and it can't write to packages-repo. The 1.9.x branches keep the job, since each run uses its own commit's workflow file. When the storage is chosen, a new job publishes under `25.12/` only. Until then, each release's packages are deleted after 1 day (the artifact retention). They can be rebuilt from the tag: the rebuilt kmods carry the same `kernel=` dependency, because the hash depends only on the config. (Not chosen: changing `24.10` to `25.12` in the job, which is the deferred GitHub Pages change.)
