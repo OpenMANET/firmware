@@ -15,7 +15,7 @@ diff --git a/target/linux/imx/cortexa53/config-default b/target/linux/imx/cortex
 index ac8e646da4..766aa43f3e 100644
 --- a/target/linux/imx/cortexa53/config-default
 +++ b/target/linux/imx/cortexa53/config-default
-@@ -173,3 +173,8 @@ CONFIG_VT=y
+@@ -181,3 +181,8 @@ CONFIG_VT=y
  CONFIG_VT_CONSOLE=y
  CONFIG_VT_HW_CONSOLE_BINDING=y
  CONFIG_ZONE_DMA32=y

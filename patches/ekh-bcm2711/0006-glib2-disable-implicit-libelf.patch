@@ -8,7 +8,7 @@ of staging contents and package build order.
 
 --- a/feeds/packages/libs/glib2/Makefile
 +++ b/feeds/packages/libs/glib2/Makefile
-@@ -57,6 +57,9 @@ COMP_ARGS+=-Dlibmount=disabled
+@@ -56,6 +56,9 @@ COMP_ARGS+=-Dlibmount=disabled
  # default feature=auto see meson_options.txt
  COMP_ARGS+=-Dselinux=disabled
  

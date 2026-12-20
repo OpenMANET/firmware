@@ -19,7 +19,7 @@ diff --git a/package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc b/pa
 index e82525e2..04488ecb 100644
 --- a/package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc
 +++ b/package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc
-@@ -36,6 +36,10 @@ for (let phy_name, phy in board.wlan) {
+@@ -42,6 +42,10 @@ for (let phy_name, phy in board.wlan) {
  	if (!info || !length(info.bands))
  		continue;
 
