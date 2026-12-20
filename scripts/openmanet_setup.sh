@@ -139,13 +139,48 @@ patch_feeds_packages(){
 
     echo "Applying patches from: $PATCHES_DIR"
 
-    # Iterate over all patch files in the board-specific patches directory
+    local patches=() applied=() patch_file i
+    local applied_dir=tmp/openmanet-board-patches
     for patch_file in "$PATCHES_DIR"/*.patch; do
         if [ -e "$patch_file" ]; then
-            echo "Applying patch: $patch_file"
-            if patch -N -p1 < "$patch_file"; then
-                echo "Patch applied successfully."
+            patches+=("$patch_file")
+        fi
+    done
+
+    # A tree set up before still has its patches, maybe another board's:
+    # feeds update keeps local changes and nothing resets the base tree.
+    # patch -N would skip them but save .rej files, which packages that
+    # install whole directories (wifi-scripts) then ship, and a patch on
+    # top of another one would fail. So take out what the last setup
+    # applied (recorded in $applied_dir; without a record, this board's
+    # series), newest first, then apply this board's series.
+    if [ -d "$applied_dir" ]; then
+        for patch_file in "$applied_dir"/*.patch; do
+            if [ -e "$patch_file" ]; then
+                applied+=("$patch_file")
             fi
+        done
+    else
+        applied=("${patches[@]}")
+    fi
+    for (( i=${#applied[@]}-1; i>=0; i-- )); do
+        patch_file=${applied[i]}
+        if patch -R -p1 -s -f -F0 --dry-run < "$patch_file" > /dev/null 2>&1; then
+            echo "Taking out previously applied patch: $(basename "$patch_file")"
+            patch -R -p1 -s -f -F0 --no-backup-if-mismatch < "$patch_file"
+        fi
+    done
+    rm -rf "$applied_dir"
+    mkdir -p "$applied_dir"
+
+    for patch_file in "${patches[@]}"; do
+        echo "Applying patch: $patch_file"
+        if patch -N -p1 --no-backup-if-mismatch < "$patch_file"; then
+            cp "$patch_file" "$applied_dir/"
+            echo "Patch applied successfully."
+        else
+            echo "Patch failed: $patch_file" >&2
+            return 1
         fi
     done
 
