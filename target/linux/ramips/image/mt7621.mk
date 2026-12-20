@@ -2295,6 +2295,23 @@ define Device/mofinetwork_mofi5500-5gxelte
 endef
 TARGET_DEVICES += mofinetwork_mofi5500-5gxelte
 
+define Device/morse_halowlink2
+  IMAGE_SIZE := 32128k
+  DEVICE_VENDOR := MorseMicro
+  DEVICE_MODEL := HaLowLink2-MM8108
+  DEVICE_PACKAGES := kmod-mmc kmod-sdhci-mt7620 kmod-mt7603 \
+	kmod-mm8108 netifd-morse mm8108-firmware \
+	bsp-halowlink2 -alsa-ucm-conf -alsa-utils
+
+  SUPPORTED_DEVICES += morse,halowlink2
+  # board.d/05_compat-version gives every mt7621 board 1.1; match it so
+  # sysupgrade from 1.9 keeps the configuration.
+  DEVICE_COMPAT_VERSION := 1.1
+  IMAGE_PREFIX = $$(VERSION_DIST_SANITIZED)-$$(IMG_PREFIX_VERCODE)$$(IMG_PREFIX_EXTRA)$$(call sanitize,$$(DEVICE_MODEL))
+  DEVICE_IMG_NAME = $$(IMAGE_PREFIX)-$$(1)-$$(2)
+endef
+TARGET_DEVICES += morse_halowlink2
+
 define Device/mqmaker_witi
   $(Device/dsa-migration)
   $(Device/uimage-lzma-loader)

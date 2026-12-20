@@ -348,6 +348,21 @@ define Device/hak5_wifi-pineapple-mk7
 endef
 TARGET_DEVICES += hak5_wifi-pineapple-mk7
 
+define Device/heltec_ht-hd01-v2
+  IMAGE_SIZE := 32448k
+  DEVICE_VENDOR := Heltec
+  DEVICE_MODEL := HT-HD01-V2
+  DEVICE_VARIANT := mm6108
+  DEVICE_PACKAGES := kmod-mmc kmod-sdhci-mt7620 \
+	kmod-mm6108 netifd-morse mm6108-firmware \
+	kmod-trelay ht-service morse-mode \
+	morse-boot-prints virtual-wire
+  SUPPORTED_DEVICES += heltec,ht-hd01-v2
+  IMAGE_PREFIX = $$(VERSION_DIST_SANITIZED)-$$(IMG_PREFIX_VERCODE)$$(IMG_PREFIX_EXTRA)$$(DEVICE_NAME)-$$(DEVICE_VARIANT)
+  DEVICE_IMG_NAME = $$(IMAGE_PREFIX)-$$(1)-$$(2)
+endef
+TARGET_DEVICES += heltec_ht-hd01-v2
+
 define Device/hilink_hlk-7628n
   IMAGE_SIZE := 32448k
   DEVICE_VENDOR := HILINK
