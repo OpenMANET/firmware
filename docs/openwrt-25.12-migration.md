@@ -1,6 +1,6 @@
 # OpenMANET 1.10: Migration from OpenWrt 24.10 to 25.12
 
-**Status:** Draft 1. Research items R1, R2, R3, R4, R8 and R10 are done (section 4). R13 (Morse Micro) is done except for the hardware tests (4.10), and its userspace build check (U) is folded in. On 2026-12-19 a patch policy became a requirement (section 1). All patches were checked against it on 2026-12-19: Morse hostap (4.10), mac80211 (4.2, 4.9, M12) and the core hostapd and wifi-scripts edits (4.2, M17). Every OpenMANET patch is now ported, carried, or shown to be already upstream; only dead code and non-working parts are dropped, each named and confirmed on 2026-12-20. D-M1's calibration condition holds on all six boards (4.10), and that check found a new boot-order risk (M18), whose fix was approved on 2026-12-20 (D-M7). R7 (sysupgrade from 1.9.x) is done except for its hardware tests (4.11): it lists 16 findings (S1–S16), and its 8 decisions (D-S1 to D-S8) were approved on 2026-12-20. R5 (APK repository setup on the device) is done (4.12), and its 4 decisions (D-A1 to D-A4) were approved on 2026-12-20. R6 (APK signing key and CI signing) is done (4.13), and its 5 decisions (D-K1 to D-K5) were approved on 2026-12-20. On 2026-12-20 the package upload became a requirement: the 25.12 release must not overwrite the 24.10 packages (section 1, R12). The GitHub Pages changes are deferred until the user chooses a new storage system: 4.14 records the facts for that choice. The publish job stays on the 25.12 branch (D-P1 was rejected on 2026-12-20), and updating it for the new storage blocks the first 1.10 release. R9 (OpenMANET/luci on 25.12) is done (4.15): 1.9's LuCI is Morse Micro's LuCI for 23.05.5, and its 3 decisions (D-L1 to D-L3) were approved on 2026-12-20. R11 (the Gateworks feed on 25.12) is done (4.16): pin the Gateworks `25.12` tip, and its 2 decisions (D-G1, D-G2) were approved on 2026-12-20. R12 is still open. The OpenMANET/packages fixes from 4.8 are approved and committed locally (section 1). On 2026-12-19 a working `iwinfo` command became a requirement: 4.10 now restores the C `iwinfo` with Morse's S1G support, built and tested in the 25.12 test tree, and `39b6e32` is needed for it. No other port work has started.
+**Status:** Draft 1. Research items R1, R2, R3, R4, R8 and R10 are done (section 4). R13 (Morse Micro) is done except for the hardware tests (4.10), and its userspace build check (U) is folded in. On 2026-12-19 a patch policy became a requirement (section 1). All patches were checked against it on 2026-12-19: Morse hostap (4.10), mac80211 (4.2, 4.9, M12) and the core hostapd and wifi-scripts edits (4.2, M17). Every OpenMANET patch is now ported, carried, or shown to be already upstream; only dead code and non-working parts are dropped, each named and confirmed on 2026-12-20. D-M1's calibration condition holds on all six boards (4.10), and that check found a new boot-order risk (M18), whose fix was approved on 2026-12-20 (D-M7). R7 (sysupgrade from 1.9.x) is done except for its hardware tests (4.11): it lists 16 findings (S1–S16), and its 8 decisions (D-S1 to D-S8) were approved on 2026-12-20. R5 (APK repository setup on the device) is done (4.12), and its 4 decisions (D-A1 to D-A4) were approved on 2026-12-20. R6 (APK signing key and CI signing) is done (4.13), and its 5 decisions (D-K1 to D-K5) were approved on 2026-12-20. On 2026-12-20 the package upload became a requirement: the 25.12 release must not overwrite the 24.10 packages (section 1, R12). The GitHub Pages changes are deferred until the user chooses a new storage system: 4.14 records the facts for that choice. The publish job stays on the 25.12 branch (D-P1 was rejected on 2026-12-20), and updating it for the new storage blocks the first 1.10 release. R9 (OpenMANET/luci on 25.12) is done (4.15): 1.9's LuCI is Morse Micro's LuCI for 23.05.5, and its 3 decisions (D-L1 to D-L3) were approved on 2026-12-20. R11 (the Gateworks feed on 25.12) is done (4.16): pin the Gateworks `25.12` tip, and its 2 decisions (D-G1, D-G2) were approved on 2026-12-20. R12 (CI workflows) is done (4.14 and 4.17): the APK key step and the release outputs are ready for 25.12, raven can join the release, and its 4 decisions (D-C1 to D-C4) are waiting for approval. With R12, every research item (R1–R13) is done. What remains is the storage choice (4.14), the hardware tests, and approval of the whole plan. The OpenMANET/packages fixes from 4.8 are approved and committed locally (section 1). On 2026-12-19 a working `iwinfo` command became a requirement: 4.10 now restores the C `iwinfo` with Morse's S1G support, built and tested in the 25.12 test tree, and `39b6e32` is needed for it. No other port work has started.
 **Date:** 2026-12-19
 **Branches (local only, not pushed):**
 
@@ -155,12 +155,12 @@ Each finding lists how it was checked.
 | R9 | Rebuilding OpenMANET/luci on luci `openwrt-25.12` (commit `4574ce50` from v25.12.7). | Diff OpenMANET/luci against upstream luci 24.10 to get the change set to re-apply (done, 4.15). |
 | R10 | `patches/<board>/` feed and tree patches still needed in 25.12? On 1.10.0-dev: morse reset, collectd (HaLow buffer, librrd lock, atomic config publish), glib2 libelf, Broadcom HCI UART, videoparser, iperf3 3.19.1, golang GCC 15, wifi-scripts skip HaLow, venice HCIUART_BCM and TIS TPM. | Check each against the v25.12.7 tree and feed pins. |
 | R11 | Gateworks `25.12` branch: which commit to pin, and do the venice packages still apply? | Inspect the branch (done, 4.16). |
-| R12 | CI workflows: APK publishing, 25.12 paths, raven (not currently in the release matrix). The 25.12 package upload must not overwrite the 24.10 packages (required, 2026-12-20). Its storage is deferred (4.14). | Review `.github/workflows/`. |
+| R12 | CI workflows: APK publishing, 25.12 paths, raven (not currently in the release matrix). The 25.12 package upload must not overwrite the 24.10 packages (required, 2026-12-20). Its storage is deferred (4.14). | Review `.github/workflows/` (done, 4.14 and 4.17). |
 | R13 | Morse Micro end to end: every kernel, mac80211, driver, firmware, userspace and runtime dependency between OpenMANET and Morse Micro, and its status on 25.12. Gateworks' 25.12 Morse integration (GW16167 wiki page and the Gateworks `25.12` feed) as a reference. | Four reviews with file:line evidence: kernel side, userspace packages with 25.12 build tests, runtime integration, and userspace/driver version compatibility. Then one consolidated section. |
 
 ## 4. Research results
 
-R1, R2, R3, R4, R8 and R10 are complete. R13 is complete apart from its hardware tests (4.10); its userspace build check is folded in. R7 is complete apart from its hardware tests (4.11). R5 is complete (4.12). R6 is complete (4.13). R9 is complete (4.15). R11 is complete (4.16). R12 is still open; 4.14 is the first part of R12. Every result below was checked against the v25.12.7 tree, a test application of the patch, or a test build, and the evidence is recorded with it.
+R1, R2, R3, R4, R8 and R10 are complete. R13 is complete apart from its hardware tests (4.10); its userspace build check is folded in. R7 is complete apart from its hardware tests (4.11). R5 is complete (4.12). R6 is complete (4.13). R9 is complete (4.15). R11 is complete (4.16). R12 is complete (4.14 and 4.17), with its storage part deferred (4.14). Every result below was checked against the v25.12.7 tree, a test application of the patch, or a test build, and the evidence is recorded with it.
 
 ### 4.1 R1: OpenMANET changes versus upstream drift
 
@@ -990,7 +990,7 @@ Evidence: `/home/corey/openmanet-1.10-artifacts/r6/`. It holds:
 
 ### 4.14 R12, part 1: package upload (storage deferred)
 
-On 2026-12-20 the user deferred the GitHub Pages changes: they will choose a new storage system for the 25.12 packages. This section records what that storage must serve, the facts for the choice, and what blocks the first 1.10 release until it exists. The rest of R12 is still open.
+On 2026-12-20 the user deferred the GitHub Pages changes: they will choose a new storage system for the 25.12 packages. This section records what that storage must serve, the facts for the choice, and what blocks the first 1.10 release until it exists. The rest of R12 is in 4.17.
 
 **What a release publishes today.** `.github/workflows/build-release.yml` is the same on 1.9.0-dev and 1.10.0-dev.
 - It runs for every pushed tag, and by hand (lines 6–15).
@@ -1024,7 +1024,7 @@ On 2026-12-20 the user deferred the GitHub Pages changes: they will choose a new
 
 Four kmods are selected by only one board. Two of them set kernel options: raven selects `kmod-pps-gpio` (`CONFIG_PPS_CLIENT_GPIO=m`), and ekh-bcm2711 selects `kmod-rfkill` (`CONFIG_RFKILL_FULL=m`, `CONFIG_RFKILL_INPUT=y`, `CONFIG_RFKILL_LEDS=y`). The other two, `kmod-mm6108` and `kmod-trelay` (ekh-bcm2711 only), set none. The 13 kmods both boards select differ only in y or m, which `package-metadata.pl` treats alike (line 64).
 
-The hash values come from the test tree's kernel configs, not the port's. The difference doesn't depend on them, because the two boards share every kernel config file. It matters only if raven joins the release (R12). Then either raven gets its own target directory, or the two boards select the same kmods. No other two boards share a target (resolved configs).
+The hash values come from the test tree's kernel configs, not the port's. The difference doesn't depend on them, because the two boards share every kernel config file. It matters only when raven's packages are published: raven's release build uploads none (4.17, D-C1). Then either raven gets its own target directory, or the two boards select the same kmods. No other two boards share a target (resolved configs).
 
 **Until the storage exists.** With no `25.12/` published, the two OpenMANET lines in `customfeeds.list` only warn on `apk update`, and the upstream lines still work (4.12 test 5). Hardware tests 20 and 22 wait for the storage.
 
@@ -1200,3 +1200,92 @@ Evidence: `/home/corey/openmanet-1.10-artifacts/r11/`. It holds:
 **Hardware test (added to 4.10's list).**
 
 24. On venice: Status > Overview shows the Gateworks Hardware panel with the board temperature and voltages; `gsc-update` and `gwsoc` run; after a boot from microSD and one from eMMC, the storage is still mounted and `/morse/scripts/chipreset.sh` holds the VENICE stub; HaLow comes up.
+
+### 4.17 R12, part 2: CI workflows on 25.12
+
+**Summary.** The 25.12 branch's CI needs three changes to build and release: 4.13's APK key step replaces the usign step, a new `release` input runs that step for every release build, and raven joins the release (D-C1). Everything else the release workflow reads keeps its path and name on 25.12: the output folders, the image names, `sha256sums` and the `dl` cache key. Two gaps that 1.9 already has came up. The published feeds lack 19 packages that three boards build, and 5 of them can't be installed (C5). Two PR workflows don't watch files their boards are built from (D-C2). Checked on 2026-12-20 against the v25.12.7 tree, the 1.10.0-dev workflows, OpenWrt's shared workflows (`openwrt/actions-shared-workflows` at `1c2c7d9`), GitHub's read-only API for OpenMANET/firmware, and the upload-artifact documentation. Nothing ran on GitHub, because everything stays local until review.
+
+**What CI has today** (1.10.0-dev is the same as 1.9.0-dev).
+- OpenMANET's own workflows: `build-firmware.yml` (one board's build, called by the others), `build-release.yml` (tags and manual runs), and `build-pr-<board>.yml` for ekh-bcm2710, ekh-bcm2711, halowlink2, ht-hd01-v2 and venice.
+- Upstream OpenWrt workflows, which call `openwrt/actions-shared-workflows@main`: `kernel.yml` (rewritten by OpenMANET to check the five shipping targets), `toolchain.yml`, `tools.yml`, `push-containers.yml`, `formal.yml`, `labeler.yml`, `label-kernel.yml`, `label-target.yml`, `issue-labeller.yml` and `github-release.yml`.
+- Run history (`evidence/actions-runs.txt`, `evidence/build-durations.txt`): the last release run on `24.10` (run 43523787447) took 80 to 124 minutes per board, and raven's one test build took 127 minutes. The build job's timeout is 240 minutes (`build-firmware.yml` line 44).
+
+| # | Finding | Effect | New? | Fix | Where |
+|---|---|---|---|---|---|
+| C1 | A release build writes a usign key (`build-firmware.yml` 98–123), and the workflow declares the two USIGN secrets (32–38) | The usign key does nothing on 25.12 (4.13 K4), and a build without it goes on with a throwaway key (K3) | New (APK) | 4.13's key step and the `APK_SIGNING_KEY` secret (D-K2 to D-K5, approved). Its condition becomes `inputs.release` (C2) | `build-firmware.yml` |
+| C2 | The key step is gated on `releasepackages`, the same input that uploads packages | An images-only release build (raven, D-C1) would get a throwaway key, and test 22 would fail on it | New | A separate `release` input. `build-release.yml` sets it on all six builds. The PR workflows don't set it, so their builds keep throwaway keys | `build-firmware.yml`, `build-release.yml` |
+| C3 | raven isn't in `build-release.yml` and has no PR workflow | 1.9 releases ship no raven image. A one-off workflow on the branch `test/1.9.0-dev-raven-115` built it once (run 48865574964, success) | No | D-C1 | `build-release.yml`, new `build-pr-raven.yml` |
+| C4 | Artifact names must be unique within a run. Since upload-artifact v4, "uploading to the same artifact via multiple jobs is not supported" (its README). raven has ekh-bcm2711's target and package architecture | With `releasepackages`, raven would upload a second `packages-targets-bcm27xx--bcm2711` and a second `packages-arch-aarch64_cortex-a72`, and the run would fail. Today ekh-bcm2710 and ht-hd01-v2 avoid this with an empty `cpu_arch` (`build-release.yml` lines 39 and 63) | No | raven builds images only until the storage update (D-C1). Its kmods can't share ekh-bcm2711's directory anyway (4.14) | `build-release.yml` |
+| C5 | Only one board per package architecture uploads `bin/packages/<arch>/`: ekh-bcm2711, halowlink2 and venice | The published feeds lack 19 openmanet-feed packages that ekh-bcm2710 (15), ht-hd01-v2 (3) and raven (1) build. 5 are offered on ekh-bcm2710 as installable packages (`=m`), so they can't be installed: `adsbtocot`, `mm6108-firmware`, `python3-aircot`, `python3-pytak` and `python3-websockets10`. The other 14 are in the images, so apk can't update them | No: the same on 1.9 today. None of the 19 is in packages-repo's `24.10/` (file list of 2026-12-20) | With the storage update (4.14). Not decided now | publish job |
+| C6 | `openmanet_setup.sh -b <board>` reads `boards/common/*_diffconfig` for every board (line 279) and applies `patches/<board>/*.patch` (lines 132–150) | The ht-hd01-v2 and venice PR workflows don't watch `boards/common/**`, and none watches `patches/<board>/**` or `scripts/openmanet_setup.sh`. A pull request that changes only those files builds nothing | No | D-C2 | `build-pr-*.yml` |
+| C7 | The stock import brings 25.12's own CI files, and drops two that 1.9 has | See "Upstream CI files" below | New | D-C3 | `.github/` |
+| C8 | `kernel.yml`, `toolchain.yml`, `tools.yml` and `push-containers.yml` skip pushes to `24.10`, OpenMANET's default branch (upstream skips `master`) | On the 25.12 branch's copy, the entry that counts is that branch's own name, because a push runs the workflow files of the pushed commit (4.13). The branch has no name yet | New | D-C4 | the four workflows |
+
+**What keeps its path and name on 25.12.** The release workflow copies files by path and by glob. Each was checked in the v25.12.7 tree.
+- Output folders: `bin/targets/<target>/<subtarget>/` and its `packages/` (`rules.mk` 150–151 and 180, the same in both trees), and `bin/packages/<arch>/<feed>/` (`include/feeds.mk` 11–14). Each package folder gets a signed `packages.adb`, an `index.json` and a `Packages.manifest` (`package/Makefile` 128–147).
+- Image names: OpenMANET's device recipes set their own `IMAGE_PREFIX` and `DEVICE_IMG_NAME` (bcm27xx image `Makefile` 271–272 and 285–286; `mt76x8.mk` 303–304; imx `cortexa53.mk` 92–93). The recipes carry to 25.12 (4.4), and 25.12's `include/image.mk` still names images through `DEVICE_IMG_NAME`, with the same `.gz` rule (lines 498–500 and 769–774).
+  - So the names keep 1.8.1's form, for example `openmanet-1.8.1-rpi4-mm6108-sdio-squashfs-sysupgrade.img.gz` and `openmanet-1.8.1-halowlink2-mm8108-squashfs-sysupgrade.bin` (`evidence/releases-assets.txt`).
+  - The globs `*.img.gz` and `*sysupgrade.bin` still match them (`build-firmware.yml` 147–148; `build-release.yml` 211–212 and 259–260).
+  - raven's image in its test run, `openmanet-1.9.0-raven-mm8108-usb-squashfs-sysupgrade.img.gz`, matches `*.img.gz` and no other board's name (`evidence/raven-run-48865574964-images.txt`).
+  - New in 25.12: venice, which sets `CONFIG_TARGET_ROOTFS_TARGZ=y`, also gets a per-device `rootfs.tar.gz` (`include/image.mk` 908–910). It matches none of the globs, so the release doesn't change.
+- `sha256sums`: the top `Makefile` is the same in both trees (the `checksum` target, lines 114–115), and so is the `sha256sums` macro (`rules.mk` 495–498 on 25.12).
+- The `dl` cache key is the board plus the hash of `feeds.conf.default` (line 74), with no `restore-keys`. 25.12's `feeds.conf.default` changes every pin (D-G1 alone changes one), so a 25.12 run never restores a 24.10 cache.
+- Host packages: 25.12's `include/prereq-build.mk` asks for nothing new. Its changes from the fork's only accept more tool locations (`gcp`, `gseq`, `grealpath`, `gstat` and `ginstall` from the build's own tools) and `python3.13`, and fix a typo. openmanet-build runs Ubuntu 24.04 LTS, like the runner (`runs-on: ubuntu-24.04`, line 43), and it has every package the workflow installs (lines 63–67).
+
+**The shared OpenWrt workflows.** For a branch that isn't named `openwrt-NN.NN`, `reusable_build.yml` takes `main` as the base branch (lines 104–125). So `kernel.yml` builds with `ghcr.io/openwrt/tools:latest` and OpenWrt's snapshot toolchain: GCC 15.3.0 in the run of 2026-12-19, where all five targets passed (run 50415038062; `evidence/kernel-run-50415038062-container.txt`). The 25.12 branch gets the same. The firmware itself is built by `build-firmware.yml`, with the tree's own toolchain.
+
+**Upstream CI files** (the file lists are in `evidence/gh-*.txt`).
+- OpenMANET's changes to upstream's 24.10 files, which the CI commit re-applies:
+  - it added its 7 workflows, and removed `FUNDING.yml`, `coverity.yml` and `packages.yml`;
+  - it rewrote `kernel.yml`, and changed `formal.yml` (`post_comment: false`, job permissions), the `branches-ignore` of four workflows (C8), and the PR and issue templates.
+  - Upstream didn't change the templates or `workflows/scripts/` in 25.12, so OpenMANET's versions apply as they are.
+- What 25.12 changes upstream: it adds `build-pr-profile.yml`, `llm-review.yml`, `llm-review-rules.md` and `formalities.json`, and removes `formal.yml` and `labeler.yml`. `kernel.yml` gains a manual trigger and a per-event concurrency group, `github-release.yml` moves to checkout v6 and action-gh-release v3, and `.github/labeler.yml` lists new targets.
+- What those files would do in OpenMANET's repository:
+  - `llm-review.yml` runs only when the repository owner is `openwrt`, and so does Coverity;
+  - `build-pr-profile.yml` builds a stock OpenWrt profile named in a pull request's text, not an OpenMANET board;
+  - `packages.yml` builds every core package for two targets OpenMANET doesn't ship (malta/be and x86/64), on pushes and pull requests that touch `package/**`, `include/**` and other core paths. Only its cache upload is limited to OpenWrt;
+  - no file in `openwrt/actions-shared-workflows` reads `formalities.json` or `llm-review-rules.md` (`grep`, at `1c2c7d9`).
+- `labeler.yml` is upstream's 24.10 file, unchanged by OpenMANET. It has failed to start on all 23 runs since 2026-12-05, and it last ran on 2026-12-01. That happens on 1.9 and isn't caused by 25.12; the cause wasn't looked into.
+
+**Proposed changes** (`proposed/`, for the port's CI commit).
+- `build-firmware.yml` (`build-firmware.yml.diff`): the `release` input, the `APK_SIGNING_KEY` secret in place of the two USIGN secrets, and the key step in place of the usign step. The step is 4.13's tested step; only its condition differs (`inputs.release`).
+- `build-release.yml` (`build-release.yml.diff`): `release: true` on the five builds, raven as a sixth, images-only build (D-C1), and the `release` job waits for raven.
+  - `publish-packages` doesn't change. It stays until the storage update, and that update still blocks the first 1.10 release (4.14).
+- `build-pr-raven.yml` (D-C1). The PR path filters follow D-C2.
+- The other CI files follow D-C3 and D-C4.
+- No change: `kernel.yml`'s targets (raven's `bcm27xx/bcm2711` is already there), the PR workflows' inputs, the cache step, the artifact steps and the release job's globs.
+- Before the first release run on the 25.12 branch, the user loads `APK_SIGNING_KEY` (D-K1). The USIGN secrets stay for 1.9.x builds.
+
+**Tests** (`tests/`).
+- `check-workflows.py` parses the proposed files and checks that:
+  - every call of `build-firmware.yml` passes declared inputs of the right type;
+  - every `needs` names a job;
+  - the key step's condition, secret and order are right, and no usign line is left;
+  - no two artifacts in a release run share a name: 14 names, no duplicates.
+  - Its negative test gives raven package uploads, and it finds the two clashing names.
+- `arch-feed-gap.py` lists, for each board whose packages aren't uploaded, the openmanet-feed packages it builds that the uploading board doesn't. It gives the same result from 24.10's and 25.12's resolved configurations. `arch-feed-gap-live.txt` looks each one up in packages-repo's file list: 0 of 19 are there.
+
+**Not verified yet.**
+- Any run on GitHub, since nothing was pushed. The first push of the 25.12 branch will show whether the runner's package list is enough for 25.12's packages, and how the build times compare with the 240-minute timeout.
+- actionlint wasn't run: auto mode blocked building it on openmanet-build. The files were checked with PyYAML and `check-workflows.py` instead.
+- 25.12's image names from a real build: they come from reading the recipes. The board builds in the port will show them.
+- Why `labeler.yml` fails to start.
+
+Evidence: `/home/corey/openmanet-1.10-artifacts/r12/`. It holds:
+- `proposed/`: `build-firmware.yml`, `build-release.yml` and `build-pr-raven.yml`, with diffs of the first two;
+- `tests/`: `check-workflows.py` with its two outputs, and `arch-feed-gap.py` with its outputs;
+- `evidence/`: the `.github` file lists, the GitHub run history and build times, the kernel run's container and toolchain, raven's test image, the 1.8 release asset names, the raven test workflow, and the `reusable_build.yml` excerpt.
+
+**Decisions** (proposed, waiting for approval).
+- **D-C1:** raven in CI.
+  - **(a) Recommended.** Add raven to `build-release.yml` as an images-only release build (`release: true`, `releasepackages: false`), have the `release` job wait for it, and add `build-pr-raven.yml`. Its images then get the production key. Its packages wait for the storage update, which must also give raven its own target directory or make the two boards' kmods match (4.14).
+  - **(b)** Keep raven out of the release and PR workflows, as in 1.9.
+- **D-C2:** PR path filters.
+  - **(a) Recommended.** Each board's PR workflow also watches `boards/common/**`, `patches/<board>/**` and `scripts/openmanet_setup.sh`, which the setup script reads for that board.
+  - **(b)** Keep 1.9's filters.
+- **D-C3:** upstream's CI files.
+  - **(a) Recommended.** Re-apply OpenMANET's changes (its workflows, its edits and the three removals), keep OpenMANET's `formal.yml`, and remove 25.12's four new files, as 1.9 removed `coverity.yml`, `packages.yml` and `FUNDING.yml`. `labeler.yml` goes, because upstream dropped it.
+  - **(b)** Keep upstream's 25.12 files as imported, and add OpenMANET's changes on top.
+- **D-C4:** the name of the 25.12 release branch.
+  - **(a) Recommended.** `25.12`, like `24.10`, and like the OpenMANET/luci (D-L1) and Gateworks 25.12 branches. Its four workflows then skip pushes to `25.12`.
+  - **(b)** Another name, which the four workflows then list.
