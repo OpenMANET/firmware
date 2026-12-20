@@ -1,6 +1,6 @@
 # OpenMANET 1.10: Migration from OpenWrt 24.10 to 25.12
 
-**Status:** Draft 1. Research items R1, R2, R3, R4, R8 and R10 are done (section 4). R13 (Morse Micro) is done except for the hardware tests (4.10), and its userspace build check (U) is folded in. On 2026-12-19 a patch policy became a requirement (section 1). All patches were checked against it on 2026-12-19: Morse hostap (4.10), mac80211 (4.2, 4.9, M12) and the core hostapd and wifi-scripts edits (4.2, M17). Every OpenMANET patch is now ported, carried, or shown to be already upstream; only dead code and non-working parts are dropped, each named and confirmed on 2026-12-20. D-M1's calibration condition holds on all six boards (4.10), and that check found a new boot-order risk (M18), whose fix was approved on 2026-12-20 (D-M7). R7 (sysupgrade from 1.9.x) is done except for its hardware tests (4.11): it lists 16 findings (S1–S16), and its 8 decisions (D-S1 to D-S8) were approved on 2026-12-20. R5 (APK repository setup on the device) is done (4.12); its 4 decisions (D-A1 to D-A4) wait for approval. R6 (APK signing key and CI signing) is done (4.13); its 5 decisions (D-K1 to D-K5) wait for approval. R9, R11 and R12 are still open. The OpenMANET/packages fixes from 4.8 are approved and committed locally (section 1). On 2026-12-19 a working `iwinfo` command became a requirement: 4.10 now restores the C `iwinfo` with Morse's S1G support, built and tested in the 25.12 test tree, and `39b6e32` is needed for it. No other port work has started.
+**Status:** Draft 1. Research items R1, R2, R3, R4, R8 and R10 are done (section 4). R13 (Morse Micro) is done except for the hardware tests (4.10), and its userspace build check (U) is folded in. On 2026-12-19 a patch policy became a requirement (section 1). All patches were checked against it on 2026-12-19: Morse hostap (4.10), mac80211 (4.2, 4.9, M12) and the core hostapd and wifi-scripts edits (4.2, M17). Every OpenMANET patch is now ported, carried, or shown to be already upstream; only dead code and non-working parts are dropped, each named and confirmed on 2026-12-20. D-M1's calibration condition holds on all six boards (4.10), and that check found a new boot-order risk (M18), whose fix was approved on 2026-12-20 (D-M7). R7 (sysupgrade from 1.9.x) is done except for its hardware tests (4.11): it lists 16 findings (S1–S16), and its 8 decisions (D-S1 to D-S8) were approved on 2026-12-20. R5 (APK repository setup on the device) is done (4.12), and its 4 decisions (D-A1 to D-A4) were approved on 2026-12-20. R6 (APK signing key and CI signing) is done (4.13), and its 5 decisions (D-K1 to D-K5) were approved on 2026-12-20. On 2026-12-20 the package upload became a requirement: the 25.12 release must not overwrite the 24.10 packages (section 1, R12). R9, R11 and R12 are still open. The OpenMANET/packages fixes from 4.8 are approved and committed locally (section 1). On 2026-12-19 a working `iwinfo` command became a requirement: 4.10 now restores the C `iwinfo` with Morse's S1G support, built and tested in the 25.12 test tree, and `39b6e32` is needed for it. No other port work has started.
 **Date:** 2026-12-19
 **Branches (local only, not pushed):**
 
@@ -43,6 +43,9 @@
 | DHCP client identity (4.11 S9) | Restore the 24.10 behaviour with 25.12's `sendclientid` option. Decided 2026-12-20. Applied with a 2-line core edit to netifd's `dhcp.sh` and odhcp6c's `dhcpv6.sh` (D-S7, approved 2026-12-20). |
 | Sysupgrade decisions (4.11) | Approved 2026-12-20, as recommended: D-S1 (halowlink2 compat 1.1), D-S2 (venice GW82xx-2x), D-S3 (restored-wireless marker on every board), D-S4 (`morse.sh` and Morse's EU migration in netifd-morse), D-S5 (M11 widened to every lost channel), D-S6 (port Morse's uhttpd reverse-proxy patch), D-S7 (the DHCP core edit) and D-S8 (packages fixes S10–S12). |
 | Morse decisions (4.10) | Approved 2026-12-19: D-M1, on condition that every device still gets its correct calibration (BCF) files (checked: it holds on all six boards, 4.10); D-M2 (keep `39b6e32`); D-M3 (Morse userspace to mm8108-2.2.3); D-M4 (EU/GB 2 MHz migration); D-M5 (merged iwinfo as a patch in the openmanet feed); D-M6 (2-line wifi-scripts edit in the firmware tree). Approved 2026-12-20: D-M7 (the M18 boot-order fix). |
+| APK repository decisions (4.12) | Approved 2026-12-20, as recommended: D-A1 (OpenMANET's lines in `customfeeds.list`), D-A2 option (b) (upstream feed lines tagged `@openwrt`), D-A3 (venice's stale `CONFIG_VERSION_REPO` deleted) and D-A4 (`luci-app-package-manager` replaces `luci-app-opkg`). |
+| APK signing decisions (4.13) | Approved 2026-12-20, as recommended: D-K1 (production key made on openmanet-build as the first port step), D-K2 option (a) (indexes signed in the release build), D-K3 (one secret, `APK_SIGNING_KEY`), D-K4 (no usign key on the 25.12 branch) and D-K5 (a release build fails without the right key). |
+| Package upload | **Required** (2026-12-20): packages are uploaded to packages-repo as part of each firmware release. The upload must be updated for 25.12, and it must not overwrite the 24.10 packages already there (R12). |
 
 ---
 
@@ -150,7 +153,7 @@ Each finding lists how it was checked.
 | R9 | Rebuilding OpenMANET/luci on luci `openwrt-25.12` (commit `4574ce50` from v25.12.7). | Diff OpenMANET/luci against upstream luci 24.10 to get the change set to re-apply. |
 | R10 | `patches/<board>/` feed and tree patches still needed in 25.12? On 1.10.0-dev: morse reset, collectd (HaLow buffer, librrd lock, atomic config publish), glib2 libelf, Broadcom HCI UART, videoparser, iperf3 3.19.1, golang GCC 15, wifi-scripts skip HaLow, venice HCIUART_BCM and TIS TPM. | Check each against the v25.12.7 tree and feed pins. |
 | R11 | Gateworks `25.12` branch: which commit to pin, and do the venice packages still apply? | Inspect the branch. |
-| R12 | CI workflows: APK publishing, 25.12 paths, raven (not currently in the release matrix). | Review `.github/workflows/`. |
+| R12 | CI workflows: APK publishing, 25.12 paths, raven (not currently in the release matrix). The 25.12 package upload must not overwrite the 24.10 packages (required, 2026-12-20). | Review `.github/workflows/`. |
 | R13 | Morse Micro end to end: every kernel, mac80211, driver, firmware, userspace and runtime dependency between OpenMANET and Morse Micro, and its status on 25.12. Gateworks' 25.12 Morse integration (GW16167 wiki page and the Gateworks `25.12` feed) as a reference. | Four reviews with file:line evidence: kernel side, userspace packages with 25.12 build tests, runtime integration, and userspace/driver version compatibility. Then one consolidated section. |
 
 ## 4. Research results
@@ -863,7 +866,7 @@ Evidence: `/home/corey/openmanet-1.10-artifacts/r5/`. It holds:
 - `tests/`: the busybox and apk tests, with their output;
 - `upstream-index/`: the upstream indexes, the version overlap and the live-feed evidence.
 
-**Decisions (waiting for approval).**
+**Decisions.** All four were approved on 2026-12-20, as recommended (D-A2 option (b)).
 - **D-A1:** write OpenMANET's two lines into `customfeeds.list`, replacing only packages-repo lines (A1). They stay visible and editable on LuCI's Software page, as 1.9's `customfeeds.conf` was. A user's own lines also survive upgrades, which they didn't on 1.9. (Not chosen: a separate `openmanet.list`, which apk reads but LuCI doesn't show.)
 - **D-A2:** how to handle A5. Three options:
   - **(a)** Keep 1.9's behaviour and add a release note: install packages freely, but don't upgrade system packages with `apk upgrade` or LuCI's Updates tab; update with sysupgrade images.
@@ -965,7 +968,7 @@ Evidence: `/home/corey/openmanet-1.10-artifacts/r6/`. It holds:
 - `proposed/`: `make-apk-key.sh`, `build-firmware-apk-key-step.yml` and `bsp-common-Makefile.diff`;
 - `tests/`: `apk-signing-test.sh` with both outputs, `ci-key-step-test.sh` with its output, and `build-apk-mbedtls.sh` with the mbedtls options it applies.
 
-**Decisions (waiting for approval).**
+**Decisions.** All five were approved on 2026-12-20, as recommended (D-K2 option (a)).
 - **D-K1:** make the production key with `make-apk-key.sh` on openmanet-build, in `~/.openmanet-keys/apk/`, as the first port step. The user then loads it with `gh secret set` and keeps an offline copy.
 - **D-K2:** where the key signs. Two options:
   - **(a) Recommended.** In the build: a release build gets the key in its build root, as it gets the usign key today, and the build signs every index itself (K5 guards the pair).
