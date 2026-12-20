@@ -1,0 +1,15 @@
+add width to info op
+
+[OpenMANET: taken from MorseMicro/openwrt mm/v24.10.8 (97d4e0d7), where it
+applies to rpcd bba95191. Refreshed for rpcd d99f703e.]
+
+--- a/iwinfo.c
++++ b/iwinfo.c
+@@ -344,6 +344,7 @@ rpc_iwinfo_info(struct ubus_context *ctx
+ 	rpc_iwinfo_call_int("channel", iw->channel, NULL);
+ 	rpc_iwinfo_call_int("center_chan1", iw->center_chan1, NULL);
+ 	rpc_iwinfo_call_int("center_chan2", iw->center_chan2, NULL);
++	rpc_iwinfo_call_int("center_width", iw->center_width, NULL);
+ 
+ 	rpc_iwinfo_call_int("frequency", iw->frequency, NULL);
+ 	rpc_iwinfo_call_int("frequency_offset", iw->frequency_offset, NULL);

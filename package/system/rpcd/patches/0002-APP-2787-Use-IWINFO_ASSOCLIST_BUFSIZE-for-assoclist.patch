@@ -1,0 +1,71 @@
+From 49ee6cdf14a7d4948a3980113e6e093d0ac19144 Mon Sep 17 00:00:00 2001
+From: Evan Benn <evan.benn@morsemicro.com>
+Date: Thu, 20 Mar 2025 16:13:17 +1100
+Subject: [PATCH] APP-2787: Use IWINFO_ASSOCLIST_BUFSIZE for assoclist
+
+Because the buffer is now large (1.38MiB), use the heap.
+
+[OpenMANET: taken from MorseMicro/openwrt mm/v24.10.8 (97d4e0d7), where it
+applies to rpcd bba95191. Refreshed for rpcd d99f703e. Also release the
+iwinfo backend when the requested station is not found. Upstream rpcd
+and Morse's version of this patch both return on that path without
+calling rpc_iwinfo_close(), the leak upstream 2decaec fixed in the
+survey call.]
+---
+ iwinfo.c | 24 +++++++++++++++++-------
+ 1 file changed, 17 insertions(+), 7 deletions(-)
+
+--- a/iwinfo.c
++++ b/iwinfo.c
+@@ -520,19 +520,25 @@ rpc_iwinfo_assoclist(struct ubus_context
+ {
+ 	int i, rv, len;
+ 	char mac[18];
+-	char res[IWINFO_BUFSIZE];
+ 	struct iwinfo_assoclist_entry *a;
+ 	struct ether_addr *macaddr = NULL;
+ 	void *c = NULL, *d, *e;
+ 	struct blob_attr *tb[__RPC_A_MAX];
+ 	bool found = false;
++	int ret = UBUS_STATUS_OK;
++	char *res = malloc(IWINFO_ASSOCLIST_BUFSIZE);
++
++	if (!res)
++		return UBUS_STATUS_UNKNOWN_ERROR;
+ 
+ 	blobmsg_parse(rpc_assoclist_policy, __RPC_A_MAX, tb,
+ 	              blob_data(msg), blob_len(msg));
+ 
+ 	rv = __rpc_iwinfo_open(tb[RPC_A_DEVICE]);
+-	if (rv)
+-		return rv;
++	if (rv) {
++		ret = rv;
++		goto err;
++	}
+ 
+ 	if (tb[RPC_A_MACADDR])
+ 		macaddr = ether_aton(blobmsg_data(tb[RPC_A_MACADDR]));
+@@ -603,14 +609,18 @@ rpc_iwinfo_assoclist(struct ubus_context
+ 
+ 	if (!macaddr)
+ 		blobmsg_close_array(&buf, c);
+-	else if (!found)
+-		return UBUS_STATUS_NOT_FOUND;
++	else if (!found) {
++		rpc_iwinfo_close();
++		ret = UBUS_STATUS_NOT_FOUND;
++		goto err;
++	}
+ 
+ 	ubus_send_reply(ctx, req, buf.head);
+ 
+ 	rpc_iwinfo_close();
+-
+-	return UBUS_STATUS_OK;
++err:
++	free(res);
++	return ret;
+ }
+ 
+ static int

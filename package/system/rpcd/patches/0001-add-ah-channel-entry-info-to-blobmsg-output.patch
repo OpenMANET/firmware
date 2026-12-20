@@ -1,0 +1,31 @@
+From 60d2e714b5f3f050b5b77019739215265e860497 Mon Sep 17 00:00:00 2001
+From: Arien Judge <arien.judge@morsemicro.com>
+Date: Wed, 10 May 2023 21:08:12 +1000
+Subject: [PATCH] add ah channel entry info to blobmsg output
+
+[OpenMANET: taken from MorseMicro/openwrt mm/v24.10.8 (97d4e0d7), where it
+applies to rpcd bba95191. Refreshed for rpcd d99f703e. Only the scan
+result's s1g_operation table is carried. The patch's other hunk, which
+set hwmode "ah" and an htmode for 802.11ah, is left out because it can
+never run: 0001-Implement-S1G-iwinfo-parsing-support.patch sorts first
+and returns as soon as it has set hwmode "ah", on Morse's tree as well.]
+---
+ iwinfo.c | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+--- a/iwinfo.c
++++ b/iwinfo.c
+@@ -458,6 +458,13 @@ rpc_iwinfo_scan(struct ubus_context *ctx
+ 				blobmsg_close_table(&buf, t);
+ 			}
+ 
++			if (e->s1g_chan_info.primary_chan) {
++				t = blobmsg_open_table(&buf, "s1g_operation");
++				blobmsg_add_u32(&buf, "primary_channel", e->s1g_chan_info.primary_chan);
++				blobmsg_add_u32(&buf, "channel_width", e->s1g_chan_info.chan_width);
++				blobmsg_close_table(&buf, t);
++			}
++
+ 			rpc_iwinfo_add_encryption("encryption", &e->crypto);
+ 
+ 			blobmsg_close_table(&buf, d);
