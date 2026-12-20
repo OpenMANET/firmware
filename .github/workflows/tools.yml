@@ -12,7 +12,7 @@ on:
       - 'tools/**'
       - '.github/workflows/tools.yml'
     branches-ignore:
-      - master
+      - '25.12'
 
 permissions:
   contents: read

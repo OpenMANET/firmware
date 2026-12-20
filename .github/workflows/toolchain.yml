@@ -10,7 +10,7 @@ on:
       - '.github/workflows/toolchain.yml'
       - 'toolchain/**'
     branches-ignore:
-      - master
+      - '25.12'
 
 permissions:
   contents: read
