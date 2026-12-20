@@ -2051,6 +2051,9 @@ void hostapd_ubus_notify_type(struct hostapd_data *hapd, const char *type)
 #ifdef CONFIG_DPP
 void hostapd_ubus_notify_dpp_conf_failed(struct hostapd_data *hapd)
 {
+	if (!ctx)
+		return;
+
 	blob_buf_init(&b, 0);
 
 	blobmsg_add_string(&b, "ifname", hapd->conf->iface);
@@ -2062,6 +2065,9 @@ void hostapd_ubus_notify_dpp_conf_failed(struct hostapd_data *hapd)
 #ifdef CONFIG_DPP3
 void hostapd_ubus_notify_dpp_pb_result(struct hostapd_data *hapd, const char *status)
 {
+	if (!ctx)
+		return;
+
 	blob_buf_init(&b, 0);
 
 	blobmsg_add_string(&b, "ifname", hapd->conf->iface);
