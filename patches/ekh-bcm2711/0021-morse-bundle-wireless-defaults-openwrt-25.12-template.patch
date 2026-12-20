@@ -1,0 +1,65 @@
+Subject: [PATCH] morse-bundle: give mac80211 radios their defaults on OpenWrt 25.12
+
+morse-wireless-defaults, run by Morse's 95-morse-wireless-defaults,
+sets up the default APs of a fresh install: psk2, the hostname as
+SSID, the stored or a random key, channel 6 on 2.4 GHz, and then it
+deletes disabled. It only touches a device with disabled=1, which
+OpenWrt 24.10's mac80211.uc put on the wifi-device. OpenWrt 25.12's
+mac80211.uc puts disabled=1 on the default wifi-iface instead and
+nothing on the device, so the script skipped every mac80211 radio:
+the 2.4 GHz APs of halowlink2 and ht-hd01-v2 no longer got channel 6
+as on 1.9, and any other mac80211 radio present at first boot (a USB
+adapter, say) stayed disabled instead of getting a psk2 AP (plan G2).
+
+A mac80211 device without its own disabled option now goes by its
+default wifi-iface, and enabling it deletes the option there. Morse
+devices are unchanged: netifd-morse still puts disabled=1 on the
+device. For the 25.12 template the script now gives the same config
+as the unpatched script gave for the 24.10 template.
+
+PKG_RELEASE 3 -> 4: on the ekh boards this patch applies after
+0001-bcm27xx-disable-generic-morse-reset.patch, which sets 3.
+
+---
+--- a/feeds/morse/hardware/morse-bundle/Makefile
++++ b/feeds/morse/hardware/morse-bundle/Makefile
+@@ -7,7 +7,7 @@
+ include $(TOPDIR)/rules.mk
+ 
+ PKG_NAME:=morse-bundle
+-PKG_RELEASE=3
++PKG_RELEASE=4
+ 
+ PKG_MAINTAINER:=Morse Micro
+ 
+--- a/feeds/morse/hardware/morse-bundle/files/morse/scripts/morse-wireless-defaults
++++ b/feeds/morse/hardware/morse-bundle/files/morse/scripts/morse-wireless-defaults
+@@ -45,10 +45,19 @@
+ 
+ _change_device_defaults() {
+ 	local config="$1"
++	local disabled_option="wireless.$config.disabled"
+ 
+ 	# If the device is enabled, it's already mutated from its default config
+ 	# so we shouldn't touch it.
+ 	config_get disabled "$config" disabled
++	# OpenMANET: OpenWrt 25.12's mac80211.uc puts disabled=1 on the default
++	# wifi-iface, not on the wifi-device, so a mac80211 device without its
++	# own disabled option goes by its default wifi-iface.
++	config_get type "$config" type
++	if [ -z "$disabled" ] && [ "$type" = mac80211 ]; then
++		config_get disabled "default_$config" disabled
++		disabled_option="wireless.default_$config.disabled"
++	fi
+ 	if [ "$disabled" != 1 ]; then
+ 		return
+ 	fi
+@@ -148,7 +157,7 @@
+ 	[ -n "$effective_country" ] && uci set "wireless.$config.country=$effective_country"
+ 
+ 	uci batch <<- END
+-		delete wireless.$config.disabled
++		delete $disabled_option
+ 		set wireless.default_$config.ssid='$default_ssid'
+ 		set wireless.default_$config.key='$default_wifi_key'
+ 	END
