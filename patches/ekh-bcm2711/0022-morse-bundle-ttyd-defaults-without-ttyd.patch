@@ -1,0 +1,46 @@
+Subject: [PATCH] morse-bundle: leave uhttpd alone when ttyd is not installed
+
+Morse's 50-ttyd uci-defaults script sets up ttyd: it listens everywhere,
+starts disabled, and is reached through uhttpd at /ttyd. ht-hd01-v2 and
+halowlink2 ship no ttyd. There the script still adds the uhttpd
+reverse_proxy entry /ttyd=127.0.0.1:7681/, then its uci set on the
+missing ttyd config fails, so the script stays and does the same at
+every boot. On 1.10 uhttpd honours reverse_proxy (Morse's
+0018-reverse-proxy.patch), so /ttyd is proxied to a port nothing
+listens on.
+
+The script in 1.9's Morse feed (fc332b0) only changed ttyd: on these
+boards its uci set failed too, it stayed, and it changed nothing else.
+Stop at the top when there is no ttyd config, with the same non-zero
+exit: the script stays, as on 1.9, and sets ttyd up on the first boot
+after ttyd is installed. Boards that ship ttyd get the same config as
+before.
+
+PKG_RELEASE 4 -> 5: on the ekh boards this patch applies after 0001 and 0021,
+which set 3 and then 4.
+
+---
+--- a/feeds/morse/hardware/morse-bundle/files/etc/uci-defaults/50-ttyd
++++ b/feeds/morse/hardware/morse-bundle/files/etc/uci-defaults/50-ttyd
+@@ -1,3 +1,10 @@
++# OpenMANET: ht-hd01-v2 and halowlink2 ship no ttyd, so there is nothing
++# to set up. Stop before the uhttpd reverse proxy entry below, which
++# would point /ttyd at a port nothing listens on, and exit non-zero, as
++# Morse's earlier script did on these boards (its uci set failed): the
++# script stays and sets ttyd up on the first boot after ttyd is installed.
++[ -f /etc/config/ttyd ] || exit 1
++
+ defaults_version="$(uci -q get ttyd.@ttyd[0].defaults_version)"
+ defaults_version="${defaults_version:-0}"
+ 
+--- a/feeds/morse/hardware/morse-bundle/Makefile
++++ b/feeds/morse/hardware/morse-bundle/Makefile
+@@ -7,7 +7,7 @@
+ include $(TOPDIR)/rules.mk
+ 
+ PKG_NAME:=morse-bundle
+-PKG_RELEASE=4
++PKG_RELEASE=5
+ 
+ PKG_MAINTAINER:=Morse Micro
+ 
