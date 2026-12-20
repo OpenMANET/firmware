@@ -1193,7 +1193,7 @@ Evidence: `/home/corey/openmanet-1.10-artifacts/r11/`. It holds:
 - `tests/`: `gw-branch-compare.sh`, `gw-build-test.sh` (with the build logs) and `regen-ftdi-2410.sh`, each with its output, and `gw-selected.py`;
 - `evidence/`: the boards' Gateworks packages, `luci-app-gateworks-check.txt`, `bsp-venice-check.txt`, and the 25.12 ftdi-usb-spi archive.
 
-**Decisions.** Both were approved on 2026-12-20, as recommended (D-G2 option (a)). D-G2 was applied to the 25.12 test tree the same day: it now has its own hard-linked download folder, which holds the 25.12 ftdi-usb-spi archive, while `/home/corey/firmware/dl` keeps the 24.10 one.
+**Decisions.** Both were approved on 2026-12-20, as recommended (D-G2 option (a)). D-G2 was applied to the 25.12 test tree the same day: it now has its own hard-linked download folder (since 2026-12-20 at `/home/corey/dl-25.12`, outside the session scratchpad), which holds the 25.12 ftdi-usb-spi archive, while `/home/corey/firmware/dl` keeps the 24.10 one.
 - **D-G1 (recommended):** pin the Gateworks feed at `884f236fe4608ee9ccd0ff07e898be0ba9a09584`, the tip of its `25.12` branch, in `feeds.conf.default` (in the port's feeds commit).
 - **D-G2:** the shared download folder on openmanet-build.
   - **(a) Recommended.** Give 25.12 builds their own download folder. CI needs no change. Copying the 4.0 GB folder costs disk (12 GB free on 2026-12-20). A hard-linked copy (`cp -al`) costs nothing at first, and it's safe on openmanet-build: each build's `tmp/` is on the same filesystem as `dl/`, and the build moves new downloads into place with a rename (`download.pl` 253, `dl_github_archive.py` 285, `include/download.mk` rawgit `mv`).
@@ -1293,3 +1293,12 @@ Evidence: `/home/corey/openmanet-1.10-artifacts/r12/`. It holds:
 - **D-C4:** the name of the 25.12 release branch.
   - **(a) Recommended.** `25.12`, like `24.10`, and like the OpenMANET/luci (D-L1) and Gateworks 25.12 branches. Its four workflows then skip pushes to `25.12`.
   - **(b)** Another name, which the four workflows then list.
+
+## 5. Port progress
+
+The whole plan was approved on 2026-12-20, and the port started the same day. Each step is a local commit on firmware `1.10.0-dev` unless it says otherwise. Nothing is pushed.
+
+| Step | What | Result |
+|---|---|---|
+| 1 | D-K1: make the production APK key on openmanet-build | Done 2026-12-20. ECDSA P-256 key in `~/.openmanet-keys/apk/` (private key mode 600, never printed). Public key `openmanet-packages.pem`, SHA-256 fingerprint `bc1071e5de5b5312`. **Open for the user:** load it with `gh secret set APK_SIGNING_KEY -R OpenMANET/firmware < ~/.openmanet-keys/apk/openmanet-apk-private-key.pem`, and keep an offline copy. |
+| 2 | Import stock v25.12.7 | Done 2026-12-20, commit `1c6e7912`. Every file has the same mode and blob as the tag (10,480 files; tag object `518da412`, commit `9b2171e9`, checked against git.openwrt.org). The plan document is the only other file. |
