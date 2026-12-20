@@ -1,6 +1,6 @@
 # OpenMANET 1.10: Migration from OpenWrt 24.10 to 25.12
 
-**Status:** Draft 1. Research items R1, R2, R3, R4, R8 and R10 are done (section 4). R13 (Morse Micro) is done except for the hardware tests (4.10), and its userspace build check (U) is folded in. On 2026-12-19 a patch policy became a requirement (section 1). All patches were checked against it on 2026-12-19: Morse hostap (4.10), mac80211 (4.2, 4.9, M12) and the core hostapd and wifi-scripts edits (4.2, M17). Every OpenMANET patch is now ported, carried, or shown to be already upstream; only dead code and non-working parts are dropped, each named and confirmed on 2026-12-20. D-M1's calibration condition holds on all six boards (4.10), and that check found a new boot-order risk (M18), whose fix was approved on 2026-12-20 (D-M7). R7 (sysupgrade from 1.9.x) is done except for its hardware tests (4.11): it lists 16 findings (S1–S16), and its 8 decisions (D-S1 to D-S8) were approved on 2026-12-20. R5 (APK repository setup on the device) is done (4.12), and its 4 decisions (D-A1 to D-A4) were approved on 2026-12-20. R6 (APK signing key and CI signing) is done (4.13), and its 5 decisions (D-K1 to D-K5) were approved on 2026-12-20. On 2026-12-20 the package upload became a requirement: the 25.12 release must not overwrite the 24.10 packages (section 1, R12). The GitHub Pages changes are deferred until the user chooses a new storage system: 4.14 records the facts for that choice. The publish job stays on the 25.12 branch (D-P1 was rejected on 2026-12-20), and updating it for the new storage blocks the first 1.10 release. R9, R11 and R12 are still open. The OpenMANET/packages fixes from 4.8 are approved and committed locally (section 1). On 2026-12-19 a working `iwinfo` command became a requirement: 4.10 now restores the C `iwinfo` with Morse's S1G support, built and tested in the 25.12 test tree, and `39b6e32` is needed for it. No other port work has started.
+**Status:** Draft 1. Research items R1, R2, R3, R4, R8 and R10 are done (section 4). R13 (Morse Micro) is done except for the hardware tests (4.10), and its userspace build check (U) is folded in. On 2026-12-19 a patch policy became a requirement (section 1). All patches were checked against it on 2026-12-19: Morse hostap (4.10), mac80211 (4.2, 4.9, M12) and the core hostapd and wifi-scripts edits (4.2, M17). Every OpenMANET patch is now ported, carried, or shown to be already upstream; only dead code and non-working parts are dropped, each named and confirmed on 2026-12-20. D-M1's calibration condition holds on all six boards (4.10), and that check found a new boot-order risk (M18), whose fix was approved on 2026-12-20 (D-M7). R7 (sysupgrade from 1.9.x) is done except for its hardware tests (4.11): it lists 16 findings (S1–S16), and its 8 decisions (D-S1 to D-S8) were approved on 2026-12-20. R5 (APK repository setup on the device) is done (4.12), and its 4 decisions (D-A1 to D-A4) were approved on 2026-12-20. R6 (APK signing key and CI signing) is done (4.13), and its 5 decisions (D-K1 to D-K5) were approved on 2026-12-20. On 2026-12-20 the package upload became a requirement: the 25.12 release must not overwrite the 24.10 packages (section 1, R12). The GitHub Pages changes are deferred until the user chooses a new storage system: 4.14 records the facts for that choice. The publish job stays on the 25.12 branch (D-P1 was rejected on 2026-12-20), and updating it for the new storage blocks the first 1.10 release. R9 (OpenMANET/luci on 25.12) is done (4.15): 1.9's LuCI is Morse Micro's LuCI for 23.05.5, and its 3 decisions (D-L1 to D-L3) wait for approval. R11 and R12 are still open. The OpenMANET/packages fixes from 4.8 are approved and committed locally (section 1). On 2026-12-19 a working `iwinfo` command became a requirement: 4.10 now restores the C `iwinfo` with Morse's S1G support, built and tested in the 25.12 test tree, and `39b6e32` is needed for it. No other port work has started.
 **Date:** 2026-12-19
 **Branches (local only, not pushed):**
 
@@ -8,7 +8,7 @@
 |---|---|---|---|
 | OpenMANET/firmware | `1.10.0-dev` | `origin/1.9.0-dev` | `79f313d7` |
 | OpenMANET/packages (`/home/corey/packages`) | `1.10.0-dev` | `origin/1.9.0-dev` | `e387cea` |
-| OpenMANET/luci | not created yet | will be based on `openwrt/luci` `openwrt-25.12` | — |
+| OpenMANET/luci | not created yet | will be based on `openwrt/luci` `openwrt-25.12` plus Morse Micro's LuCI changes (4.15, D-L1) | — |
 
 ---
 
@@ -115,7 +115,7 @@ Each finding lists how it was checked.
 | morse (MorseMicro/morse-feed) | `^fc332b0` (2026-05-03) | only a `main` branch; `main` = `c6d0267` (2026-10-14), 116 commits ahead |
 | gateworks | `^d1d23cd` | has a **`25.12`** branch |
 | packages, routing, telephony | openwrt `24.10` commits | `openwrt-25.12` branches exist; the v25.12.7 pins come from its `feeds.conf.default` |
-| luci (OpenMANET/luci fork) | `^53e6515` | only `24.10`, `24.10-mm-merge` and `main`; **no 25.12 branch** |
+| luci (OpenMANET/luci fork) | `^53e6515`, which is MorseMicro/luci `mm/openwrt-23.05.5` (4.15) | branches `mm-23.05` (default), `24.10`, `24.10-mm-merge`, `main` and `codex/eu-mesh-channels` (clone, 2026-12-20); **no 25.12 branch** |
 | video | not used | new upstream feed in 25.12 |
 
 - Morse Micro's own OpenWrt tree (`MorseMicro/openwrt`) has no 25.12-based branch; the newest are `mm/v24.10.5` and `mm/v24.10.8`.
@@ -150,7 +150,7 @@ Each finding lists how it was checked.
 | R6 | APK signing key generation and the CI changes (index generation and signing, `packages-repo/25.12/` layout, secrets). | Read 25.12's key-build handling and apk index generation (done, 4.13). |
 | R7 | Sysupgrade from 1.9.x (OPKG, kernel 6.6) to 1.10 (APK, kernel 6.12) keeping config, on every board. | Read 25.12's sysupgrade and keep.d handling, upstream 25.12 upgrade notes, and the image formats per board. |
 | R8 | Which packages selected in `boards/*_diffconfig` are missing, renamed or moved (for example to the `video` feed) in 25.12? | Resolve each selected symbol against the v25.12.7 feeds. |
-| R9 | Rebuilding OpenMANET/luci on luci `openwrt-25.12` (commit `4574ce50` from v25.12.7). | Diff OpenMANET/luci against upstream luci 24.10 to get the change set to re-apply. |
+| R9 | Rebuilding OpenMANET/luci on luci `openwrt-25.12` (commit `4574ce50` from v25.12.7). | Diff OpenMANET/luci against upstream luci 24.10 to get the change set to re-apply (done, 4.15). |
 | R10 | `patches/<board>/` feed and tree patches still needed in 25.12? On 1.10.0-dev: morse reset, collectd (HaLow buffer, librrd lock, atomic config publish), glib2 libelf, Broadcom HCI UART, videoparser, iperf3 3.19.1, golang GCC 15, wifi-scripts skip HaLow, venice HCIUART_BCM and TIS TPM. | Check each against the v25.12.7 tree and feed pins. |
 | R11 | Gateworks `25.12` branch: which commit to pin, and do the venice packages still apply? | Inspect the branch. |
 | R12 | CI workflows: APK publishing, 25.12 paths, raven (not currently in the release matrix). The 25.12 package upload must not overwrite the 24.10 packages (required, 2026-12-20). Its storage is deferred (4.14). | Review `.github/workflows/`. |
@@ -158,7 +158,7 @@ Each finding lists how it was checked.
 
 ## 4. Research results
 
-R1, R2, R3, R4, R8 and R10 are complete. R13 is complete apart from its hardware tests (4.10); its userspace build check is folded in. R7 is complete apart from its hardware tests (4.11). R5 is complete (4.12). R6 is complete (4.13). R9, R11 and R12 are still open; 4.14 is the first part of R12. Every result below was checked against the v25.12.7 tree, a test application of the patch, or a test build, and the evidence is recorded with it.
+R1, R2, R3, R4, R8 and R10 are complete. R13 is complete apart from its hardware tests (4.10); its userspace build check is folded in. R7 is complete apart from its hardware tests (4.11). R5 is complete (4.12). R6 is complete (4.13). R9 is complete (4.15). R11 and R12 are still open; 4.14 is the first part of R12. Every result below was checked against the v25.12.7 tree, a test application of the patch, or a test build, and the evidence is recorded with it.
 
 ### 4.1 R1: OpenMANET changes versus upstream drift
 
@@ -493,7 +493,7 @@ That proves the driver builds and runs basic AP, STA and mesh on stock 25.12 mac
 | M5 | 25.12 netifd numbers interfaces `01`, `02`, … (`wireless-device.uc:119`); 24.10 used `0`, `1` | netifd-morse `morse.sh:1006` treats the first AP as a secondary BSS, so RAW is never configured | Verified (both sources) | Pick primary with a "first AP seen" flag instead of comparing the key to `0` | packages |
 | M6 | 25.12 netifd stops a wireless handler after 30 s (`wireless-device.uc:13`), then tears down and retries; 24.10 had no limit | Morse setup can reload the module (`sleep 5`), load firmware and start daemons; if it runs past 30 s it loops | Verified that the limit exists; setup time not measured | Measure setup time on each board; if close, move the module reload out of setup | hardware test |
 | M7 | `94_openmanet_setup_wifi` looks for `disabled=1` on the wifi-device; 25.12 `mac80211.uc` puts `disabled` on the wifi-iface (line 115) | The OpenMANETSetup onboarding AP is never created on ekh-bcm2711 and ekh-bcm2710 | Verified (both sources) | Test `wireless.default_<radio>.disabled`. Its `iwinfo nl80211 phyname path=` call works again with M2 | packages |
-| M8 | Morse LuCI (ekhwizards) needs `halow.js`, which only the OpenMANET/luci fork has | HaLow LuCI pages missing until the fork is rebuilt for 25.12 | Reported | R9 | luci fork |
+| M8 | Morse LuCI (ekhwizards) needs `halow.js`, which only the OpenMANET/luci fork has | HaLow LuCI pages missing until the fork is rebuilt for 25.12 | Reported | R9, 4.15 (D-L1, D-L2) | luci fork |
 | M9 | OpenMANET's `mac80211.uc` Morse skip | Without it, `/sbin/wifi config` writes a second, enabled `type=mac80211 band=5g` radio on the Morse phy, because the driver reports 5 GHz and `mac80211.uc` runs before `detect_morse` | Verified (driver band; fork's skip at `mac80211.uc` lines 35-38) | Carry (already planned in 4.2); it must not be dropped | core patch |
 | M10 | Morse userspace is mm8108-2.0.0 but the drivers are 2.2.x and morse-regdb is v2.15.0 | Channel maps disagree for KR, SG and JP 850 MHz: wrong channel or wrong frequency (KR ch1: hostapd 2.0.0 HT132, driver 2.2.3 HT36 at 917.5 MHz). US, AU, NZ, CA, IN and BR agree | Verified for KR and the regdb rows; other countries Reported | Move `hostapd_s1g`, `wpa_supplicant_s1g`, `morsecli` and `smart-manager` to mm8108-2.2.3, Morse's matched set. Keep OpenMANET's own recipes (their `+kmod-mac80211` dependency and the split hostapd/wpa_supplicant recipes are custom). Use morse-feed `main`'s `mm81x/src` and 15 `mm81x` patches, plus OpenMANET 950; every other OpenMANET hostap patch is already in that set (see "Morse userspace patches on 2.2.3" below). Verified 2026-12-19 by dry run | packages |
 | M11 | EU/GB 2 MHz channels 2 (864 MHz) and 6 (866 MHz) are gone in the 2.2.x drivers and regdb v2.15.0 | A node upgraded with such a config can't find regulatory data and its HaLow interface stays down | Verified (regdb v2.7.0 has both rows, v2.15.0 has neither) | A uci-defaults migration moving EU/GB 2 MHz ch2/ch6 to a valid channel or `auto`, plus a release note. The same migration must map country `FL` to `LI`: regdb v2.15.0 drops `FL` (a wrong code for Liechtenstein, 7 rows in v2.7.0) and adds `LI` (5 rows) (Verified, U). The sysupgrade research (4.11 S7) found more lost combinations, and Morse's own `99-migrate-eu-channels`; widening M11 was approved on 2026-12-20 (D-S5) | packages |
@@ -716,7 +716,7 @@ Evidence: `/home/corey/openmanet-1.10-artifacts/hostap/RESULT.md` and `addcheck.
 - Driver builds for bcm2710, mt7621, mt76x8 and imx, and any build with the M12 patches.
 - Whether the mm6108 driver also registers a 5 GHz band (only mm8108 was read; the 24.10 OpenMANET edits suggest it does).
 - The C `iwinfo` ran only under qemu-user, which tested argument parsing and `nl80211 path` against a fake sysfs. Phy-name lookups, `info` and `assoclist` need a live radio (hardware test 8). Only aarch64 was built.
-- The OpenMANET/luci fork (R9).
+- The OpenMANET/luci fork (R9, 4.15).
 
 ### 4.11 R7: sysupgrade from 1.9.x to 1.10 keeping config
 
@@ -1038,3 +1038,94 @@ Evidence: `/home/corey/openmanet-1.10-artifacts/r12/`. It holds:
 **Decision.** D-P1 proposed deleting the `publish-packages` job on the 25.12 branch until the storage exists. The user rejected it on 2026-12-20: "No don't remove the job". The job stays, and it's updated when the storage is chosen.
 
 **Release blocker.** Until that update, every run of `build-release.yml` on the 25.12 branch would overwrite the 24.10 packages. That includes a manual run and a release-candidate tag. The job has no `if:` condition (lines 78–82; the file's only `if:` is in the `release` job, line 159), and the workflow runs for every pushed tag (lines 6–15). No other workflow writes to packages-repo (`grep` of `.github/workflows/`). So before the first 1.10 tag or manual run of the release workflow, the job must write to the new storage, not to `24.10/`.
+
+### 4.15 R9: OpenMANET/luci on 25.12
+
+**Summary.** 1.9's LuCI isn't an OpenMANET fork of LuCI 24.10. It's Morse Micro's LuCI for OpenWrt 23.05.5, mirrored unchanged in OpenMANET/luci. OpenMANET's own Morse LuCI packages call functions that only Morse's LuCI has, so 25.12 needs Morse's changes on top of upstream LuCI 25.12. Morse has no 25.12 LuCI. Its newest, for OpenWrt 24.10.8, carries every 1.9 Morse change that upstream doesn't already have, and it merges onto 25.12 with about a third of the conflicts. Recommended: a new OpenMANET/luci branch from `4574ce50` with Morse's 24.10.8 changes and one compatibility function (D-L1 to D-L3).
+
+**What 1.9 runs.**
+- Every firmware branch and tag pins luci `53e6515` in `feeds.conf.default`, with two exceptions: `codex/eu-mesh-channels` and tag `1.8-eu2-RC1` pin `9dc50bf`, and `6.6.102-bcm2711` pins `b8bc15b` (an upstream 24.10 commit).
+- `53e6515` is the tip of MorseMicro/luci `mm/openwrt-23.05.5` (the same commit), and of OpenMANET/luci `mm-23.05`, the fork's default branch. It's upstream `openwrt-23.05` at `63ba3cba` (2024-09-20) plus 105 Morse commits. None of them is an OpenMANET commit.
+- So 1.9 runs LuCI 23.05 with Morse's changes on OpenWrt 24.10.
+- OpenMANET/luci's branches (clone, 2026-12-20) are `mm-23.05`, `24.10`, `24.10-mm-merge`, `main` and `codex/eu-mesh-channels`. None is for 25.12. This corrects 2.5, which listed three.
+- OpenMANET/luci `24.10` holds 7 commits from 2025-12-22 to 2025-12-26 on top of `53e6515` ("Initial 24.10 commit" and five fixes). No firmware branch or tag pins it.
+
+**Why 25.12 needs Morse's changes.** OpenMANET's LuCI packages call these functions, which Morse added to LuCI's base modules. Upstream LuCI 25.12 has none of them (`tests/api-check.sh`).
+
+| Function | Morse file | Called by (packages `1.10.0-dev`) | 1.9 | Morse 24.10.8 |
+|---|---|---|---|---|
+| `L.resourceCacheBusted` | `luci.js` | `luci-lib-morseui`, `luci-app-morseconfig`, `luci-app-ekhwizards` | yes | yes |
+| `clear`, `renderUpdate` | `form.js` | `luci-lib-morseui`, `luci-app-morseconfig`, `luci-app-ekhwizards` | yes | yes |
+| `toggleS1gCountry` | `tools/widgets.js` | `luci-app-morseconfig` (`config.js` 517) | yes | yes |
+| `getFrequencyUnit` | `network.js` | `luci-mod-home` (`index.js` 888) | yes | yes |
+| `createCancellableHandlerFn` | `ui.js` | `luci-app-rangetest` | yes | yes |
+| `halow.loadChannelMap` | `halow.js` | `luci-app-ekhwizards` (`landing.js` 57) | yes | **no** |
+
+`luci-lib-morseui`, `luci-app-morseconfig`, `luci-app-ekhwizards` and `luci-mod-home` are selected on all six boards, from the OpenMANET feed. That feed comes first in `feeds.conf.default`, so its copies replace morse-feed's packages of the same names. The only morse-feed LuCI package a board selects is `luci-app-camera` (two boards), which uses none of these. This widens M8: `halow.js` is one of seven Morse functions OpenMANET's pages need.
+
+**Morse's newer LuCI.** MorseMicro/luci has no 25.12 branch. The newest, `mm/openwrt-24.10.8` (`e54526d`, 2026-09-15), is upstream `openwrt-24.10` at `cac97ed` plus 168 Morse commits.
+- It carries 97 of 1.9's 105 Morse commits by subject.
+- Of the other eight, one is there under another subject (RAW, APP-2704), and 24.10.8 has 1.9's DH-group functions word for word (added by `eb961b3`).
+- Five are already in upstream 25.12: DHCP lease-time validation, the openvpn missing-file fix, the statistics graphs fix, waiting for `luci-loaded` before a view renders (upstream's own code), and `batadv_vlan` (upstream's own version, `cd18b8ef`).
+- The last, "Update base.pot", only changes a translation template, and templates aren't installed.
+- So the patch policy drops none of 1.9's Morse changes: each is carried by 24.10.8 or already upstream (`evidence/1.9-commits-not-in-24.10.8.txt`).
+- Morse's own OpenWrt 24.10.8 tree (MorseMicro/openwrt `mm/v24.10.8`) lists luci and morse-feed unpinned in `feeds.conf.default`, and its `morse_setup.sh` runs `scripts/feeds update -a`. So it fetches each repository's default branch: morse-feed `main`, and LuCI `mm/openwrt-23.05.5` (`53e6515`). Morse publishes no pinned pairing of a LuCI branch with morse-feed `main`.
+- The other 71 commits in 24.10.8 are newer Morse work: native S1G support, AU channel schemes, region locking, channel test mode, EU/GB changes (below), S1G fields in `rpcd-mod-luci`, and `luci-app-ttyd` warnings.
+
+**Merge test.** Each Morse change set was merged three ways onto `4574ce50`, from its own upstream base (`git merge-tree`; `tests/merge-test.sh`). Translation files are counted separately.
+
+| Change set | Files Morse changes | Files that conflict | Conflict hunks | Largest |
+|---|---|---|---|---|
+| 1.9 (`mm/openwrt-23.05.5`) | 46 | 23 | 129 | `wireless.js` 70 hunks; one 731-line hunk in `widgets.js` |
+| Morse 24.10.8 | 46 | 13 | 46 | `wireless.js` 17 hunks, 900 lines; `diagnostics.js` 6 hunks |
+
+- With 24.10.8, the other 33 files merge cleanly, including the new `halow.js` and `luci-lib-chartjs-4`. The 13 to resolve are `wireless.js`, `diagnostics.js`, `channel_analysis.js`, `static.js`, `60_wifi.js`, `form.js`, `ui.js`, `network.js`, rpcd's `ucode/luci`, `30_wifi.js` (dashboard, not selected), `luci-mod-network/Makefile`, `flash.js`, and dockerman's `inlinevalue.htm`.
+- 25.12 deleted dockerman's Lua views (`61ac48c5`, "luci-app-dockerman: drop Lua"). Morse's one-line edit there (password reveal, APP-3786) has nothing left to change. The same commit's `ui.js` part, which 25.12's dockerman uses, merges.
+- Translations: 87 `.po` and `.pot` files conflict with 24.10.8. Of the Japanese files, only `base.po` and `ttyd.po` are in images (`luci-i18n-base-ja` and `luci-i18n-ttyd-ja`, on ekh-bcm2711 and ekh-bcm2710). Morse's Japanese `base.po` adds 138 translated Morse strings that 25.12 lacks and re-translates 783 upstream ones. `msgcat` merges it with 25.12's file, and the result passes `msgfmt -c` (`tests/po-merge-test.sh`).
+
+**`halow.js` changed its interface.** 1.9's `halow.js` exports only `loadChannelMap`. 24.10.8's exports `loadChannels`, `loadOpClasses` and `isDisabledMeshCountry`.
+- morse-feed `main`'s own LuCI apps already use the new functions. OpenMANET's `luci-app-ekhwizards` still calls `loadChannelMap` (`landing.js` 57), so with 24.10.8 alone its landing page would fail.
+- Both versions read `/www/halow-channels.csv`, which morse-regdb links to its `channels.csv`. morse-regdb v2.15.0 (morse `main`) has the same CSV header as 1.9's v2.7.0, and the same 22 duplicate AU rows, so 1.9's `loadChannelMap` reads it the same way.
+
+**What 24.10.8's code reads at run time.** Compared with 1.9's Morse code, 24.10.8's also reads the following. Each is present in 1.10, or the feature it enables stays hidden, as on 1.9.
+- rpcd `switch_wifi_driver` method `status`: OpenMANET's `netifd-morse` has it, and `widgets.js` treats an error as "no data".
+- `/usr/sbin/mesh11sd`: `openmanet_mesh11sd` installs it, so LuCI reports the `mesh11sd` feature. halowlink2 is on Morse's list of boards where 802.11s mesh is "beta" (`morse,halowlink2`). The flag only drives warnings in morse-feed's wizards, which no board selects.
+- `/lib/firmware/morsemicro` (the `morse_native_s1g` feature): no package installs it, so native S1G options stay hidden.
+- `/sys/module/morse/parameters/chan_test_mode` (channel test mode): neither the mm8108 2.2.3 nor the mm6108 2.2.2 driver source has it, so that tab stays hidden.
+- `luci` methods `getLocaltime` and `setLocaltime` (`flash.js` time sync), bridge sysfs files and `logread`: standard on 25.12.
+
+**EU and GB behave differently with 24.10.8.**
+- 1.9 offers only automatic channel selection in EU and GB (`S1G_AUTO_ONLY_COUNTRIES` in `widgets.js`). Its `wireless.js` also refuses EU or GB unless smart_manager is installed with Dynamic Channel Selection (DCS) on (lines 757–763 and 790–792).
+- 24.10.8 changes three things:
+  - fixed channels are offered in every country ("remove ACS restrictions for EU", APP-7244, `df21c0e`);
+  - EU and GB no longer require DCS (`3535574`, "remove EU/GB frontend DCS enforcement");
+  - a "Use standard duty cycle" flag (`enable_auto_duty_cycle`) can be turned off in EU and GB, with a note to check local regulations (APP-5863, `d177c56`). OpenMANET's `netifd-morse` reads that option (`morse.sh`).
+- Its new `isDisabledMeshCountry` lists EU and GB, but only morse-feed's own wizards and config page call it. OpenMANET's copies replace those, so mesh stays available in LuCI.
+- OpenMANET's `9dc50bf` (branch `codex/eu-mesh-channels`, used by firmware tag `1.8-eu2-RC1`, not in 1.9.0-dev) changes the same `widgets.js` code. For an EU mesh it offers fixed channels, but only 1 MHz wide: "The duty-cycled EU mesh integration accepts only 1 MHz channels."
+
+**Gateworks.** Its 25.12 feed (`884f236`, the branch tip) has no LuCI Morse code, so it offers no reference for this part.
+
+**Not verified yet.**
+- The merged branch hasn't been built or run. The 46 hunks are port work (after approval), followed by a build of every selected LuCI package on all six boards and hardware test 23.
+- Whether the 71 newer Morse commits need parts of morse-feed `main` that OpenMANET's own package copies replace. The run-time reads above were checked; behaviour wasn't.
+- The five fix commits on OpenMANET/luci `24.10` weren't compared with 24.10.8.
+
+Evidence: `/home/corey/openmanet-1.10-artifacts/r9/`. It holds:
+- `tests/`: `merge-test.sh`, `api-check.sh` and `po-merge-test.sh`, each with its output, and `pick2.sh` (commit-by-commit apply; it overstates conflicts, because a failed commit fails the commits after it);
+- `evidence/`: the refs and merge bases, both commit lists, the conflict and hunk lists, the boards' selected LuCI packages, and `1.9-commits-not-in-24.10.8.txt`.
+
+**Decisions (proposed).**
+- **D-L1:** what the new LuCI branch is built from.
+  - **(a) Recommended.** Upstream `openwrt-25.12` at `4574ce50` plus Morse's `mm/openwrt-24.10.8` commits, in a new OpenMANET/luci branch `25.12` that `feeds.conf.default` pins. It carries every 1.9 Morse change upstream lacks, has 46 hunks to resolve, and it's the Morse LuCI that morse-feed `main`'s own LuCI apps are written for (they call `loadChannels` and `isDisabledMeshCountry`).
+  - **(b)** Upstream `4574ce50` plus 1.9's 105 commits from `mm/openwrt-23.05.5`. It keeps 1.9's LuCI behaviour exactly, but it has 129 hunks to resolve, and it leaves out Morse's newer fixes.
+- **D-L2:** `halow.loadChannelMap` (needed with D-L1 (a)).
+  - **(a) Recommended.** Keep 1.9's `loadChannelMap` in `halow.js`, beside 24.10.8's functions: an OpenMANET commit on the LuCI branch, so OpenMANET's pages stay unchanged.
+  - **(b)** Change `luci-app-ekhwizards`' `landing.js` to `loadChannels`, as morse-feed `main` did (a packages change; LuCI packages take their version from git, so no PKG_RELEASE bump).
+- **D-L3:** EU and GB channel rules (with D-L1 (a)).
+  - **(a) Recommended.** Use Morse's 24.10.8 rules as they are, in line with D-M4 and D-S4, which follow Morse's EU changes. `9dc50bf` isn't in 1.9.0-dev, so it isn't ported unless you ask for it.
+  - **(b)** Also port `9dc50bf`'s 1 MHz limit for EU mesh onto 24.10.8's `widgets.js`.
+  - **(c)** Restore 1.9's automatic-only rule for EU and GB.
+
+**Hardware test (added to 4.10's list).**
+
+23. On every board, with D-L1 to D-L3 applied: the Morse config page, the wizard landing page, the Home page and Network > Wireless load with no console errors. The HaLow channel list matches the country and width, and a channel change saves and comes up. On ekh-bcm2711 and ekh-bcm2710, the Japanese UI shows the Morse strings translated.
