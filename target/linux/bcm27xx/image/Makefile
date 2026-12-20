@@ -6,8 +6,6 @@
 include $(TOPDIR)/rules.mk
 include $(INCLUDE_DIR)/image.mk
 
-DEVICE_VARS += SYSINFO_MODEL SYSINFO_BOARD_NAME DISTROCONFIG_FILES
-
 FAT32_BLOCK_SIZE=1024
 FAT32_BLOCKS=$(shell echo $$(($(CONFIG_TARGET_KERNEL_PARTSIZE)*1024*1024/$(FAT32_BLOCK_SIZE))))
 
@@ -34,21 +32,10 @@ define Build/boot-common
 	$(foreach dts,$(shell echo $(DEVICE_DTS)),mcopy -i $@.boot $(DTS_DIR)/$(dts).dtb ::;)
 	mmd -i $@.boot ::/overlays
 	mcopy -i $@.boot $(DTS_DIR)/overlays/*.dtbo ::/overlays/
-	mcopy -i $@.boot $(DTS_DIR)/overlays/overlay_map.dtb ::/overlays/
 	mcopy -i $@.boot $(DTS_DIR)/overlays/README ::/overlays/
 endef
 
 define Build/boot-2708
-	mcopy -i $@.boot $(KDIR)/bootcode.bin ::
-	mcopy -i $@.boot $(KDIR)/start.elf ::
-	mcopy -i $@.boot $(KDIR)/start_cd.elf ::
-	mcopy -i $@.boot $(KDIR)/start_x.elf ::
-	mcopy -i $@.boot $(KDIR)/fixup.dat ::
-	mcopy -i $@.boot $(KDIR)/fixup_cd.dat ::
-	mcopy -i $@.boot $(KDIR)/fixup_x.dat ::
-endef
-
-define Build/boot-2710
 	mcopy -i $@.boot $(KDIR)/bootcode.bin ::
 	mcopy -i $@.boot $(KDIR)/start.elf ::
 	mcopy -i $@.boot $(KDIR)/start_cd.elf ::
@@ -65,23 +52,6 @@ define Build/boot-2711
 	mcopy -i $@.boot $(KDIR)/fixup4.dat ::
 	mcopy -i $@.boot $(KDIR)/fixup4cd.dat ::
 	mcopy -i $@.boot $(KDIR)/fixup4x.dat ::
-endef
-
-define Build/boot-ekh01
-	# Put ekh01 model info into device tree (picked up by 01_sysinfo).
-	# This uses a custom overlay which accepts parameters (via RPI's __overrides__ mechanism),
-	# and writes those parameters into the root of the device tree (as sysinfo-model
-	# and sysinfo-board-name).
-	# Note that we cannot easily put it on the rootfs, because our multi-profile builds share this
-	# (i.e. they only differ in /boot).
-	# We can't easily use /boot directly because that's not mounted early in the preinit process.
-	# As well as this, DISTROCONFIG_FILES lists the boards/ekh01/ distroconfig fragments
-	# that are concatenated (in order) to form /boot/distroconfig.txt for the product.
-	# Most products layer a product-specific file on top of the shared distroconfig.txt;
-	# a product may instead list a single standalone file.
-
-	echo -e '\ndtoverlay=sysinfo,board-name="$(SYSINFO_BOARD_NAME)",model="$(SYSINFO_MODEL)"' | cat $(addprefix boards/ekh01/,$(DISTROCONFIG_FILES)) - | mcopy -o -i $@.boot - ::/distroconfig.txt
-
 endef
 
 define Build/sdcard-img
@@ -193,7 +163,6 @@ define Device/rpi-3
   DEVICE_PACKAGES := \
 	cypress-firmware-43430-sdio \
 	brcmfmac-nvram-43430-sdio \
-	brcmfmac-firmware-43430b0-sdio \
 	cypress-firmware-43455-sdio \
 	brcmfmac-nvram-43455-sdio \
 	kmod-brcmfmac wpad-basic-mbedtls \
@@ -224,6 +193,7 @@ define Device/rpi-4
 	kmod-spi-bcm2835-aux \
 	kmod-i2c-brcmstb \
 	kmod-usb-net-lan78xx \
+	kmod-usb-net-rtl8152 \
 	kmod-r8169
   IMAGE/sysupgrade.img.gz := boot-common | boot-2711 | sdcard-img | gzip | append-metadata
   IMAGE/factory.img.gz := boot-common | boot-2711 | sdcard-img | gzip
@@ -253,130 +223,15 @@ define Device/rpi-5
 	kmod-i2c-bcm2835 kmod-spi-bcm2835 \
 	kmod-i2c-brcmstb \
 	kmod-i2c-designware-platform kmod-spi-dw-mmio \
-	kmod-hwmon-pwmfan kmod-thermal
+	kmod-hwmon-pwmfan kmod-thermal \
+	kmod-usb-net-lan78xx \
+	kmod-usb-net-rtl8152 \
+	kmod-r8169
   IMAGE/sysupgrade.img.gz := boot-common | sdcard-img | gzip | append-metadata
   IMAGE/factory.img.gz := boot-common | sdcard-img | gzip
 endef
 ifeq ($(SUBTARGET),bcm2712)
   TARGET_DEVICES += rpi-5
-endif
-
-define Device/morse_ekh01_base
-  $(Device/rpi-4)
-  SYSINFO_BOARD_NAME := $(subst _,$(comma),$(1))
-  SUPPORTED_DEVICES := $$(SYSINFO_BOARD_NAME)
-  DEVICE_VENDOR := RPI
-  IMAGES := sysupgrade.img.gz
-  # Simplify by removing board and OpenWRT version.
-  IMAGE_PREFIX = $$(VERSION_DIST_SANITIZED)-$$(IMG_PREFIX_VERCODE)$$(IMG_PREFIX_EXTRA)$$(call sanitize,$$(DEVICE_MODEL)-$$(DEVICE_VARIANT))
-  DEVICE_IMG_NAME = $$(IMAGE_PREFIX)-$$(1)-$$(2)
-  IMAGE/sysupgrade.img.gz := boot-common | boot-2711 | boot-ekh01 | sdcard-img | gzip | append-metadata
-  IMAGE/factory.img.gz := boot-common | boot-2711 | boot-ekh01 | sdcard-img | gzip
-endef
-
-define Device/morse_pi3_base
-  $(Device/rpi-3)
-  SYSINFO_BOARD_NAME := $(subst _,$(comma),$(1))
-  SUPPORTED_DEVICES := $$(SYSINFO_BOARD_NAME)
-  DEVICE_VENDOR := RPI
-  # remove the factory image (causes confusion)
-  IMAGES := sysupgrade.img.gz
-  # Simplify by removing board and OpenWRT version.
-  IMAGE_PREFIX = $$(VERSION_DIST_SANITIZED)-$$(IMG_PREFIX_VERCODE)$$(IMG_PREFIX_EXTRA)$$(call sanitize,$$(DEVICE_MODEL)-$$(DEVICE_VARIANT))
-  DEVICE_IMG_NAME = $$(IMAGE_PREFIX)-$$(1)-$$(2)
-  IMAGE/sysupgrade.img.gz := boot-common | boot-2710 | boot-ekh01 | sdcard-img | gzip | append-metadata
-  IMAGE/factory.img.gz := boot-common | boot-2710 | boot-ekh01 | sdcard-img | gzip
-endef
-
-define Device/bcm2711_mm6108-spi
-  $(Device/morse_ekh01_base)
-  DEVICE_MODEL := RPI4-MM6108
-  DEVICE_VARIANT := SPI
-  SYSINFO_MODEL := $$(DEVICE_VENDOR) $$(DEVICE_MODEL) ($$(DEVICE_VARIANT))
-  DEVICE_PACKAGES += \
-	kmod-mm6108 netifd-morse mm6108-firmware \
-	kmod-video-ov5647 kmod-video-imx219 kmod-video-imx477 kmod-video-imx708
-  SUPPORTED_DEVICES += morse,ekh01 morse,ekh01v1 morse,ekh01v2 morse,ekh01-03 morse,ekh01-05us bcm2711,mm6108-spi
-  DISTROCONFIG_FILES := distroconfig.txt distroconfig-mm610x-spi.txt
-endef
-ifeq ($(SUBTARGET),bcm2711)
-  TARGET_DEVICES += bcm2711_mm6108-spi
-endif
-
-define Device/bcm2711_mm6108-sdio
-  $(Device/morse_ekh01_base)
-  DEVICE_MODEL := RPI4-MM6108
-  DEVICE_VARIANT := SDIO
-  SYSINFO_MODEL := $$(DEVICE_VENDOR) $$(DEVICE_MODEL) ($$(DEVICE_VARIANT))
-  DEVICE_PACKAGES += \
-	kmod-mm6108 netifd-morse mm6108-firmware \
-	kmod-video-ov5647 kmod-video-imx219 kmod-video-imx477 kmod-video-imx708
-  SUPPORTED_DEVICES += morse,ekh01 morse,ekh01v1 morse,ekh01v2 morse,ekh01-03 morse,ekh01-05us bcm2711,mm6108-sdio
-  DISTROCONFIG_FILES := distroconfig.txt distroconfig-mm610x-sdio.txt
-endef
-ifeq ($(SUBTARGET),bcm2711)
-  TARGET_DEVICES += bcm2711_mm6108-sdio
-endif
-
-define Device/bcm2711_mm8108-usb
-  $(Device/morse_ekh01_base)
-  DEVICE_MODEL := RPI4-MM8108
-  DEVICE_VARIANT := USB
-  SYSINFO_MODEL := $$(DEVICE_VENDOR) $$(DEVICE_MODEL) ($$(DEVICE_VARIANT))
-  DEVICE_PACKAGES += \
-	kmod-mm8108 netifd-morse mm8108-firmware \
-	kmod-video-ov5647 kmod-video-imx219 kmod-video-imx477 kmod-video-imx708
-  SUPPORTED_DEVICES += morse,ekh01 morse,ekh01v1 morse,ekh01v2 morse,ekh01-03 morse,ekh01-05us bcm2711,mm8108-usb
-  DISTROCONFIG_FILES := distroconfig.txt
-endef
-ifeq ($(SUBTARGET),bcm2711)
-  TARGET_DEVICES += bcm2711_mm8108-usb
-endif
-
-define Device/bcm2711_raven
-  $(Device/morse_ekh01_base)
-  DEVICE_MODEL := RAVEN-MM8108
-  DEVICE_VARIANT := USB
-  SYSINFO_MODEL := $$(DEVICE_VENDOR) $$(DEVICE_MODEL) ($$(DEVICE_VARIANT))
-  DEVICE_PACKAGES += \
-	kmod-mm8108 netifd-morse mm8108-firmware \
-	kmod-video-ov5647 kmod-video-imx219 kmod-video-imx477 kmod-video-imx708
-  SUPPORTED_DEVICES += bcm2711,raven
-  # Standalone: not layered on the shared ekh01 distroconfig.txt
-  DISTROCONFIG_FILES := distroconfig-raven.txt
-endef
-ifeq ($(SUBTARGET),bcm2711)
-  TARGET_DEVICES += bcm2711_raven
-endif
-
-define Device/bcm2710_mm6108-spi
-  $(Device/morse_pi3_base)
-  DEVICE_MODEL := RPI3-MM6108
-  DEVICE_VARIANT := SPI
-  SYSINFO_MODEL := $$(DEVICE_VENDOR) $$(DEVICE_MODEL) ($$(DEVICE_VARIANT))
-  DEVICE_PACKAGES += \
-	kmod-mm6108 netifd-morse mm6108-firmware \
-	kmod-video-ov5647 kmod-video-imx219 kmod-video-imx477 kmod-video-imx708
-  SUPPORTED_DEVICES += bcm2710,mm6108-spi
-  DISTROCONFIG_FILES := distroconfig.txt distroconfig-mm610x-spi-bcm2710.txt
-endef
-ifeq ($(SUBTARGET),bcm2710)
-  TARGET_DEVICES += bcm2710_mm6108-spi
-endif
-
-define Device/bcm2710_mm6108-sdio
-  $(Device/morse_pi3_base)
-  DEVICE_MODEL := RPI3-MM6108
-  DEVICE_VARIANT := SDIO
-  SYSINFO_MODEL := $$(DEVICE_VENDOR) $$(DEVICE_MODEL) ($$(DEVICE_VARIANT))
-  DEVICE_PACKAGES += \
-	kmod-mm6108 netifd-morse mm6108-firmware \
-	kmod-video-ov5647 kmod-video-imx219 kmod-video-imx477 kmod-video-imx708
-  SUPPORTED_DEVICES += bcm2710,mm6108-sdio
-  DISTROCONFIG_FILES := distroconfig.txt distroconfig-mm610x-sdio.txt
-endef
-ifeq ($(SUBTARGET),bcm2710)
-  TARGET_DEVICES += bcm2710_mm6108-sdio
 endif
 
 $(eval $(call BuildImage))

@@ -6,8 +6,8 @@
 #include <dt-bindings/leds/common.h>
 
 / {
-	compatible = "wavlink,wl-wn531g3", "ralink,mt7620a-soc";
-	model = "Wavlink WL-WN531G3";
+	compatible = "wavlink,wl-wn531g3-a2", "ralink,mt7620a-soc";
+	model = "Wavlink WL-WN531G3-A2";
 
 	aliases {
 		led-boot = &led_status_blue;
@@ -175,7 +175,7 @@
 };
 
 &pcie0 {
-	mt76@0,0 {
+	wifi@0,0 {
 		compatible = "mediatek,mt76";
 		reg = <0x0000 0 0 0 0>;
 		nvmem-cells = <&eeprom_radio_8000>;

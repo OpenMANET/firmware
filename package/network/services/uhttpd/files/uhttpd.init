@@ -50,8 +50,8 @@ generate_keys() {
 	# Prefer px5g for certificate generation (existence evaluated last)
 	local GENKEY_CMD=""
 	local KEY_OPTS="rsa:${bits:-2048}"
-	local UNIQUEID=$(dd if=/dev/urandom bs=1 count=4 | hexdump -e '1/1 "%02x"')
-	[ "$key_type" = "ec" ] && KEY_OPTS="ec -pkeyopt ec_paramgen_curve:${ec_curve:-P-256}"
+	local UNIQUEID=$(dd if=/dev/urandom bs=1 count=4 | hexdump -v -e '1/1 "%02x"')
+	[ "$key_type" = "ec" ] && KEY_OPTS="ec -pkeyopt ec_paramgen_curve:${ec_curve:-P-384}"
 	[ -x "$OPENSSL_BIN" ] && GENKEY_CMD="$OPENSSL_BIN req -x509 -sha256 -outform der -nodes"
 	[ -x "$PX5G_BIN" ] && GENKEY_CMD="$PX5G_BIN selfsigned -der"
 	[ -n "$GENKEY_CMD" ] && {
@@ -102,10 +102,6 @@ append_ucode_prefix() {
 	else
 		echo "Skipping invalid ucode prefix \"$v\"" >&2
 	fi
-}
-
-append_extra_header() {
-	procd_append_param command -z "$1"
 }
 
 start_instance()
@@ -168,6 +164,7 @@ start_instance()
 	append_arg "$cfg" tcp_keepalive "-A"
 	append_arg "$cfg" error_page "-E"
 	append_arg "$cfg" max_requests "-n" 3
+	append_arg "$cfg" max_requests_per_source "-W"
 	append_arg "$cfg" max_connections "-N"
 
 	append_bool "$cfg" no_ubusauth "-a" 0
@@ -194,8 +191,6 @@ start_instance()
 	for path in $indexes; do
 		procd_append_param command -I "$path"
 	done
-
-	config_list_foreach "$cfg" extra_header append_extra_header
 
 	config_get https "$cfg" listen_https
 	config_get UHTTPD_KEY  "$cfg" key  /etc/uhttpd.key
@@ -225,12 +220,6 @@ start_instance()
 	for file in $json_script; do
 		[ -s "$file" ] && procd_append_param command -H "$file"
 	done
-
-	config_get_bool mdns "$cfg" mdns 1
-	if [ "$mdns" -ne 0 ]; then
-		config_get mdns_txt "$cfg" mdns_txt
-		procd_add_mdns http tcp 80 daemon=uhttpd $mdns_txt
-	fi
 
 	procd_close_instance
 }

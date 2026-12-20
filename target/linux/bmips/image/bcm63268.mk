@@ -71,6 +71,7 @@ define Device/sagem_fast-3864-op
   SUBPAGESIZE := 512
   VID_HDR_OFFSET := 2048
   DEVICE_PACKAGES += $(USB2_PACKAGES) \
+    kmod-leds-gpio \
     kmod-leds-bcm6328
   CFE_WFI_FLASH_TYPE := 3
   CFE_WFI_VERSION := 0x5732
@@ -82,8 +83,6 @@ define Device/sercomm_h500-s-lowi
   DEVICE_VENDOR := Sercomm
   DEVICE_MODEL := H500-s
   DEVICE_VARIANT := lowi
-  DEVICE_LOADADDR := $(KERNEL_LOADADDR)
-  KERNEL := kernel-bin | append-dtb | lzma | cfe-jffs2-kernel
   CHIP_ID := 63268
   SOC := bcm63167
   BLOCKSIZE := 128k
@@ -103,8 +102,6 @@ define Device/sercomm_h500-s-vfes
   DEVICE_VENDOR := Sercomm
   DEVICE_MODEL := H500-s
   DEVICE_VARIANT := vfes
-  DEVICE_LOADADDR := $(KERNEL_LOADADDR)
-  KERNEL := kernel-bin | append-dtb | lzma | cfe-jffs2-kernel
   CHIP_ID := 63268
   SOC := bcm63167
   BLOCKSIZE := 128k
@@ -123,8 +120,6 @@ define Device/sercomm_shg2500
   $(Device/sercomm-nand)
   DEVICE_VENDOR := Sercomm
   DEVICE_MODEL := SHG2500
-  DEVICE_LOADADDR := $(KERNEL_LOADADDR)
-  KERNEL := kernel-bin | append-dtb | lzma | cfe-jffs2-kernel
   CHIP_ID := 63268
   SOC := bcm63168
   BLOCKSIZE := 128k

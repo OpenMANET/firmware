@@ -1,2 +1,0 @@
-dtparam=spi=on
-dtoverlay=mm610x-spi,spi_max_frequency=25000000

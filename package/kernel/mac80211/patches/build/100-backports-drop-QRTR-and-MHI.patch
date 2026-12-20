@@ -44,7 +44,7 @@ Signed-off-by: Robert Marko <robimarko@gmail.com>
  
 --- a/drivers/net/wireless/ath/ath11k/Kconfig
 +++ b/drivers/net/wireless/ath/ath11k/Kconfig
-@@ -25,9 +25,9 @@ config ATH11K_PCI
+@@ -28,9 +28,9 @@ config ATH11K_PCI
  	tristate "Atheros ath11k PCI support"
  	depends on m
  	depends on ATH11K && PCI
@@ -54,12 +54,12 @@ Signed-off-by: Robert Marko <robimarko@gmail.com>
 +	depends on MHI_BUS
 +	depends on QRTR
 +	depends on QRTR_MHI
- 	select PCI_PWRCTL_PWRSEQ if HAVE_PWRCTL
+ 	select PCI_PWRCTRL_PWRSEQ if HAVE_PWRCTRL
  	help
  	  This module adds support for PCIE bus
 --- a/local-symbols
 +++ b/local-symbols
-@@ -59,14 +59,6 @@ MAC80211_MESH_PS_DEBUG=
+@@ -53,14 +53,6 @@ MAC80211_MESH_PS_DEBUG=
  MAC80211_TDLS_DEBUG=
  MAC80211_DEBUG_COUNTERS=
  MAC80211_STA_HASH_MAX_SIZE=

@@ -1,7 +1,22 @@
+define Device/cznic_turris-mox
+  $(call Device/Default-arm64)
+  DEVICE_VENDOR := CZ.NIC
+  DEVICE_MODEL := Turris MOX
+  DEVICE_PACKAGES += kmod-usb2 kmod-usb3 \
+    kmod-rtc-ds1307 kmod-i2c-pxa kmod-dsa kmod-dsa-mv88e6xxx kmod-sfp \
+    kmod-phy-marvell kmod-phy-marvell-10g kmod-ath10k ath10k-board-qca988x \
+    ath10k-firmware-qca988x kmod-mt7915e kmod-mt7915-firmware mwlwifi-firmware-88w8997 \
+    wpad-basic-mbedtls kmod-mwifiex-sdio kmod-btmrvl
+  SOC := armada-3720
+  BOOT_SCRIPT := turris-mox
+endef
+TARGET_DEVICES += cznic_turris-mox
+
 define Device/glinet_gl-mv1000
   $(call Device/Default-arm64)
   DEVICE_VENDOR := GL.iNet
   DEVICE_MODEL := GL-MV1000
+  DEVICE_PACKAGES += kmod-dsa-mv88e6xxx
   SOC := armada-3720
   BOOT_SCRIPT := gl-mv1000
 endef
@@ -12,6 +27,7 @@ define Device/globalscale_espressobin
   DEVICE_VENDOR := Marvell
   DEVICE_MODEL := ESPRESSObin
   DEVICE_VARIANT := Non-eMMC
+  DEVICE_PACKAGES += kmod-dsa-mv88e6xxx
   DEVICE_ALT0_VENDOR := Marvell
   DEVICE_ALT0_MODEL := Armada 3700 Community Board
   DEVICE_ALT0_VARIANT := Non-eMMC
@@ -25,6 +41,7 @@ define Device/globalscale_espressobin-emmc
   DEVICE_VENDOR := Marvell
   DEVICE_MODEL := ESPRESSObin
   DEVICE_VARIANT := eMMC
+  DEVICE_PACKAGES += kmod-dsa-mv88e6xxx
   DEVICE_ALT0_VENDOR := Marvell
   DEVICE_ALT0_MODEL := Armada 3700 Community Board
   DEVICE_ALT0_VARIANT := eMMC
@@ -38,7 +55,7 @@ define Device/globalscale_espressobin-ultra
   DEVICE_VENDOR := Marvell
   DEVICE_MODEL := ESPRESSObin
   DEVICE_VARIANT := Ultra
-  DEVICE_PACKAGES += kmod-i2c-pxa kmod-rtc-pcf8563
+  DEVICE_PACKAGES += kmod-i2c-pxa kmod-rtc-pcf8563 kmod-dsa-mv88e6xxx
   SOC := armada-3720
   BOOT_SCRIPT := espressobin
 endef
@@ -49,6 +66,7 @@ define Device/globalscale_espressobin-v7
   DEVICE_VENDOR := Marvell
   DEVICE_MODEL := ESPRESSObin
   DEVICE_VARIANT := V7 Non-eMMC
+  DEVICE_PACKAGES += kmod-dsa-mv88e6xxx
   DEVICE_ALT0_VENDOR := Marvell
   DEVICE_ALT0_MODEL := Armada 3700 Community Board
   DEVICE_ALT0_VARIANT := V7 Non-eMMC
@@ -62,6 +80,7 @@ define Device/globalscale_espressobin-v7-emmc
   DEVICE_VENDOR := Marvell
   DEVICE_MODEL := ESPRESSObin
   DEVICE_VARIANT := V7 eMMC
+  DEVICE_PACKAGES += kmod-dsa-mv88e6xxx
   DEVICE_ALT0_VENDOR := Marvell
   DEVICE_ALT0_MODEL := Armada 3700 Community Board
   DEVICE_ALT0_VARIANT := V7 eMMC
@@ -78,19 +97,46 @@ define Device/marvell_armada-3720-db
 endef
 TARGET_DEVICES += marvell_armada-3720-db
 
+define Build/methode-gpt-emmc
+  cp $@ $@.tmp 2>/dev/null || true
+  ptgen -g -o $@.tmp -l 1024 \
+      -t 0x2e -N kernel_1 -r -B -p 32M@1M \
+      -t 0x2e -N rootfs_1 -r -p 1536M@33M \
+      -t 0x2e -N kernel_2 -r -B -p 32M@1569M \
+      -t 0x2e -N rootfs_2 -r -p 1536M@1601M
+  cat $@.tmp >> $@
+  rm $@.tmp
+endef
+
+define Build/append-boot-part
+  dd if=$@.bootimg bs=32M conv=sync >> $@
+endef
+
+define Device/eMMC-methode
+  DEVICE_DTS_DIR := $(DTS_DIR)/marvell
+  KERNEL_NAME := Image
+  KERNEL := kernel-bin
+  KERNEL_LOADADDR := 0x00800000
+  DEVICE_PACKAGES += kmod-i2c-pxa kmod-hwmon-lm75 kmod-dsa-mv88e6xxx
+  DEVICE_COMPAT_VERSION := 2.0
+  DEVICE_COMPAT_MESSAGE := Partition layout and image format was changed. \
+  Upgrade requires reinstallation from initramfs.
+  FILESYSTEMS := squashfs
+  IMAGES := sysupgrade.bin emmc-gpt.img.gz
+  IMAGE/sysupgrade.bin := boot-scr | boot-img-ext4 | sysupgrade-tar kernel=$$$$@.bootimg | append-metadata
+  IMAGE/emmc-gpt.img.gz := methode-gpt-emmc |\
+    pad-to 1M  | boot-scr | boot-img-ext4 | append-boot-part |\
+    pad-to 33M | append-rootfs |\
+    gzip
+  BOOT_SCRIPT := udpu
+endef
+
 define Device/methode_udpu
-  $(call Device/Default-arm64)
+  $(call Device/eMMC-methode)
+  $(call Device/FitImage)
   DEVICE_VENDOR := Methode
   DEVICE_MODEL := micro-DPU (uDPU)
   DEVICE_DTS := armada-3720-uDPU
-  KERNEL_LOADADDR := 0x00800000
-  KERNEL_INITRAMFS := kernel-bin | gzip | fit gzip $$(KDIR)/image-$$(DEVICE_DTS).dtb
-  KERNEL_INITRAMFS_SUFFIX := .itb
-  DEVICE_PACKAGES += f2fs-tools fdisk kmod-i2c-pxa kmod-hwmon-lm75
-  DEVICE_IMG_NAME = $$(DEVICE_IMG_PREFIX)-$$(2)
-  IMAGES := firmware.tgz
-  IMAGE/firmware.tgz := boot-scr | boot-img-ext4 | uDPU-firmware | append-metadata
-  BOOT_SCRIPT := udpu
 endef
 TARGET_DEVICES += methode_udpu
 
@@ -98,6 +144,17 @@ define Device/methode_edpu
   $(call Device/methode_udpu)
   DEVICE_MODEL := eDPU
   DEVICE_DTS := armada-3720-eDPU
-  KERNEL_INITRAMFS := kernel-bin | gzip | fit gzip $$(KDIR)/image-$$(DEVICE_DTS).dtb
 endef
 TARGET_DEVICES += methode_edpu
+
+define Device/ripe_atlas-v5
+  $(call Device/Default-arm64)
+  DEVICE_VENDOR := RIPE
+  DEVICE_MODEL := Atlas v5
+  SOC := armada-3720
+  BOOT_SCRIPT := ripe-atlas
+  KERNEL_LOADADDR := 0x00800000
+  KERNEL_INITRAMFS := kernel-bin | libdeflate-gzip | \
+    fit gzip $$(KDIR)/image-$$(DEVICE_DTS).dtb
+endef
+TARGET_DEVICES += ripe_atlas-v5

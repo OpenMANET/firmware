@@ -9,7 +9,7 @@ on:
       - '.github/workflows/push-containers.yml'
       - 'toolchain/**'
     branches-ignore:
-      - '24.10'
+      - master
 
 permissions:
   contents: read

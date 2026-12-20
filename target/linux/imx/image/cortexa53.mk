@@ -53,8 +53,6 @@ define Device/gateworks_venice
 	gw,imx8mp-gw72xx-2x \
 	gw,imx8mm-gw73xx-0x \
 	gw,imx8mp-gw73xx-2x \
-	gw,imx8mm-gw75xx-0x \
-	gw,imx8mp-gw75xx-2x \
 	gw,imx8mm-gw7901 \
 	gw,imx8mm-gw7902 \
 	gw,imx8mn-gw7902 \
@@ -81,21 +79,3 @@ define Device/gateworks_venice
   IMAGE/img.gz := boot-scr | boot-img-ext4 | sdcard-img-ext4 | gzip | append-metadata
 endef
 TARGET_DEVICES += gateworks_venice
-
-define Device/gw_venice
-  $(Device/gateworks_venice)
-  DEVICE_VENDOR := Gateworks
-  DEVICE_MODEL := Venice-MM8108
-  DEVICE_VARIANT := USB
-
-  # Simplify by removing board and OpenWRT version.
-  IMAGE_PREFIX = $$(VERSION_DIST_SANITIZED)-$$(IMG_PREFIX_VERCODE)$$(IMG_PREFIX_EXTRA)$$(call sanitize,$$(DEVICE_MODEL)-$$(DEVICE_VARIANT))
-  DEVICE_IMG_NAME = $$(IMAGE_PREFIX)-$$(1)-$$(2)
-  DEVICE_PACKAGES += kmod-mm8108 netifd-morse mm8108-firmware
-  IMAGES := sysupgrade.img.gz
-  IMAGE/sysupgrade.img.gz := boot-scr | boot-img-ext4 | sdcard-img-ext4 | gzip | append-metadata
-  IMAGE/factory.img.gz := boot-scr | boot-img-ext4 | sdcard-img-ext4 | gzip
-endef
-ifeq ($(SUBTARGET),cortexa53)
-  TARGET_DEVICES += gw_venice
-endif
