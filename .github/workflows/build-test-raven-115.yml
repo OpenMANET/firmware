@@ -1,19 +1,25 @@
-name: Build Raven test firmware
+name: Build Raspberry Pi fleet test firmware
 
 on:
   push:
     branches:
-      - test/1.9.0-raven-20261220-170440
+      - test/1.9.0-rpi-fleet-20261220-185337
 
 permissions:
   contents: read
 
 jobs:
-  build-raven:
-    name: Build Raven
+  build-pi-zero:
     uses: ./.github/workflows/build-firmware.yml
     with:
-      board: raven
+      board: ekh-bcm2710
+      target: bcm27xx
+      subtarget: bcm2710
+      description: "Raspberry Pi Zero 2 W, OpenMANET 1.9.0"
+  build-cm4:
+    uses: ./.github/workflows/build-firmware.yml
+    with:
+      board: ekh-bcm2711
       target: bcm27xx
       subtarget: bcm2711
-      description: "Raven MM8108 USB, OpenMANET 1.9.0"
+      description: "Raspberry Pi CM4, OpenMANET 1.9.0"
