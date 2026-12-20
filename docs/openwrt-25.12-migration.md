@@ -85,17 +85,17 @@ Each finding lists how it was checked.
 
 | Area | Added or modified |
 |---|---|
-| `package/kernel/mac80211/patches` | 35 added |
-| `package/kernel/mt76/patches` | 10 added |
-| `package/network/services/hostapd` | 13 patches added, plus edits to the Makefile, Config.in, `hostapd.uc` and the ubus sources |
+| `package/kernel/mac80211/patches` | 35 added (the Makefile change is only `PKG_RELEASE`) |
+| `package/kernel/mt76/patches` | 10 added, plus the `mt7915e` install hook in the Makefile |
+| `package/network/services/hostapd` | 14 patches added, plus edits to the Makefile, Config.in, `hostapd.uc`, `build_features.h` and the ubus sources |
 | `package/network/config/netifd` | 4 patches, plus edits to `init.d/network` |
 | `package/network/config/wifi-scripts` | 5 files modified (`hostapd.sh`, `netifd-wireless.sh`, `mac80211.sh`, `mac80211.uc`, `wifi-detect.uc`) |
-| `target/linux/bcm27xx` | 7 kernel patches, 9 `ekh01` distroconfig files, base-files, image Makefile, `cmdline.txt`, kernel configs |
-| `target/linux/ramips` | DTS `mt7621_morse_halowlink2.dts`, `mt7628an_heltec_ht-hd01-v2.dts` (**not in upstream 25.12.7**), 3 kernel patches, image `.mk` files, mt7621 kernel config |
-| `target/linux/imx` | cortexa53 image and board.d network edits |
+| `target/linux/bcm27xx` | 7 kernel patches, 9 `ekh01` distroconfig files, base-files, image Makefile, `cmdline.txt`, kernel configs, the target `Makefile` (CI subtarget filter), `modules/video.mk` (unicam kmod) |
+| `target/linux/ramips` | DTS `mt7621_morse_halowlink2.dts`, `mt7628an_heltec_ht-hd01-v2.dts` (**not in upstream 25.12.7**), 3 kernel patches, image `.mk` files, mt7621 and mt76x8 kernel configs, board.d network setup for both boards |
+| `target/linux/imx` | cortexa53 image, kernel config and board.d network edits |
 | `target/linux/generic` | hack-6.6 and pending-6.6 edits |
 | Kernel module packages | `pwm.mk` added; `i2c.mk`, `leds.mk`, `video.mk` modified |
-| Other packages | `rpi-firmware-nonfree` added; uhttpd, iw and iwinfo patches |
+| Other packages | `rpi-firmware-nonfree` added; uhttpd (1 patch, plus config and init edits), iw (1 patch), iwinfo (Makefile and `100-multi_radio.patch` edits); the base-files banner |
 | Build system | `include/feeds.mk`, `include/version.mk`. The diff also lists `rules.mk`, `scripts/feeds`, `scripts/ext-tools.sh` and `scripts/patch-kernel.sh`, but those are later upstream 24.10 commits, not OpenMANET changes (upstream drift, 4.1; rechecked 2026-12-20) |
 | OpenMANET-only | `boards/`, `patches/<board>/`, `scripts/openmanet_setup.sh`, `.github/workflows/` |
 
