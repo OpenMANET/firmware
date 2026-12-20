@@ -1,6 +1,6 @@
 # OpenMANET 1.10: Migration from OpenWrt 24.10 to 25.12
 
-**Status:** Draft 1. Research items R1, R2, R3, R4, R8 and R10 are done (section 4). R13 (Morse Micro) is done except for the hardware tests (4.10), and its userspace build check (U) is folded in. On 2026-12-19 a patch policy became a requirement (section 1). All patches were checked against it on 2026-12-19: Morse hostap (4.10), mac80211 (4.2, 4.9, M12) and the core hostapd and wifi-scripts edits (4.2, M17). Every OpenMANET patch is now ported, carried, or shown to be already upstream; only dead code and non-working parts are dropped, each named and confirmed on 2026-12-20. D-M1's calibration condition holds on all six boards (4.10), and that check found a new boot-order risk (M18), whose fix was approved on 2026-12-20 (D-M7). R7 (sysupgrade from 1.9.x) is done except for its hardware tests (4.11): it lists 16 findings (S1–S16), and its 8 decisions (D-S1 to D-S8) were approved on 2026-12-20. R5, R6, R9, R11 and R12 are still open. The OpenMANET/packages fixes from 4.8 are approved and committed locally (section 1). On 2026-12-19 a working `iwinfo` command became a requirement: 4.10 now restores the C `iwinfo` with Morse's S1G support, built and tested in the 25.12 test tree, and `c57d48f` is needed for it. No other port work has started.
+**Status:** Draft 1. Research items R1, R2, R3, R4, R8 and R10 are done (section 4). R13 (Morse Micro) is done except for the hardware tests (4.10), and its userspace build check (U) is folded in. On 2026-12-19 a patch policy became a requirement (section 1). All patches were checked against it on 2026-12-19: Morse hostap (4.10), mac80211 (4.2, 4.9, M12) and the core hostapd and wifi-scripts edits (4.2, M17). Every OpenMANET patch is now ported, carried, or shown to be already upstream; only dead code and non-working parts are dropped, each named and confirmed on 2026-12-20. D-M1's calibration condition holds on all six boards (4.10), and that check found a new boot-order risk (M18), whose fix was approved on 2026-12-20 (D-M7). R7 (sysupgrade from 1.9.x) is done except for its hardware tests (4.11): it lists 16 findings (S1–S16), and its 8 decisions (D-S1 to D-S8) were approved on 2026-12-20. R5 (APK repository setup on the device) is done (4.12); its 4 decisions (D-A1 to D-A4) wait for approval. R6, R9, R11 and R12 are still open. The OpenMANET/packages fixes from 4.8 are approved and committed locally (section 1). On 2026-12-19 a working `iwinfo` command became a requirement: 4.10 now restores the C `iwinfo` with Morse's S1G support, built and tested in the 25.12 test tree, and `c57d48f` is needed for it. No other port work has started.
 **Date:** 2026-12-19
 **Branches (local only, not pushed):**
 
@@ -100,7 +100,7 @@ Each finding lists how it was checked.
   - `init.d/openmanet-opkg-key` installs the usign public key `/etc/opkg/keys/a0e0dd4a324a953d` on every boot.
 - **In CI** (`.github/workflows/build-firmware.yml`, `build-release.yml`): package indexes are signed with usign (`USIGN_PRIVATE_KEY` / `USIGN_PUBLIC_KEY` secrets) and published to `OpenMANET/packages-repo` under the hard-coded path `24.10/`.
 - **In the build system** (`include/feeds.mk`, `include/version.mk`): the fork adds a custom repo URL (`%p`, `CONFIG_VERSION_REPO_CUSTOM`, `CONFIG_FEEDS_WITH_CUSTOM_REPO`) to the **OPKG** feed generator only. No Kconfig option defines either setting anywhere in the tree, so this code can't currently be turned on.
-- In v25.12.7, `include/feeds.mk` has a separate `FeedSourcesAppendAPK` that writes `.../packages.adb` URLs. The fork's custom-repo hook would have to be re-added there if it's kept.
+- In v25.12.7, `include/feeds.mk` has a separate `FeedSourcesAppendAPK` that writes `.../packages.adb` URLs. The fork's custom-repo hook would have to be re-added there if it's kept. **R5's design (4.12):** the feed script writes APK lines into `customfeeds.list`, bsp-common ships the APK public key, and `luci-app-package-manager` replaces `luci-app-opkg`.
 
 ### 2.5 Feed status
 
@@ -143,7 +143,7 @@ Each finding lists how it was checked.
 | R2 | For each OpenMANET patch or edit (mac80211, mt76, hostapd, netifd, wifi-scripts, bcm27xx, ramips, imx, generic), is it already in 25.12.7, does it need porting to 6.12 / 6.18, or is it no longer needed? | Patch-by-patch comparison against the v25.12.7 tree; record the evidence for each. |
 | R3 | Do the Morse 2.2.2/2.2.3 drivers (and morse-feed `main`) build against kernel 6.12 and mac80211 6.18.67? | Inspect the driver sources' kernel-version checks, then a test build. This decides the mac80211 recommendation. Because the morse feed is being bumped, also confirm that mm6108-driver's hard-coded `MORSE_MAKEDEFS` still has `CONFIG_MORSE_SPI=y`, and whether the Seeed WM1302 `gpio-line-names` patch (991-0005) needs rebasing. |
 | R4 | Does APK accept the package versions used in the OpenMANET, morse and gateworks feeds (for example `1.16.4-gateworks`, `mm8108-2.0.0`)? | The check isn't in `include/package*.mk`; it's in `apk mkpkg`. Test with the host apk built from v25.12.7 (done, 4.6). |
-| R5 | APK repo setup on the device: `/etc/apk/repositories.d/` config, `/etc/apk/keys/` key, replacing `15_openmanet_custom_feeds` and `openmanet-opkg-key`. | Read the 25.12 base-files and apk packaging; design the replacements. |
+| R5 | APK repo setup on the device: `/etc/apk/repositories.d/` config, `/etc/apk/keys/` key, replacing `15_openmanet_custom_feeds` and `openmanet-opkg-key`. | Read the 25.12 base-files and apk packaging; design the replacements (done, 4.12). |
 | R6 | APK signing key generation and the CI changes (index generation and signing, `packages-repo/25.12/` layout, secrets). | Read 25.12's key-build handling and apk index generation. |
 | R7 | Sysupgrade from 1.9.x (OPKG, kernel 6.6) to 1.10 (APK, kernel 6.12) keeping config, on every board. | Read 25.12's sysupgrade and keep.d handling, upstream 25.12 upgrade notes, and the image formats per board. |
 | R8 | Which packages selected in `boards/*_diffconfig` are missing, renamed or moved (for example to the `video` feed) in 25.12? | Resolve each selected symbol against the v25.12.7 feeds. |
@@ -155,7 +155,7 @@ Each finding lists how it was checked.
 
 ## 4. Research results
 
-R1, R2, R3, R4, R8 and R10 are complete. R13 is complete apart from its hardware tests (4.10); its userspace build check is folded in. R7 is complete apart from its hardware tests (4.11). R5, R6, R9, R11 and R12 are still open. Every result below was checked against the v25.12.7 tree, a test application of the patch, or a test build, and the evidence is recorded with it.
+R1, R2, R3, R4, R8 and R10 are complete. R13 is complete apart from its hardware tests (4.10); its userspace build check is folded in. R7 is complete apart from its hardware tests (4.11). R5 is complete (4.12). R6, R9, R11 and R12 are still open. Every result below was checked against the v25.12.7 tree, a test application of the patch, or a test build, and the evidence is recorded with it.
 
 ### 4.1 R1: OpenMANET changes versus upstream drift
 
@@ -251,7 +251,7 @@ The board-level changes port with four real fixes: the Pi camera module must fol
 | Small conflicts | bcm27xx `Makefile` CI filter, `version.mk`, banner, mac80211 and mt76 `PKG_RELEASE`: context only | Re-apply by hand |
 | `rpi-firmware-nonfree` | No 25.12.7 package installs the same files; source commit still reachable | Carry |
 
-`include/version.mk`'s `VERSION_REPO_CUSTOM` and the `%p` token have no Kconfig symbol and only feed the OPKG feed list, so they are dormant. They don't carry over to APK unless R5 finds a use.
+`include/version.mk`'s `VERSION_REPO_CUSTOM` and the `%p` token have no Kconfig symbol and only feed the OPKG feed list, so they are dormant. R5 found no use for them (4.12), so they don't carry over to APK.
 
 ### 4.5 R3: kernel 6.12, mac80211 6.18.67 and the Morse drivers
 
@@ -374,7 +374,7 @@ Two caveats about the method:
 | `kmod-usb-serial-xr_usb_serial_common` (all) | Not in the 25.12 packages feed | Remove, or port if anyone uses an XR21 adapter |
 | `kmod-wdt-sp805` (all) | 25.12 restricts it to `@TARGET_armsr` (the ARM server/virtual-machine watchdog) | Remove the request |
 | `kmod-hwmon-pwmfan` (halowlink2, ht-hd01-v2) | 25.12 adds `@PWM_SUPPORT`, which ramips doesn't declare in either release; nothing in OpenMANET uses pwm-fan | Remove the request |
-| `luci-app-opkg` (all) | Replaced by APK and `luci-app-package-manager` | Remove the request (R5) |
+| `luci-app-opkg` (all) | Replaced by APK and `luci-app-package-manager` | Replace the request with `luci-app-package-manager` (4.12 A3, D-A4) |
 | `luci-lib-docker` (bcm27xx, venice) | Removed; 25.12's `luci-app-dockerman` no longer uses it | Remove the request |
 | `docker` (halowlink2, ht-hd01-v2) | docker 29.6.1 filters `mips*` out of its architectures; 24.10's 27.3.1 allowed them | Accept: no docker on the MIPS boards |
 | `ZRAM_DEF_COMP_LZORLE` (venice) | Renamed `KERNEL_ZRAM_DEF_COMP_LZORLE`; already the default | Rename the line |
@@ -599,7 +599,7 @@ That proves the driver builds and runs basic AP, STA and mesh on stock 25.12 mac
     - `FL` is replaced by `LI` (M11 now maps it);
     - every EU/CEPT country loses 2 MHz channels 2 and 6.
   - **`morse_mesh11sd`:** its `AUTORELEASE` version is invalid only outside git. CI uses src-git, so it is fine there.
-  - **bsp-common:** it still writes opkg feed and key files (R5).
+  - **bsp-common:** it still writes opkg feed and key files (replaced in 4.12, A1 and A2).
   - **MIPS:** which packages need a MIPS (mipsel_24kc) build test for halowlink2 and ht-hd01-v2: hostapd_s1g, wpa_supplicant_s1g, libwpa_client_s1g, morsecli, smart_manager and openmanetd. The rest are noarch or scripts.
 - **Not verified:** run-time behaviour on hardware, the MIPS, bcm2710 and imx builds, and builds of wireshark, openmanetd, bsp-* and ht-service.
 
@@ -741,7 +741,7 @@ The requirement: a 1.9.x device can sysupgrade to 1.10 and keep its config, on e
 **Release notes.**
 - **The general claim.** Every 25.12 release from 25.12.0 to 25.12.6 says an upgrade from 24.10 "should be transparent on most devices".
 - **The listed exceptions.** None of them is an OpenMANET board.
-- **What they don't cover.** Nothing describes moving from opkg to APK on an upgraded device (R5).
+- **What they don't cover.** Nothing describes moving from opkg to APK on an upgraded device (4.12 covers it).
 - **What applies to us.** 25.12.0 changed the DHCP client identity (S9), and 25.12.6 added the `sendclientid` option. The sysupgrade fixes in 25.12.3 apply only to upgrades from 25.12.
 - **Gaps in the record.** v25.12.7 has a tag but no GitHub release. openwrt.org refused automated fetches.
 
@@ -766,7 +766,7 @@ Evidence: `/home/corey/openmanet-1.10-artifacts/r7/relnotes/` (release bodies, w
 | S13 | `system.timezone` set with no `zonename` | 25.12 defaults `zonename` to `UTC` (`init.d/system` 12–13), and `zoneinfo-core` (in every image) has `UTC`, so local time becomes UTC | New | Verified. openmanetd, the LuCI system page and the Morse wizard all write both options, so only a hand-edited config is hit | Release note | — |
 | S14 | Restoring a 1.9 backup on a running 1.10 install (`sysupgrade -r` or LuCI "Restore backup") | Only untars the backup (v25.12.7 `sbin/sysupgrade` 350–364). The uci-defaults migrations (M11, S10, Morse's) ran on first boot and are gone | New relevance | Verified | Release note: upgrade 1.9 devices with sysupgrade, not with a restore on a fresh 1.10 | — |
 | S15 | The policy scripts `14_openmanet_set_ula`, `16_openmanet_roip`, `30_rpi-camera-services` and `50_openmanet_bluetooth` run again | They set the ULA prefix, switch tailscale on or off by mesh-gate role, enable the camera service, and rewrite the bluetoothd policy. `50_openmanet_bluetooth` exits 1, and re-runs at every boot, when `/etc/bluetooth/main.conf` is missing | 1.9 | Verified (scripts) | None proposed: they look intended | — |
-| S16 | The restored opkg files (`/etc/opkg/customfeeds.conf`, keys) | Do nothing under APK | New | Verified | R5 | R5 |
+| S16 | The restored opkg files (`/etc/opkg/customfeeds.conf`, keys) | Do nothing under APK | New | Verified | None: leave them (4.12 A4) | — |
 
 The fork's netifd options (`neighgcthresh`, `arp_announce`) and uhttpd's `extra_header` keep working only because 4.2 carries their patches. netifd, fw4, dnsmasq, batman-adv and the other restored configs read the same on 25.12 (config report, sections 3.1–3.10). The config report says `DEVICE_COMPAT_VERSION` must stay 1.0 on all six boards. That is wrong for halowlink2 (S1).
 
@@ -797,3 +797,86 @@ Evidence: `/home/corey/openmanet-1.10-artifacts/r7/config/`. It holds:
 - The 1.10 image sizes and backup space on halowlink2 and ht-hd01-v2 (S3).
 - Anything on hardware, including the compat value on real halowlink2 units.
 - How the Morse drivers handle AR and CO without a channelization option (the config report, section 3.3).
+
+### 4.12 R5: APK repository setup on the device
+
+The question: how a 1.10 device finds and trusts OpenMANET's package repository under APK, what replaces bsp-common's two opkg files, and what happens to the opkg files a 1.9 backup brings back (S16). Checked on 2026-12-20 in the v25.12.7 tree, in the apk-tools 3.0.5 source that 25.12 builds (`b5a31c0d`; the tarball matches `PKG_MIRROR_HASH`), in LuCI `openwrt-25.12` (`4574ce5`), against the published packages-repo and downloads.openwrt.org, and with tests using the host apk 3.0.5.
+
+**Summary.**
+- **Two bsp-common files change.** The feed script writes APK lines instead of opkg lines (A1). A packaged public key replaces the opkg key script (A2). As on 1.9, every image, local builds included, then trusts the OpenMANET repository and lists its `openmanet` feed and target feed.
+- **The LuCI Software page needs a new package name.** 25.12's LuCI has no `luci-app-opkg`; `luci-app-package-manager` replaces it (A3).
+- **The opkg files restored from a 1.9 backup are harmless** (A4, which closes S16).
+- **A risk 1.9 already has:** upstream's feeds follow the live release branch, so an upgrade can swap a package OpenMANET patches for upstream's build (A5). On 1.9 this applies to uhttpd today.
+- **It needs the production key from R6.** Its public half goes into bsp-common.
+
+**How 25.12 sets up APK on a device.**
+- **Repository lists.** apk reads `/etc/apk/repositories` and every `*.list` file in `/etc/apk/repositories.d/` and `/lib/apk/repositories.d/`. It skips files with other endings (apk `database.c` 1428–1433, 2153–2161). Each line is the URL of a `packages.adb` index, and may start with a `@tag`.
+- **`distfeeds.list`.** base-files writes it at build time (Makefile 252–255; `FeedSourcesAppendAPK`, `include/feeds.mk` 49–60). It holds the target line `%U/targets/%S/packages/packages.adb`, then `base`, then one line per enabled feed. `%U` is `CONFIG_VERSION_REPO`, by default `https://downloads.openwrt.org/releases/25.12.7` (`include/version.mk` 35–36). As on 1.9, the `openmanet`, `morse` and `gateworks` lines point at directories that upstream doesn't have.
+- **`customfeeds.list`.** The apk package ships it as its only conffile (apk Makefile 74–76, 88). LuCI's Software page shows and edits only `customfeeds.list`, `distfeeds.list` and `/etc/apk/repositories` (`package-manager.js` 898–921; ACL lines 11–13 and 29–31).
+- **Keys.** apk loads every file in `/etc/apk/keys/` and `/lib/apk/keys/` (`context.c` 151–167). It matches an index signature by the key's fingerprint (a SHA-512 of the public key), not by file name (`crypto_mbedtls.c` 191–208, `adb.c` 1373). base-files copies the build's `public-key.pem` there unless `CONFIG_BUILDBOT` is set (Makefile 123–129). OpenMANET doesn't set it.
+- **Signing.** The build signs packages and indexes with `private-key.pem` in the build root. If there is none, it makes a throwaway ECDSA P-256 pair (`rules.mk` 296–297; `package/Makefile` 62–80 and 128–143). OpenWrt's own `openwrt-25.12.pem` has the same format: P-256, plain PEM. Signature checking stays on, because `CONFIG_SIGNED_PACKAGES` and `CONFIG_SIGNATURE_CHECK` default to y (`config/Config-build.in` 59–65).
+- **Image signatures.** 25.12's sysupgrade still checks image signatures against `/etc/opkg/keys`, but only when `ucert` is installed (`fwtool.sh` 1–25). No OpenMANET image has `ucert`, so dropping the opkg key changes nothing there.
+
+**What 1.9 does today.**
+- **The feed script.** `15_openmanet_custom_feeds` runs on first boot and again after every sysupgrade, so a user's own lines never survive an upgrade. It empties `/etc/opkg/customfeeds.conf` and writes two lines:
+  - `…/packages-repo/${DISTRIB_RELEASE}/packages/${DISTRIB_ARCH}/openmanet`;
+  - `…/targets/${DISTRIB_TARGET}/packages`.
+- **The key script.** `init.d/openmanet-opkg-key` writes the usign key `a0e0dd4a324a953d` at every boot. It replaced a packaged copy in `253050b`. The removed `17_openmanet_opkg_key` gives the reason: a packaged file would clash with the one base-files installs in signed builds.
+- **The published repository.** The device lists only the `openmanet` feed and the target feed. packages-repo publishes:
+  - `24.10/packages/<arch>/<feed>/`, for every feed (8 on aarch64_cortex-a72);
+  - `24.10/targets/<target>/<subtarget>/packages/`.
+- **Its signatures.** The two directories the device uses, checked on aarch64_cortex-a72 and bcm2711, each hold a `Packages` index with a usign signature. The root holds `openmanet.pub`, the same key.
+
+**Findings.**
+
+| # | Finding | Effect | New? | Fix | Where |
+| --- | --- | --- | --- | --- | --- |
+| A1 | `15_openmanet_custom_feeds` writes opkg `src/gz` lines to `/etc/opkg/customfeeds.conf` | apk never reads them, so a 1.10 device has no OpenMANET feeds | New (APK) | Rewrite it for APK (D-A1). Write `https://openmanet.github.io/packages-repo/${DISTRIB_RELEASE}/packages/${DISTRIB_ARCH}/openmanet/packages.adb` and `…/targets/${DISTRIB_TARGET}/packages/packages.adb` into `customfeeds.list`, replacing only lines for packages-repo. `DISTRIB_RELEASE` is `25.12`, so the device uses `packages-repo/25.12/`. A prototype passes 4 busybox ash tests, run with busybox applets only: fresh install, second run, a user's line kept with the release moved, file missing | packages (bsp-common) |
+| A2 | `openmanet-opkg-key` installs a usign key in `/etc/opkg/keys` | apk ignores it. With no OpenMANET key in `/etc/apk/keys`, apk warns "UNTRUSTED signature" and loads 0 packages from the repository (test 2) | New (APK) | Ship the production APK public key (R6) as `/etc/apk/keys/openmanet-packages.pem` in bsp-common. Delete the init script and the two Makefile lines that install `files/init.d/*`, and bump `PKG_RELEASE` from 7 to 8. A packaged file is now safe, for three reasons: its name differs from base-files' `public-key.pem`, so nothing clashes; apk matches keys by fingerprint (test 1); and a sysupgrade backup never contains package-owned files that aren't conffiles (v25.12.7 `sbin/sysupgrade` 173–179 for the default backup, 202–233 for the overlay backup) | packages (bsp-common) |
+| A3 | 25.12's LuCI has no `luci-app-opkg` (only a stray `po/` folder). `luci-app-package-manager` declares `PKG_PROVIDES:=luci-app-opkg`, but a `.config` request doesn't follow provides | No LuCI Software page on any board. 1.9 requests the page on all six boards (`openmanet_diffconfig` 153) | New | Replace the request with `CONFIG_PACKAGE_luci-app-package-manager=y` (D-A4). The page moves from `admin/system/opkg` to `admin/system/package-manager`. Add the new page name to the five `admin-system-opkg` rules in `luci-theme-openmanetargon`: `dark.css` 733 and 874, `cascade.css` 3508, 3512 and 3535 | firmware (board config); packages (theme) |
+| A4 (S16) | A 1.9 backup brings back `/etc/opkg/customfeeds.conf` (an opkg conffile that the 1.9 feed script changes) and `/etc/opkg/keys/` (an opkg conffile directory) | None: nothing on 1.10 reads `/etc/opkg`. apk and LuCI read only `/etc/apk`, and `ucert` isn't installed | New | None: leave them. Release note: opkg feeds aren't migrated, and packages added with opkg after flashing must be reinstalled with apk | — |
+| A5 | Upstream's feeds follow the live release branch. `releases/25.12.7/packages/<arch>/<feed>/packages.adb` is the same file as `releases/packages-25.12/…`: same ETag, changed 2026-12-19. The same holds for 24.10.5. `distfeeds.list` lists these feeds with no tag | `apk upgrade`, or the Upgrade button on LuCI's Updates tab, takes the higher version and replaces OpenMANET's build of a package it patches (test S1). At risk: `netifd`, `uhttpd`, `iwinfo`, `wifi-scripts`, `hostapd`/`wpad`, `odhcp6c` and `iw` (base feed); the LuCI packages built from OpenMANET/luci (R9); `batctl-full`. Kernel modules are safe: each depends on the exact kernel build, `kernel=6.12.122~<hash>-r1`, where the hash is taken from the kernel config (`include/kernel.mk` 216; `kernel-defaults.mk` 129) | 1.9, live today: upstream's 24.10 base feed has `uhttpd …-r6`, and 1.9.0-dev builds `-r4`. None on 1.10 yet: of the 179 package names the 25.12 test-tree build (aarch64_cortex-a72) shares with upstream, none has a lower version than upstream's | D-A2 | packages (bsp-common), or none |
+| A6 | venice sets `CONFIG_VERSION_REPO="https://github.com/OpenMANET/firmware/tree/24.10"` (`target_diffconfig` 9). Its `distfeeds` lines then point at a GitHub web page, not a repository (seen in a local venice build root) | No upstream feed works on venice. The other five boards use the default | 1.9 | Delete the line (D-A3) | firmware (board config) |
+
+**Tests.** All with the host apk 3.0.5 from the 25.12 test tree, and throwaway test keys that were never printed.
+1. **Trusted repository.** The 30 OpenMANET packages from the test tree were indexed and signed with a test key. In a test root, the public key was installed as `openmanet-packages.pem` and the repository listed in `customfeeds.list`. `apk update` loads 30 packages, and `apk fetch bsp-common` downloads one.
+2. **Key removed:** "UNTRUSTED signature", and 0 packages.
+3. **Key only in `/lib/apk/keys`:** 30 packages.
+4. **Repository listed only in a `.conf` file:** ignored, 0 packages.
+5. **A missing repository next to the good one:** a warning, and the good one still loads.
+6. **Upgrades (S1, S2).** Two repositories hold a package of the same name, and upstream's version is higher.
+   - Untagged: `apk upgrade` replaces the OpenMANET build.
+   - Tagged `@openwrt`: `apk upgrade` doesn't replace it. `apk add upstream-only` fails with "masked in: @openwrt". `apk add upstream-only@openwrt` works and brings its dependency from the tagged repository. OpenMANET packages install normally.
+   - LuCI's package list (`apk query --available`) still shows the tagged repository's packages. Its Updates tab therefore still offers the higher version, and its Upgrade button (`apk upgrade <name>`) changes nothing.
+   - LuCI's manual-install box refuses names that aren't in that list (`package-manager.js` 875–878), so `name@openwrt` can't be installed from LuCI.
+
+**For R6 and R12.**
+- Release builds must put the production key pair in the build root as `private-key.pem` and `public-key.pem`. Then the packages, the indexes and base-files' installed key all use it.
+- `packages-repo/25.12/` must hold `packages/<arch>/openmanet/packages.adb` and `targets/<target>/<subtarget>/packages/packages.adb` for every board.
+- Until CI publishes `25.12/`, those two lines only warn (test 5).
+- On 2026-12-20, upstream's 25.12.7 directory had a target repository only for halowlink2's `ramips/mt7621`. Until upstream publishes the rest, the `distfeeds` target line also only warns on the other five boards:
+  - `targets/bcm27xx/` had only `bcm2708` and `bcm2712`, so not `bcm2710` or `bcm2711`;
+  - `ramips/mt76x8` and `imx/cortexa53` had no `packages/packages.adb`.
+
+Evidence: `/home/corey/openmanet-1.10-artifacts/r5/`. It holds:
+- `proposed/`: the APK `15_openmanet_custom_feeds`;
+- `tests/`: the busybox and apk tests, with their output;
+- `upstream-index/`: the upstream indexes, the version overlap and the live-feed evidence.
+
+**Decisions (waiting for approval).**
+- **D-A1:** write OpenMANET's two lines into `customfeeds.list`, replacing only packages-repo lines (A1). They stay visible and editable on LuCI's Software page, as 1.9's `customfeeds.conf` was. A user's own lines also survive upgrades, which they didn't on 1.9. (Not chosen: a separate `openmanet.list`, which apk reads but LuCI doesn't show.)
+- **D-A2:** how to handle A5. Three options:
+  - **(a)** Keep 1.9's behaviour and add a release note: install packages freely, but don't upgrade system packages with `apk upgrade` or LuCI's Updates tab; update with sysupgrade images.
+  - **(b) Recommended.** A bsp-common first-boot script tags every upstream line in `distfeeds.list` with `@openwrt`. After that, no upgrade takes a package from upstream, so none can remove an OpenMANET or Morse patch. The cost: upstream-only packages install from the shell, as `apk add name@openwrt`. LuCI can't install them, and its Updates tab can show upstream versions that its Upgrade button won't apply. `distfeeds.list` belongs to base-files: after each sysupgrade it comes back from the image, and the script tags it again.
+  - **(c)** Tag only the target and `base` lines, which hold netifd, wifi-scripts, hostapd, iwinfo and uhttpd. LuCI can still install upstream packages from `packages`, `luci` and `routing`. But an upgrade can still replace the OpenMANET/luci packages, including `halow.js` (M8), and `batctl-full`.
+- **D-A3:** delete venice's stale `CONFIG_VERSION_REPO` (A6), so venice gets the same upstream feeds as the other boards.
+- **D-A4:** replace `luci-app-opkg` with `luci-app-package-manager` in `openmanet_diffconfig`, and add the new page name to the theme rules (A3).
+
+**Hardware tests (added to 4.10's list).**
+20. On every board, after CI has published `packages-repo/25.12/`: `apk update` loads the two OpenMANET lines with no warning, and `apk add` installs a package from the `openmanet` feed.
+21. The LuCI Software page loads and lists installed and available packages.
+
+**Not verified yet.**
+- apk on a device. The device runs the mbedtls build; the tests used the host's OpenSSL build of the same source. OpenWrt ships its own key in the same format to that mbedtls build.
+- HTTPS fetches from openmanet.github.io: `25.12/` doesn't exist until CI publishes it (R6, R12).
+- OpenMANET/luci: the LuCI behaviour above was read from upstream LuCI 25.12, which R9 rebuilds OpenMANET/luci on.
