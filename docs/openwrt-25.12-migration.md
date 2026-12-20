@@ -1,6 +1,6 @@
 # OpenMANET 1.10: Migration from OpenWrt 24.10 to 25.12
 
-**Status:** Draft 1. Research items R1, R2, R3, R4, R8 and R10 are done (section 4). R13 (Morse Micro) is done except for the hardware tests (4.10), and its userspace build check (U) is folded in. On 2026-12-19 a patch policy became a requirement (section 1). All patches were checked against it on 2026-12-19: Morse hostap (4.10), mac80211 (4.2, 4.9, M12) and the core hostapd and wifi-scripts edits (4.2, M17). Every OpenMANET patch is now ported, carried, or shown to be already upstream; only dead code and non-working parts are dropped, each named and confirmed on 2026-12-20. D-M1's calibration condition holds on all six boards (4.10), and that check found a new boot-order risk (M18), whose fix was approved on 2026-12-20 (D-M7). R7 (sysupgrade from 1.9.x) is done except for its hardware tests (4.11): it lists 16 findings (S1–S16), and its 8 decisions (D-S1 to D-S8) were approved on 2026-12-20. R5 (APK repository setup on the device) is done (4.12), and its 4 decisions (D-A1 to D-A4) were approved on 2026-12-20. R6 (APK signing key and CI signing) is done (4.13), and its 5 decisions (D-K1 to D-K5) were approved on 2026-12-20. On 2026-12-20 the package upload became a requirement: the 25.12 release must not overwrite the 24.10 packages (section 1, R12). The GitHub Pages changes are deferred until the user chooses a new storage system: 4.14 records the facts for that choice. The publish job stays on the 25.12 branch (D-P1 was rejected on 2026-12-20), and updating it for the new storage blocks the first 1.10 release. R9 (OpenMANET/luci on 25.12) is done (4.15): 1.9's LuCI is Morse Micro's LuCI for 23.05.5, and its 3 decisions (D-L1 to D-L3) were approved on 2026-12-20. R11 and R12 are still open. The OpenMANET/packages fixes from 4.8 are approved and committed locally (section 1). On 2026-12-19 a working `iwinfo` command became a requirement: 4.10 now restores the C `iwinfo` with Morse's S1G support, built and tested in the 25.12 test tree, and `39b6e32` is needed for it. No other port work has started.
+**Status:** Draft 1. Research items R1, R2, R3, R4, R8 and R10 are done (section 4). R13 (Morse Micro) is done except for the hardware tests (4.10), and its userspace build check (U) is folded in. On 2026-12-19 a patch policy became a requirement (section 1). All patches were checked against it on 2026-12-19: Morse hostap (4.10), mac80211 (4.2, 4.9, M12) and the core hostapd and wifi-scripts edits (4.2, M17). Every OpenMANET patch is now ported, carried, or shown to be already upstream; only dead code and non-working parts are dropped, each named and confirmed on 2026-12-20. D-M1's calibration condition holds on all six boards (4.10), and that check found a new boot-order risk (M18), whose fix was approved on 2026-12-20 (D-M7). R7 (sysupgrade from 1.9.x) is done except for its hardware tests (4.11): it lists 16 findings (S1–S16), and its 8 decisions (D-S1 to D-S8) were approved on 2026-12-20. R5 (APK repository setup on the device) is done (4.12), and its 4 decisions (D-A1 to D-A4) were approved on 2026-12-20. R6 (APK signing key and CI signing) is done (4.13), and its 5 decisions (D-K1 to D-K5) were approved on 2026-12-20. On 2026-12-20 the package upload became a requirement: the 25.12 release must not overwrite the 24.10 packages (section 1, R12). The GitHub Pages changes are deferred until the user chooses a new storage system: 4.14 records the facts for that choice. The publish job stays on the 25.12 branch (D-P1 was rejected on 2026-12-20), and updating it for the new storage blocks the first 1.10 release. R9 (OpenMANET/luci on 25.12) is done (4.15): 1.9's LuCI is Morse Micro's LuCI for 23.05.5, and its 3 decisions (D-L1 to D-L3) were approved on 2026-12-20. R11 (the Gateworks feed on 25.12) is done (4.16): pin the Gateworks `25.12` tip, and its 2 decisions (D-G1, D-G2) wait for approval. R12 is still open. The OpenMANET/packages fixes from 4.8 are approved and committed locally (section 1). On 2026-12-19 a working `iwinfo` command became a requirement: 4.10 now restores the C `iwinfo` with Morse's S1G support, built and tested in the 25.12 test tree, and `39b6e32` is needed for it. No other port work has started.
 **Date:** 2026-12-19
 **Branches (local only, not pushed):**
 
@@ -114,7 +114,7 @@ Each finding lists how it was checked.
 |---|---|---|
 | openmanet (OpenMANET/packages) | `;1.9.0-dev` (tracks the branch) | needs `1.10.0-dev` work (branch created locally) |
 | morse (MorseMicro/morse-feed) | `^fc332b0` (2026-05-03) | only a `main` branch; `main` = `c6d0267` (2026-10-14), 116 commits ahead |
-| gateworks | `^d1d23cd` | has a **`25.12`** branch |
+| gateworks | `^d1d23cd`, the tip of its `24.10` branch (4.16) | has a **`25.12`** branch; its tip is `884f236` (2026-07-27; clone, 2026-12-20) |
 | packages, routing, telephony | openwrt `24.10` commits | `openwrt-25.12` branches exist; the v25.12.7 pins come from its `feeds.conf.default` |
 | luci (OpenMANET/luci fork) | `^53e6515`, which is MorseMicro/luci `mm/openwrt-23.05.5` (4.15) | branches `mm-23.05` (default), `24.10`, `24.10-mm-merge`, `main` and `codex/eu-mesh-channels` (clone, 2026-12-20); **no 25.12 branch** |
 | video | not used | new upstream feed in 25.12 |
@@ -153,13 +153,13 @@ Each finding lists how it was checked.
 | R8 | Which packages selected in `boards/*_diffconfig` are missing, renamed or moved (for example to the `video` feed) in 25.12? | Resolve each selected symbol against the v25.12.7 feeds. |
 | R9 | Rebuilding OpenMANET/luci on luci `openwrt-25.12` (commit `4574ce50` from v25.12.7). | Diff OpenMANET/luci against upstream luci 24.10 to get the change set to re-apply (done, 4.15). |
 | R10 | `patches/<board>/` feed and tree patches still needed in 25.12? On 1.10.0-dev: morse reset, collectd (HaLow buffer, librrd lock, atomic config publish), glib2 libelf, Broadcom HCI UART, videoparser, iperf3 3.19.1, golang GCC 15, wifi-scripts skip HaLow, venice HCIUART_BCM and TIS TPM. | Check each against the v25.12.7 tree and feed pins. |
-| R11 | Gateworks `25.12` branch: which commit to pin, and do the venice packages still apply? | Inspect the branch. |
+| R11 | Gateworks `25.12` branch: which commit to pin, and do the venice packages still apply? | Inspect the branch (done, 4.16). |
 | R12 | CI workflows: APK publishing, 25.12 paths, raven (not currently in the release matrix). The 25.12 package upload must not overwrite the 24.10 packages (required, 2026-12-20). Its storage is deferred (4.14). | Review `.github/workflows/`. |
 | R13 | Morse Micro end to end: every kernel, mac80211, driver, firmware, userspace and runtime dependency between OpenMANET and Morse Micro, and its status on 25.12. Gateworks' 25.12 Morse integration (GW16167 wiki page and the Gateworks `25.12` feed) as a reference. | Four reviews with file:line evidence: kernel side, userspace packages with 25.12 build tests, runtime integration, and userspace/driver version compatibility. Then one consolidated section. |
 
 ## 4. Research results
 
-R1, R2, R3, R4, R8 and R10 are complete. R13 is complete apart from its hardware tests (4.10); its userspace build check is folded in. R7 is complete apart from its hardware tests (4.11). R5 is complete (4.12). R6 is complete (4.13). R9 is complete (4.15). R11 and R12 are still open; 4.14 is the first part of R12. Every result below was checked against the v25.12.7 tree, a test application of the patch, or a test build, and the evidence is recorded with it.
+R1, R2, R3, R4, R8 and R10 are complete. R13 is complete apart from its hardware tests (4.10); its userspace build check is folded in. R7 is complete apart from its hardware tests (4.11). R5 is complete (4.12). R6 is complete (4.13). R9 is complete (4.15). R11 is complete (4.16). R12 is still open; 4.14 is the first part of R12. Every result below was checked against the v25.12.7 tree, a test application of the patch, or a test build, and the evidence is recorded with it.
 
 ### 4.1 R1: OpenMANET changes versus upstream drift
 
@@ -1130,3 +1130,72 @@ Evidence: `/home/corey/openmanet-1.10-artifacts/r9/`. It holds:
 **Hardware test (added to 4.10's list).**
 
 23. On every board, with D-L1 to D-L3 applied: the Morse config page, the wizard landing page, the Home page and Network > Wireless load with no console errors. The HaLow channel list matches the country and width, and a channel change saves and comes up. On ekh-bcm2711 and ekh-bcm2710, the Japanese UI shows the Morse strings translated.
+
+### 4.16 R11: the Gateworks feed on 25.12
+
+**Summary.** 1.9 pins the tip of the Gateworks feed's `24.10` branch. Its `25.12` branch has the same changes plus Gateworks' fixes for 25.12, and every Gateworks package a board selects builds in the v25.12.7 tree. Recommended: pin the `25.12` tip, `884f236` (D-G1). One local problem came up: 24.10 and 25.12 builds on openmanet-build share one `dl/` folder, and one Gateworks source archive has the same name in both (D-G2).
+
+**What 1.9 pins.** `feeds.conf.default` line 3 pins `d1d23cd` (2026-07-24). It's the tip of `Gateworks/gw-openwrt-packages` `24.10` (clone, 2026-12-20).
+
+**The `25.12` branch.** Its tip is `884f236` (2026-07-27), still the tip on 2026-12-20. The two branches split at `ad238e7` (2026-01-15), and each carries its own copy of the later work (`tests/gw-branch-compare.sh`).
+- Only `25.12` has `6b2c622` (tpm2-tss: `libftdi` to `libftdi1`) and `8fe8e34` ("updates packages for 25.12").
+- Both have the same gsc-update v1.7 and expand-root-mmc changes (the same patch, by `git patch-id`), and their own commits for the mm8108-2.0.0 bump and the mm6108-2.0.1 driver.
+- The two tips differ in 9 files:
+  - `ftdi-usb-spi`: its source moves from `3c1df20` to `ce3f24b`, which adds Linux 6.12 and 6.18 support, and it gets a `PKG_MIRROR_HASH`;
+  - the `PKG_MIRROR_HASH` lines of the two Morse driver recipes;
+  - `nrc7292`: version `1.5.1.1`, and two patches dropped;
+  - tpm2-tss's `libftdi1` dependency.
+
+**What the boards use from it.** The selection is the same on 24.10 and 25.12, on all six boards (the resolved configurations of 4.8; `evidence/gw-selected-2512.txt`).
+
+| Package | Boards | Selected by |
+|---|---|---|
+| `gsc-update`, `gwsoc` | venice in the image (`=y`); the other five as repository packages (`=m`) | venice `target_diffconfig` 101–102; `boards/common/kitchensink_diffconfig` 61–62 |
+| `luci-app-gateworks` | venice (`=y`) | venice `target_diffconfig` 47 |
+| `button-hotplug-gw` | all six (`=m`) | `kitchensink_diffconfig` 32 |
+| `kmod-ftdi-usb-spi` | ekh-bcm2711, ekh-bcm2710, venice and raven (`=m`) | `boards/common/kmods_diffconfig` 52; halowlink2 and ht-hd01-v2 set it `=n` (`target_diffconfig` 31 and 30) |
+
+- The feed's Morse packages (`hostapd_s1g`, `wpa_supplicant_s1g`, the mm6108 and mm8108 firmware and drivers, and `morse_cli`) are never installed. `openmanet_setup.sh` installs the OpenMANET feed first (lines 225–226), and it has source packages with the same names. That's the feed-order point in 4.10.
+- No board selects anything else from the feed (`nrc7292`, `sterling-lwb*`, `tpm2-*`, `serialoverip`, `test-audio`, `expand-root-mmc`).
+
+**Build test.** The five selected packages were built in the v25.12.7 test tree: bcm2711 toolchain (GCC 14.3.0, musl), kernel 6.12.122, Gateworks feed at `884f236` (`tests/gw-build-test.sh`).
+- All five built. The only warnings were the known ones from other packages (aiohttp, unicam, `luci-lib-chartjs-4`) and none from Gateworks code.
+- The packages: `button-hotplug-gw-1.apk`, `gsc-update-1.7-r2.apk`, `gwsoc-1.0-r1.apk`, `luci-app-gateworks-1.0-r1.apk` and `kmod-ftdi-usb-spi-6.12.122.1.0-r2.apk`. 4.6's version scan found none of them invalid.
+- The 25.12 `ftdi-usb-spi` archive matches the feed's `PKG_MIRROR_HASH` (`50380d50…`).
+
+**luci-app-gateworks.** It's a Lua controller (`admin/status/hardware`, which reads the GSC hwmon sensors) and an old-style status page include (`view/admin_status/index/gateworks.htm`). LuCI 25.12 (`4574ce50`) handles both the way 1.9's LuCI does (`evidence/luci-app-gateworks-check.txt`):
+- the dispatcher still loads Lua controllers from `/usr/lib/lua/luci/controller/*/*.lua` through the Lua runtime (`dispatcher.uc` 362–385);
+- the status page still includes `admin_status/index/*.htm` when the Lua runtime is installed (`admin_status/index.ut` 53–59, and `luaindex.htm` in `luci-lua-runtime`);
+- the include's `XHR` and `String.format` still exist (`luci.js` 3501, `cbi.js` 843), and `luci.http` and `luci.util` are unchanged;
+- venice's 25.12 configuration selects `luci-lua-runtime`, `ucode-mod-lua` and `luci-lib-base`, as on 24.10.
+
+**bsp-venice** (OpenMANET feed, `boards/bsp-venice`). Its files still fit 25.12 (`evidence/bsp-venice-check.txt`).
+- `venice-morse-fix` (START 08) disables morse-bundle's `morsechipreset` (START 09). On morse-feed `main`, Morse's `chipreset.sh` still unbinds the first `mmc_host`, and it still exits before rebinding when there's no `MM_RESET` line, so the fix is still needed. The script's path, the service name and the start order are unchanged. The only change since 1.9's `fc332b0` is that it no longer unloads `dot11ah`.
+- `90_set_dvsf_profile` sets the `powersave` CPU governor: imx `config-6.12` has `CONFIG_CPU_FREQ_GOV_POWERSAVE=y`, as `config-6.6` does.
+- `03_openmanet_eth` names 14 venice boards. All 14 are in v25.12.7's imx cortexa53 `02_network`, including `gateworks,imx8mp-gw82xx-2x`.
+- Its dependencies exist on 25.12, and venice's 25.12 configuration selects `bsp-venice`. `kmod-hwmon-gsc` is defined the same way in `hwmon.mk`.
+- `03_openmanet_wifi` is covered by D-S3 (4.11).
+
+**Shared download folder.** On openmanet-build, the 25.12 test tree uses the same `dl/` as 24.10 builds (`/home/corey/firmware/dl`). 24.10 and 25.12 both call the ftdi-usb-spi source `ftdi-usb-spi-1.0.tar.zst` (the default name, from `PKG_NAME` and `PKG_VERSION`), but take it from different commits.
+- The 25.12 build found the 24.10 archive, rejected its hash and replaced it.
+- 24.10's recipe has no `PKG_MIRROR_HASH`, so a 24.10 build checks nothing and uses whatever archive is there (`include/download.mk` 68–78). After a 25.12 build, a 1.9.x build would quietly compile 25.12's ftdi-usb-spi source.
+- The original 24.10 archive was rebuilt byte for byte (`32f1779e…`) and put back on 2026-12-20 (`tests/regen-ftdi-2410.sh`). 24.10 packs that source from a git checkout, and the result depends on the umask: 022 gives the original, and 002 gives `28d257a2…`.
+- CI isn't affected. `build-firmware.yml` keys its `dl` cache on the board and the hash of `feeds.conf.default` (lines 69–73), so the 25.12 branch gets its own cache.
+
+**Not verified yet.**
+- The packages were built with the bcm2711 toolchain, not with venice's (imx cortexa53) or the MIPS boards'. The port builds all six boards.
+- On hardware: the venice status page panel, `gsc-update`, `gwsoc`, and the SD card after boot (test 24).
+
+Evidence: `/home/corey/openmanet-1.10-artifacts/r11/`. It holds:
+- `tests/`: `gw-branch-compare.sh`, `gw-build-test.sh` (with the build logs) and `regen-ftdi-2410.sh`, each with its output, and `gw-selected.py`;
+- `evidence/`: the boards' Gateworks packages, `luci-app-gateworks-check.txt`, `bsp-venice-check.txt`, and the 25.12 ftdi-usb-spi archive.
+
+**Decisions (proposed).**
+- **D-G1 (recommended):** pin the Gateworks feed at `884f236fe4608ee9ccd0ff07e898be0ba9a09584`, the tip of its `25.12` branch, in `feeds.conf.default` (in the port's feeds commit).
+- **D-G2:** the shared download folder on openmanet-build.
+  - **(a) Recommended.** Give 25.12 builds their own download folder. CI needs no change. Copying the 4.0 GB folder costs disk (12 GB free on 2026-12-20). A hard-linked copy (`cp -al`) costs nothing at first, and it's safe on openmanet-build: each build's `tmp/` is on the same filesystem as `dl/`, and the build moves new downloads into place with a rename (`download.pl` 253, `dl_github_archive.py` 285, `include/download.mk` rawgit `mv`).
+  - **(b)** Keep one shared folder. Each tree then replaces the other's ftdi-usb-spi archive whenever it builds that package, and 24.10 builds don't notice.
+
+**Hardware test (added to 4.10's list).**
+
+24. On venice: Status > Overview shows the Gateworks Hardware panel with the board temperature and voltages; `gsc-update` and `gwsoc` run; after a boot from microSD and one from eMMC, the storage is still mounted and `/morse/scripts/chipreset.sh` holds the VENICE stub; HaLow comes up.
