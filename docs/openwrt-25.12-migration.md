@@ -1,6 +1,6 @@
 # OpenMANET 1.10: Migration from OpenWrt 24.10 to 25.12
 
-**Status:** Draft 1. Research items R1, R2, R3, R4, R8 and R10 are done (section 4). R13 (Morse Micro) is done except for the hardware tests (4.10); the findings of its userspace build check are not yet folded into this plan. R5, R6, R7, R9, R11 and R12 are still open. The OpenMANET/packages fixes from 4.8 are approved and committed locally (section 1). On 2026-12-19 a working `iwinfo` command became a requirement: 4.10 now restores the C `iwinfo` with Morse's S1G support, built and tested in the 25.12 test tree, and `c57d48f` is needed for it. No other port work has started.
+**Status:** Draft 1. Research items R1, R2, R3, R4, R8 and R10 are done (section 4). R13 (Morse Micro) is done except for the hardware tests (4.10), and its userspace build check (U) is folded in. On 2026-12-19 a patch policy became a requirement (section 1). All patches were checked against it on 2026-12-19: Morse hostap (4.10), mac80211 (4.2, 4.9, M12) and the core hostapd and wifi-scripts edits (4.2, M17). Every OpenMANET patch is now ported, carried, or shown to be already upstream; only dead code and non-working parts are dropped, each named. D-M1's calibration condition holds on all six boards (4.10), and that check found a new boot-order risk (M18). R5, R6, R7, R9, R11 and R12 are still open. The OpenMANET/packages fixes from 4.8 are approved and committed locally (section 1). On 2026-12-19 a working `iwinfo` command became a requirement: 4.10 now restores the C `iwinfo` with Morse's S1G support, built and tested in the 25.12 test tree, and `c57d48f` is needed for it. No other port work has started.
 **Date:** 2026-12-19
 **Branches (local only, not pushed):**
 
@@ -34,10 +34,13 @@
 | aiohttp stack (4.8) | Package it in the OpenMANET feed: aiohttp, multidict, yarl, propcache and aiohappyeyeballs, plus aiosignal 1.4.0. Decided 2026-12-19. |
 | morse-feed version fixes (4.6) | Carry them as patches applied to morse-feed. Decided 2026-12-19. |
 | hostapd S1G/DPP series (4.2) | Port it to 25.12. Decided 2026-12-19. |
-| mac80211 900-0022 and 900-0023 (4.2) | Explanation requested (4.9). Recommendation: drop. |
+| Patch policy | **Required** (2026-12-19): a patch may be dropped only if it is already included upstream or is not functional. A patch needed for Morse Micro operation must be ported. A custom patch outside the normal OpenWrt patches must be ported and kept. |
+| mac80211 900-0022 and 900-0023 (4.2) | Port them: the patch policy covers them, as custom Morse patches that are not upstream. Ported and compile-tested 2026-12-19 (4.9). |
 | Kernel modules that no longer exist (4.8) | Remove the requests in the port's board-config commit. Decided 2026-12-19. |
 | docker on halowlink2 and ht-hd01-v2 (4.8) | Accept: no docker on the MIPS boards. Decided 2026-12-19. |
 | Morse Micro | **Required:** all Morse Micro functionality must keep working, and every dependency between OpenMANET and Morse Micro must be understood (R13). |
+| `iwinfo` | **Required** (2026-12-19): `iwinfo` must work for every script and for openmanetd (4.8 item 2, 4.10 M2 and M4). |
+| Morse decisions (4.10) | Approved 2026-12-19: D-M1, on condition that every device still gets its correct calibration (BCF) files; D-M2 (keep `c57d48f`); D-M3 (Morse userspace to mm8108-2.2.3); D-M4 (EU/GB 2 MHz migration); D-M5 (merged iwinfo as a patch in the openmanet feed); D-M6 (2-line wifi-scripts edit in the firmware tree). |
 
 ---
 
@@ -167,20 +170,47 @@ Two unbuilt-target patches appear in two classes, so the classes sum to 603 entr
 
 ### 4.2 R2: wireless and network packages
 
-Most OpenMANET wireless patches carry over. The real porting work is 6 mac80211 patches, the hostapd S1G/DPP series, and a few script and Makefile conflicts. Each patch was applied to the hash-checked 25.12.7 source, after 25.12.7's own patches, and classed as clean, fuzz, already present or conflict.
+Most OpenMANET wireless patches carry over. The real porting work is 6 mac80211 patches (now ported and compile-tested, 4.9 and M12), the hostapd S1G/DPP series, and a few script and Makefile conflicts. Each patch was applied to the hash-checked 25.12.7 source, after 25.12.7's own patches, and classed as clean, fuzz, already present or conflict.
 
 | Package (25.12.7 source) | OpenMANET changes | Result | Action |
 | --- | --- | --- | --- |
-| mac80211 (backports 6.18.67) | 35 patches | 15 already upstream: 900-0003 to 900-0019 (13 patches) are in torvalds v6.18 per GitHub compare, 904 is present, and 902-00001 (S1G_NO_PRIMARY) is present in 6.18.67 at include/uapi/linux/nl80211.h:4629 and net/wireless/nl80211.c:1389-1391. 14 apply: 900-0020, 900-0021, 901-0001/2/3, 903, 908, 999-0024, 999-0027 clean; mesh-congestion, 999-0008, 999-0009, assoc-timeout, enable_aggr_vo with fuzz. 6 conflict. | Drop 15, carry 14, port 6: 900-0022, 900-0023 (S1G RI; proposed for dropping instead, see 4.9), 999-0006, 999-0007, 999-0018, 999-0025. Two of the carried patches apply but need source fixes to compile: mesh-congestion and 999-0027 (4.5) |
+| mac80211 (backports 6.18.67) | 35 patches | **15 already upstream**, checked hunk by hunk on the 6.18.67 tree with 25.12.7's own patches (2026-12-19): every added line present and every removed line gone. They are 900-0003 to 900-0019 (13 patches), 904-0001 and 902-00001. Two are there in an improved form: 900-0014 (TIM bitmap) and 900-0015 (a TIM bounds fix). **14 apply:** 900-0020, 900-0021, 901-0001/2/3, 903, 908, 999-0024 and 999-0027 cleanly; mesh-congestion, 999-0008, 999-0009, assoc-timeout and enable_aggr_vo with fuzz, each checked to land in the right place. **6 conflict.** | Drop the 15 (already upstream). Carry the 14. Port the 6, all now done: 900-0022, 900-0023 (4.9), 999-0006, 999-0007 (hunk 1 is upstream in another form, so only hunk 2 is carried; M12), 999-0018 and 999-0025. Two carried patches need 6.18 source fixes: mesh-congestion uses a new drop reason (6.18 removed `RX_DROP_MONITOR`), and 999-0027 (4.5). The whole series (227 patches across all 13 folders, in OpenWrt's order) applies with 0 failures. mac80211 and cfg80211 compile with `-Werror`: 0 warnings (bcm2711). Both Morse drivers compile against the result with 0 warnings |
 | mt76 (`39c960c3`, 2026-03-19) | 10 patches + mt7915e install hook | 9 clean, 1 fuzz (0010) | Carry; the Makefile hook conflicts only on `PKG_RELEASE` (25.12.7 has 4) |
-| hostapd (hostap `ca266cc2`, 2025-08-26) | 14 patches + 6 source/file edits | Clean: 620, 900-0008, 900-0009, 995. Fuzz: 900-0005, 994. Conflict: 621, 900-0001/2/3/4/6/7, 900-0010. Makefile (3 hunks) and `ap/ubus.h` (2) conflict. `wpa_supplicant/ubus.c/.h` no longer exist (25.12 uses `ucode.c/.h`) | 995 (SAE crash fix) is required. The S1G/DPP series is dormant: `DRIVER_11AH_SUPPORT` and `DPP_SUPPORT` are unset in every board config and feed. Port or drop is an open decision |
-| wifi-scripts | 5 file edits | Clean: `netifd-wireless.sh`, `wireless/mac80211.sh`, `wifi-detect.uc`. Conflict: `hostapd.sh` (3 hunks), `mac80211.uc` (2) | Re-apply 2 by hand; add the 4.10 M2 edit (don't install the ucode `iwinfo`) |
+| hostapd (hostap `ca266cc2`, 2025-08-26) | 14 patches + 6 source/file edits | Applied in build order (rechecked 2026-12-19): **Apply:** 620, 900-0005, 900-0007, 900-0008, 900-0009, 900-0010, 994, 995, Config.in, `build_features.h`, `ap/ubus.c` and `hostapd.uc`. **Fail:** 621, 900-0001/2/3/4/6, 2 Makefile hunks and 1 `ap/ubus.h` hunk. **Gone:** `wpa_supplicant/ubus.c/.h` no longer exist (25.12 uses `ucode.c/.h`). | Port it all (decided 2026-12-19; required by the patch policy). See "hostapd port details" below. Hand-ported and syntax-checked with IEEE80211AH and DPP3 on and off; not yet built in OpenWrt |
+| wifi-scripts | 5 file edits | Clean: `netifd-wireless.sh`, `wireless/mac80211.sh`, `wifi-detect.uc`. `mac80211.uc`: 1 rejected hunk (2 lines). `hostapd.sh`: 2 rejected hunks and 4 with fuzz, all checked (rechecked 2026-12-19) | Carry all 5 (patch policy). Hand-port `mac80211.uc` (the `realpath` import and `"S1G"` in `bands_order`; its Morse skip is M9) and the 2 `hostapd.sh` hunks. Add the 4.10 M2 edit (don't install the ucode `iwinfo`). With `WIFI_SCRIPTS_UCODE=y` the shell `mac80211.sh` isn't installed, but it is kept for builds without ucode |
 | netifd (`cbb83a18`) | 4 patches + `init.d/network` | All apply | Carry |
 | iw (6.17) | `300-event-formatting` | Clean | Carry |
 | iwinfo (`fddb8642`) | Fork builds MorseMicro/iwinfo `20baf99c` (ABI 20250326) | Makefile (2 hunks) and `100-multi_radio.patch` (5) conflict | Carry as an openmanet feed override: 25.12's source plus one merged Morse patch, C CLI always installed (4.10 M2 and M4, built and tested). The morse feed has no iwinfo, so `feeds install -f -p morse iwinfo` in `openmanet_setup.sh` does nothing; point it at the openmanet feed |
 | uhttpd (`93b05e0b`) | custom-headers patch + config/init | Config and init clean; patch conflicts (2 hunks); upstream has only json_script add-header | Port the patch |
 
 All of these are core OpenWrt packages. OpenMANET's standing preference is to override them from the openmanet feed rather than patch the firmware tree; whether to move them there is an open decision.
+
+**hostapd port details (checked 2026-12-19).** Every OpenMANET hostapd change was checked against v25.12.7. Fixed tree: `$S/wifi-policy/h2512b/tree`.
+- **DPP is now compiled.** 25.12's wpad full variants add `CONFIG_DPP=y CONFIG_DPP2=y` (OpenSSL and mbedtls; 24.10 had neither). So `wpad-openssl` compiles DPP even though `DPP_SUPPORT` is unset, and "dormant" no longer holds for the DPP patches. 900-0001, 0002, 0003 and 0007 also have no `CONFIG_IEEE80211AH` guard, so their `freq_offset` code is in every wpad.
+- **620 (DPP ubus notifications).** It applies, but with DPP compiled `dpp_supplicant.c` includes `ubus.h`, which no longer exists for wpa_supplicant, so the build fails.
+  - The hostapd half is kept.
+  - The wpa_supplicant half moves to 25.12's ucode hooks: a `wpas_ucode_dpp_event()` in `ucode.c/.h`, plus a `dpp_event` handler and a per-interface `dpp_push_button` method in `wpa_supplicant.uc`, which uses the existing `DPP_PUSH_BUTTON` control command.
+  - This is drafted and syntax-checked only.
+  - Its consumer, Morse's `dpp-handler`, is off on every board (`openmanet_diffconfig` line 96). The HaLow daemons ship their own ubus code, so they don't depend on it.
+- **621 (DPP teardown crash).** The `src/ap/hostapd.c` half is kept. The wpa_supplicant half is not ported, because it reorders a `wpas_ubus` object that 25.12 no longer has. The ucode hook's NULL-checked lookup replaces it. Under the patch policy this half is not functional.
+- **900-0001 (`nl80211_copy.h`).** Ported to the 6.18.67 kernel's order. Three attributes it added are already upstream, and the as-applied result would have declared one twice. Verified by compiling both headers: long beacon period 339, short beacon 340, primary 2 MHz 345, and `FREQUENCY_ATTR_NO_4/8/16MHZ` 35–37, the same as the kernel.
+- **900-0002, 0003, 0004, 0006:** the rejects were hand-ported. Two call sites the original 0003 misses were also fixed: `driver_nl80211.c` around line 10963 (radar/CAC) and `p2p_supplicant.c` 5666 (P2P only). 0004 only touches the hwsim test list.
+- **`ap/ubus.h`:** the rejected hunk was ported, plus a new no-ubus stub for `hostapd_ubus_notify_dpp_conf_failed`. wpa_supplicant compiles `dpp_hostapd.o` without ubus, and GCC 14 rejects the implicit declaration.
+- **`hostapd.uc`: a 1.9 bug.**
+  - OpenMANET's edit calls `hostapd.freq_info(freq, freq_offset, sec_offset, width)` with 4 arguments, but the C function takes `(freq, sec, width)` (fork `utils/ucode.c` 108–112).
+  - So `sec` gets the frequency offset and `width` gets the secondary offset, and the real width is lost when an interface starts on a phy that is already running (AP plus STA on one radio) or through `apsta_state`.
+  - Fix: call it with 3 arguments. The extra argument never worked, so the policy allows removing it; the S1G guard stays.
+  - Not tested on hardware.
+- **`wpas_ubus_notify_type`:** not carried. It has no callers in 1.9 (dead code), and its file is gone.
+- **Everything else** (900-0005, 0007–0010, 994, 995, Config.in, `build_features.h`, `ap/ubus.c`, Makefile) carries or was hand-ported.
+  - The Makefile port keeps `CONFIG_IEEE80211AH` and the DPP switches.
+  - With 25.12's variants, `DPP_SUPPORT=n` can no longer turn DPP off in the full variants.
+- **Morse userspace and the 6.18 kernel agree.** Compiling every nl80211 value in hostapd_s1g 2.2.3's `nl80211_copy.h` (1,583 names) and morsecli 2.2.3's (1,592) gives the same numbers as the 6.18.67 kernel for every shared name, apart from one `__LAST` sentinel.
+- **Not verified:**
+  - a full OpenWrt build of hostapd/wpad on 25.12 (only host syntax checks);
+  - the ucode files at run time;
+  - whether anyone uses DPP on non-HaLow radios.
+
 
 ### 4.3 R2: kernel patches on 6.12.122
 
@@ -252,7 +282,7 @@ APK rejects several versions that OPKG accepted, in the OpenMANET feed and in mo
 | Feed | Package (current version) | Selected on boards | Numeric form (validator: OK) |
 | --- | --- | --- | --- |
 | openmanet | openmanetd (`main`) | all 6 | `PKG_SOURCE_DATE` plus a commit hash. With `PKG_VERSION` unset, `include/download.mk` builds `<date>~<hash>` itself |
-| openmanet | morsecli, hostapd_s1g, wpa_supplicant_s1g, libwpa_client_s1g, smart_manager (`mm8108-2.0.0`) | all 6 | `2.0.0`, tag kept in `PKG_SOURCE_VERSION` |
+| openmanet | morsecli, hostapd_s1g, wpa_supplicant_s1g, libwpa_client_s1g, smart_manager (`mm8108-2.0.0`, moving to `mm8108-2.2.3` under D-M3) | all 6 | `2.2.3`, tag kept in `PKG_SOURCE_VERSION` |
 | openmanet | libcamera, libcamera-utils (`v0.1.0`) | bcm27xx boards | `0.1.0` |
 | openmanet | camera-onvif-server (`v_0_7`) | bcm27xx boards | `0.7` |
 | openmanet | kmod-morse (`1.16.4-gateworks`) | none (`=n` where set) | `1.16.4` |
@@ -260,8 +290,14 @@ APK rejects several versions that OPKG accepted, in the OpenMANET feed and in mo
 | morse | morse-board-config, morse-board-config-hotplug-model (`mm8108-2.2.3`, from `include/morse_version.mk`) | all 6 | `2.2.3` (`2.2.2` for the mm6108 variant) |
 | morse | morse-dppd, morse-fw (`mm8108-2.2.3`), morse-wavemon (`0~0.9.5-4`), mt7603e-txpat-apx (`v1.1`), -artini and -halowlink2 (`v1.0`) | none | Fix if they're ever selected |
 
-- MorseMicro has no branch with APK-valid versions. `main` (`c6d0267`) and `3.3-dev` (`main` plus 7 commits) use the same forms, so OpenMANET has to carry the morse fixes, either as patches applied to the feed or as overrides in the OpenMANET feed. That choice is open.
+- MorseMicro has no branch with APK-valid versions. `main` (`c6d0267`) and `3.3-dev` (`main` plus 7 commits) use the same forms, so OpenMANET has to carry the morse fixes. Decided 2026-12-19: carry them as patches applied to morse-feed (section 1).
 - Where a package uses the default source name (`PKG_SOURCE_SUBDIR ?= $(PKG_NAME)-$(PKG_VERSION)` in `include/download.mk`), changing `PKG_VERSION` changes the tarball, so its `PKG_MIRROR_HASH` must be regenerated.
+- **The form to use (Verified by build, 2026-12-19, 4.10 U1):**
+  - set a numeric `PKG_VERSION` and keep the tag in `PKG_SOURCE_VERSION`;
+  - set `PKG_SOURCE_SUBDIR`, `PKG_SOURCE` and `PKG_BUILD_DIR` from `PKG_SOURCE_VERSION`, so the tarball name doesn't change and the existing `PKG_MIRROR_HASH` stays valid;
+  - set `MORSE_VERSION` / `MORSECTRL_VERSION_STRING` to `PKG_SOURCE_VERSION`, so the version strings inside the binaries don't change.
+
+  Unfixed, `morsecli` fails at `apk mkpkg` with exit 99. Fixed, morsecli, hostapd_s1g, wpa_supplicant_s1g, smart-manager, libcamera, morse-regdb and mm-board-config all built with their original hashes on ekh-bcm2711.
 - These look invalid in `.packageinfo` but aren't errors, because the build fills them in: kmods (`<LINUX_VERSION>-r`), toolchain libraries (`<LIBC_VERSION>`) and LuCI packages (`x`). luci.mk's `findrev` yields `yy.jjj.sssss~hash` inside git or `0.yymmdd.sssss` outside it; both pass. No OpenMANET LuCI package sets its own `PKG_VERSION`.
 
 ### 4.7 R10: per-board patches
@@ -276,7 +312,7 @@ Three of the per-board patches can go, because 25.12 already contains them. The 
 | 0002 / 004 collectd HaLow buffer, 0010 librrd lock, 0011 atomic config publish | 25.12 ships collectd 5.12.3 with `PKG_RELEASE` 1. Patches 951 and 952 and the init hunk apply; only the `PKG_RELEASE` hunks fail | Carry; regenerate `PKG_RELEASE` as 1 → 2 |
 | 0007 Broadcom HCI UART (bcm27xx boards), venice 0001 HCIUART_BCM | 25.12 splits `kmod-bluetooth`: `kmod-hci-uart` and `kmod-btusb` are now separate packages in `bluetooth.mk`. The retargeted patch applies, its Kconfig symbols exist in 6.12.122, and no other kmod ships `btbcm.ko` | Retarget to `KernelPackage/hci-uart`. Add `kmod-hci-uart` and `kmod-btusb` to kitchensink |
 | 0001 bcm27xx-disable-generic-morse-reset (morse-bundle) | morse-feed `main` moved the context line from `morse.sh` to `morse-hostname.sh` (`7f8c515`). `chipreset.sh` still unbinds the first `mmc_host` it finds | Retarget the context line; it then applies to `main` |
-| 0001 wifi-scripts skip Morse HaLow (halowlink2, ht-hd01-v2) | After OpenMANET's core `mac80211.uc` edit is ported (`bands_order` is now `["60G","6G","5G","2G","S1G"]`), the board patch still applies, at offset 6. It adds a second Morse skip (`DRIVER=morse` in `uevent`) next to the core edit's driver-path skip | Carry the core edit. The board patch is redundant; recommend dropping it |
+| 0001 wifi-scripts skip Morse HaLow (halowlink2, ht-hd01-v2) | After OpenMANET's core `mac80211.uc` edit is ported (`bands_order` is now `["60G","6G","5G","2G","S1G"]`), the board patch still applies, at offset 6. It adds a second Morse skip (`DRIVER=morse` in `uevent`) next to the core edit's driver-path skip | Carry both, the core edit and the board patch. The board patch overlaps the core edit, but it is custom and not upstream, so the patch policy keeps it |
 | 0006 glib2 disable implicit libelf; venice 0003 TIS TPM | Clean | Carry |
 
 ### 4.8 R8: packages and options each board loses
@@ -356,39 +392,54 @@ Two caveats about the method:
 - **Decision needed:** package that stack in the OpenMANET feed and build-test it, or set `adsbtocot=n` for 1.10 and drop pytak's hard `+python3-aiohttp`.
 - `python3-cgi`, `python3-cgitb` and `python3-distutils` are gone from the 3.12/3.13 standard library; no OpenMANET package uses them.
 
-### 4.9 Why 900-0022 and 900-0023 are proposed for dropping
+### 4.9 900-0022 and 900-0023: how they are ported
 
-**Recommendation: drop both.** They add a kernel interface that nothing in the Morse stack calls, and porting them as written would break the nl80211 interface on 25.12.
+**Decision.** The patch policy of 2026-12-19 keeps them: they are custom Morse patches that are not upstream. Both are ported, and the port was compile-tested on 2026-12-19. An earlier draft proposed dropping them; that is withdrawn.
 
 **What they are.** Morse Micro (Ria Thomas) posted them to linux-wireless on 2025-12-09 as `[PATCH wireless-next v2 1/3]` and `2/3`.
 - **0022** (cfg80211) adds the nl80211 command `NL80211_CMD_SET_S1G_RI` with the attribute `NL80211_ATTR_S1G_RI_FRAME_TYPE`. A program can use it to choose the Response Indication: the immediate response (Block Ack, NDP or none) that an S1G station announces after sending certain frames.
 - **0023** (mac80211) stores that choice and passes it to the driver as `BSS_CHANGED_S1G_RI`. It also adds `IEEE80211_S1G_RI_{NO,NDP,NORMAL,LONG}_RESPONSE`, following IEEE 802.11-2024 Table 10-7.
 
-**Nothing uses them.**
+**Why they can't be applied as written.**
+- On 6.18.67, 0022 fails 6 of its 11 hunks and 0023 fails 2 of 9.
+- 0022 inserts its command after `NL80211_CMD_SET_TID_TO_LINK_MAPPING` and its attribute after `NL80211_ATTR_S1G_PRIMARY_2MHZ`. In 6.18.67, 7 newer commands and 12 newer attributes follow those points, and inserting there would renumber them all. That would break iw, hostapd and wpa_supplicant built against the standard header.
+
+**The port** (files in `$S/mac80211-policy/ported/`; each was made from a real tree diff and applies with no fuzz):
+- **0022:**
+  - `NL80211_CMD_SET_S1G_RI` is appended as the last command: value **163**, after `NAN_SCHED_UPDATE_DONE` (162).
+  - `NL80211_ATTR_S1G_RI_FRAME_TYPE` is appended as the last attribute: value **358**, after `NAN_SCHED_UPDATE_SUCCESS` (357).
+  - The cfg80211 op, the nl80211 policy, handler and generic-netlink op, `rdev_set_s1g_ri` and its trace event are re-placed for 6.18.
+  - The original author, subject and sign-off are kept, plus an OpenMANET port note.
+- **0023:**
+  - `enum ieee80211_s1g_ri` goes in 6.18's split header `include/linux/ieee80211-s1g.h`.
+  - `BSS_CHANGED_S1G_RI` is `BIT_ULL(36)`, the next free bit after `TPE` (35).
+  - It also adds `s1g_ri` in `bss_conf`, `ieee80211_set_s1g_ri`, the link default (`NDP_RESPONSE`) and the reconfig flag.
+- **Checks:**
+  - a host compile of every nl80211 enumerator shows only the two new values and the `MAX` sentinels changed;
+  - no collisions in the new bits and values;
+  - the full series applies with 0 failures;
+  - `mac80211.ko` and `cfg80211.ko` compile with `-Werror` and 0 warnings, and contain `nl80211_set_s1g_ri` and `ieee80211_set_s1g_ri`.
+
+**Nothing uses them yet.**
 - *Search:* `S1G_RI`, `s1g_ri` and `BSS_CHANGED_S1G_RI` across:
   - the Morse drivers: mm6108 2.2.2, mm8108 2.2.3, and MorseMicro `morse_driver` `main` (mm6108-2.3.0, 2026-12-15);
-  - Morse userspace: MorseMicro `hostap` `mm8108-2.0.0` (hostapd_s1g and wpa_supplicant_s1g) and `main`, `morse_cli` `mm8108-2.0.0` and `main`, and `smart_manager` `mm8108-2.0.0`;
+  - Morse userspace: MorseMicro `hostap` `mm8108-2.0.0` and `mm8108-2.2.3` (hostapd_s1g and wpa_supplicant_s1g) and `main`, `morse_cli` `mm8108-2.0.0`, `mm8108-2.2.3` and `main`, and `smart_manager` `mm8108-2.0.0` and `mm8108-2.2.3`;
   - the feeds: morse-feed `main`, OpenMANET/packages and the Gateworks `25.12` feed;
   - the fork's own core edits outside these two patches.
-- *Result:* zero matches. The same search does find identifiers the drivers really use, such as `IEEE80211_CHAN_IGNORE` and `WLAN_ACTION_NDP_*`.
-- The driver names response indication only in `s1g_radiotap.h`, as a monitor-mode radiotap field.
-- No program sends the command and no driver handles `BSS_CHANGED_S1G_RI`, so the patches change nothing in how HaLow runs.
+- *Result:* zero code uses them. Only copies of `nl80211.h` define them; MorseMicro iwinfo's copy, for example, has the 1.9 numbers (command 156, attribute 337).
+- So the port changes nothing in how HaLow runs today, and the numbering change harms nothing.
 
-**They aren't upstream.** Mainline `include/uapi/linux/nl80211.h` (torvalds `master`, checked 2026-12-19) has neither identifier. As a control, it does have `S1G_NO_PRIMARY`, which was merged in January 2026.
-
-**Porting them as written would break nl80211.**
-- On 6.18.67, 0022 fails 6 of its 11 hunks and 0023 fails 2 of 9.
-- 0022 inserts the command straight after `NL80211_CMD_SET_TID_TO_LINK_MAPPING` and the attribute straight after `NL80211_ATTR_S1G_PRIMARY_2MHZ`. In 6.18.67, 7 newer commands follow the first (`ASSOC_MLO_RECONF` to `NAN_SCHED_UPDATE_DONE`) and 12 newer attributes follow the second (`EPP_PEER` to `NAN_SCHED_UPDATE_SUCCESS`).
-- Inserting at those points would renumber all of them, which breaks iw, hostapd and wpa_supplicant built against the standard header.
-- A safe port would have to append both at the end. That gives numbers that won't match upstream if the series is merged later.
-
-If Morse userspace starts using Response Indication, take the version that lands upstream.
+**Caveats.**
+- They aren't upstream: mainline `nl80211.h` (torvalds `master`, checked 2026-12-19) has neither identifier.
+- Values 163 and 358 are private to OpenMANET. A future upstream command or attribute will take the same numbers, so re-check them at every backports bump, and take the upstream version if the series is merged.
+- The 1.9 numbers for three other S1G attributes also differ from 6.18.67 (long beacon period, short beacon and primary 2 MHz: 334/335/336 then, 339/340/345 now). Nothing in OpenMANET depends on the 1.9 numbers at run time as far as the search shows.
+- Optional clean-up: refresh the `api/nl80211.h` copy in the merged iwinfo patch (D-M5) to the 6.18.67 + port numbers.
 
 ### 4.10 R13: Morse Micro on 25.12
 
-**Summary.** Morse Micro HaLow can keep working on 25.12, but not with a straight port. Nine fixes are needed beyond the patch carry in 4.2 and 4.3 (M1, M2, M4, M5, M7, M8, M10, M11 and M15), and a tenth (M6) if the hardware test shows setup close to the 30 s limit:
-- M1 breaks the image build on three boards. M4 breaks the rpcd build with 1.9's iwinfo, or loses S1G with stock iwinfo.
-- M2, M5, M7, M8, M10 and M11 break or degrade a Morse feature at run time.
+**Summary.** Morse Micro HaLow can keep working on 25.12, but not with a straight port. Ten fixes are needed beyond the patch carry in 4.2 and 4.3 (M1, M2, M4, M5, M7, M8, M10, M11, M15 and M18), and an eleventh (M6) if the hardware test shows setup close to the 30 s limit:
+- M1 breaks the image build on four images (raven, halowlink2, venice and ekh-bcm2711's MM8108 USB image). M4 breaks the rpcd build with 1.9's iwinfo, or loses S1G with stock iwinfo.
+- M2, M5, M7, M8, M10 and M11 break or degrade a Morse feature at run time. M18 can lose first-boot radio defaults, the board BCF among them, after a fresh install.
 - M15 is housekeeping.
 
 M2 and M4 together restore the C `iwinfo`. They were built and tested on 2026-12-19 (see "iwinfo on 25.12" after the gaps table). They also remove M3.
@@ -405,7 +456,7 @@ Each finding is marked:
 | Driver | `kmod-mm6108` (openmanet, mm6108-2.2.2), `kmod-mm8108` (openmanet, mm8108-2.2.3) | Builds against core mac80211; registers HaLow as a **5 GHz** band (Verified: `mac.c:478`, `7517`) and maps S1G channels to 5 GHz channel numbers |
 | Firmware and calibration | `mm6108-firmware`, `mm8108-firmware` (openmanet); `morse-board-config` (morse `main`, BCF set mm8108-2.2.3) | Chip firmware; board calibration files (BCF) |
 | Regulatory | `morse-regdb` (morse `main`, v2.15.0) | Country, channel and op class tables that netifd-morse writes into the hostapd and wpa_supplicant configs |
-| Userspace | `hostapd_s1g`, `wpa_supplicant_s1g`, `morsecli`, `smart-manager` (openmanet, mm8108-2.0.0) | AP, STA, mesh, the chip CLI, channel management |
+| Userspace | `hostapd_s1g`, `wpa_supplicant_s1g`, `morsecli`, `smart-manager` (openmanet recipes; mm8108-2.0.0, moving to mm8108-2.2.3 under D-M3) | AP, STA, mesh, the chip CLI, channel management |
 | Runtime glue | `netifd-morse` (openmanet), `wifi-scripts` (core, with OpenMANET's `mac80211.uc` edit), `iwinfo`/`libiwinfo` (openmanet override: 25.12's source plus Morse's S1G support, C CLI; M2, M4) | Detects the radio, writes UCI, starts hostapd/wpa_supplicant; reports S1G to rpcd and LuCI |
 | Mesh and UI | `openmanet_mesh11sd` (meshvisualizer), Morse LuCI apps, the OpenMANET/luci fork (`halow.js`) | Mesh topology, HaLow pages in LuCI |
 | Board | base-files `01_sysinfo` (board_name for BCF choice), bcm27xx overlays, ramips DTS and patch 831 | Bus wiring, reset and power GPIOs, card detect |
@@ -430,7 +481,7 @@ That proves the driver builds and runs basic AP, STA and mesh on stock 25.12 mac
 
 | # | Gap | Effect | Status | Fix | Where |
 | --- | --- | --- | --- | --- | --- |
-| M1 | `mm8108-firmware` and `morse-board-config` both install `bcf_mm8108_m20_us.bin` and `bcf_boardtype_0808.bin` | **Image build fails** on raven, halowlink2 and venice: `apk` refuses ("trying to overwrite … owned by mm8108-firmware") | Verified: the 24.10 BCF set (mm8108-2.0.0) has 22 files and neither of these; the 2.2.3 set has 24 including both; bytes identical (sha256 `84834f88…`); conflict reproduced in a real `apk add` | Drop the two install lines from `mm8108-firmware`, add `+morse-board-config` to its `DEPENDS`, bump `PKG_RELEASE` | packages |
+| M1 | `mm8108-firmware` and `morse-board-config` both install `bcf_mm8108_m20_us.bin` and `bcf_boardtype_0808.bin` | **Image build fails** on raven, halowlink2, venice and ekh-bcm2711's `bcm2711_mm8108-usb` image (its `DEVICE_PACKAGES` add `mm8108-firmware`, bcm27xx `image/Makefile` line 326): `apk` refuses ("trying to overwrite … owned by mm8108-firmware") | Verified: the 24.10 BCF set (mm8108-2.0.0) has 22 files and neither of these; the 2.2.3 set has 24 including both; bytes identical (sha256 `84834f88…`); conflict reproduced in a real `apk add`. D-M1's condition (every device keeps its calibration file) checked per device below | Drop the two install lines from `mm8108-firmware`, add `+morse-board-config` to its `DEPENDS` (keep it: venice's `target_diffconfig` line 27 sets morse-board-config `=n`, and only `openmanet-morse-stack`'s select overrides that), bump `PKG_RELEASE` | packages |
 | M2 | The 25.12 `iwinfo` command is a ucode script. It lacks the `nl80211 path`, `phyname path=` and `dot11ah` forms OpenMANET uses, and it fails on the Morse interface (M3; 4.8 item 2) | New installs record the radio by MAC, not path; `15-morse-wifi-re-enable` then can't bring HaLow back after a USB replug or chip reset; meshvisualizer falls back to wiphy 0 (correct only if Morse is phy0); the Pi setup AP and `mm_dumps.sh` lose the phy; openmanetd's Wi-Fi status falls back to `iw dev` | Verified: fix built and tested | The iwinfo package installs the C CLI whatever `WIFI_SCRIPTS_UCODE` is. wifi-scripts stops installing `/usr/bin/iwinfo` and `iwinfo.uc`. Keep `c57d48f` | packages override + 2-line core edit (D-M6) |
 | M3 | 25.12 `iwinfo.uc` line 334 reads `bands['S1G'].modes` with no null check; the Morse phy has only a 5G band | `iwinfo` and `iwinfo wlh0 info` would error out | Verified (source) | None: M2 removes `iwinfo.uc` (Verified: the rebuilt wifi-scripts package has neither file) | — |
 | M4 | libiwinfo: upstream `fddb8642` has no S1G (`ah`) support; MorseMicro/iwinfo `20baf99c` (used on 24.10) lacks the `he_chan_info`/`eht_chan_info` fields 25.12 rpcd reads (`iwinfo.c` 440-455) | Upstream: LuCI shows HaLow as a 5 GHz 11n/ac radio and the Morse LuCI pages can't find it. Fork: **rpcd does not compile** | Verified: merged source built; every libiwinfo user builds against it | Merge `20baf99c` into `fddb8642` (7 conflict blocks resolved, 2 Morse bugs fixed). Carry it as one patch, with 1.9's Morse-adapted `100-multi_radio.patch` and ABI `20261219` | packages override (D-M5) |
@@ -439,14 +490,15 @@ That proves the driver builds and runs basic AP, STA and mesh on stock 25.12 mac
 | M7 | `94_openmanet_setup_wifi` looks for `disabled=1` on the wifi-device; 25.12 `mac80211.uc` puts `disabled` on the wifi-iface (line 115) | The OpenMANETSetup onboarding AP is never created on ekh-bcm2711 and ekh-bcm2710 | Verified (both sources) | Test `wireless.default_<radio>.disabled`. Its `iwinfo nl80211 phyname path=` call works again with M2 | packages |
 | M8 | Morse LuCI (ekhwizards) needs `halow.js`, which only the OpenMANET/luci fork has | HaLow LuCI pages missing until the fork is rebuilt for 25.12 | Reported | R9 | luci fork |
 | M9 | OpenMANET's `mac80211.uc` Morse skip | Without it, `/sbin/wifi config` writes a second, enabled `type=mac80211 band=5g` radio on the Morse phy, because the driver reports 5 GHz and `mac80211.uc` runs before `detect_morse` | Verified (driver band; fork's skip at `mac80211.uc` lines 35-38) | Carry (already planned in 4.2); it must not be dropped | core patch |
-| M10 | Morse userspace is mm8108-2.0.0 but the drivers are 2.2.x and morse-regdb is v2.15.0 | Channel maps disagree for KR, SG and JP 850 MHz: wrong channel or wrong frequency (KR ch1: hostapd 2.0.0 HT132, driver 2.2.3 HT36 at 917.5 MHz). US, AU, NZ, CA, IN and BR agree | Verified for KR and the regdb rows; other countries Reported | Move `hostapd_s1g`, `wpa_supplicant_s1g`, `morsecli` and `smart-manager` to mm8108-2.2.3, Morse's matched set: take morse-feed `main`'s hostap patches and add OpenMANET 950 (dry run 16/16, Reported) | packages |
-| M11 | EU/GB 2 MHz channels 2 (864 MHz) and 6 (866 MHz) are gone in the 2.2.x drivers and regdb v2.15.0 | A node upgraded with such a config can't find regulatory data and its HaLow interface stays down | Verified (regdb v2.7.0 has both rows, v2.15.0 has neither) | A uci-defaults migration moving EU/GB 2 MHz ch2/ch6 to a valid channel or `auto`, plus a release note | packages |
-| M12 | mac80211 patches Morse uses: 999-0025 (`IEEE80211_CHAN_IGNORE`), 999-0006 and 999-0007 (S1G ECSA timing), 999-0018 (NDP block ack) | Without 0025, hostapd can pick channels the firmware rejects. Without 0006/0007, channel switches go early or late when `dtim_period > 1`. Without 0018 the driver rewrites the frames itself (works) | Reported | Port all four (0025: `BIT(31)` is free in 6.18.67; 0006: one-line re-port; 0007: drop hunk 1, keep hunk 2) and rebuild the drivers with them | core patch |
+| M10 | Morse userspace is mm8108-2.0.0 but the drivers are 2.2.x and morse-regdb is v2.15.0 | Channel maps disagree for KR, SG and JP 850 MHz: wrong channel or wrong frequency (KR ch1: hostapd 2.0.0 HT132, driver 2.2.3 HT36 at 917.5 MHz). US, AU, NZ, CA, IN and BR agree | Verified for KR and the regdb rows; other countries Reported | Move `hostapd_s1g`, `wpa_supplicant_s1g`, `morsecli` and `smart-manager` to mm8108-2.2.3, Morse's matched set. Keep OpenMANET's own recipes (their `+kmod-mac80211` dependency and the split hostapd/wpa_supplicant recipes are custom). Use morse-feed `main`'s `mm81x/src` and 15 `mm81x` patches, plus OpenMANET 950; every other OpenMANET hostap patch is already in that set (see "Morse userspace patches on 2.2.3" below). Verified 2026-12-19 by dry run | packages |
+| M11 | EU/GB 2 MHz channels 2 (864 MHz) and 6 (866 MHz) are gone in the 2.2.x drivers and regdb v2.15.0 | A node upgraded with such a config can't find regulatory data and its HaLow interface stays down | Verified (regdb v2.7.0 has both rows, v2.15.0 has neither) | A uci-defaults migration moving EU/GB 2 MHz ch2/ch6 to a valid channel or `auto`, plus a release note. The same migration must map country `FL` to `LI`: regdb v2.15.0 drops `FL` (a wrong code for Liechtenstein, 7 rows in v2.7.0) and adds `LI` (5 rows) (Verified, U) | packages |
+| M12 | mac80211 patches Morse uses: 999-0025 (`IEEE80211_CHAN_IGNORE`), 999-0006 and 999-0007 (S1G ECSA timing), 999-0018 (NDP block ack) | Without 0025, hostapd can pick channels the firmware rejects. Without 0006/0007, channel switches go early or late when `dtim_period > 1`. Without 0018 the driver rewrites the frames itself (works) | Verified 2026-12-19: ported, the series applies, and mac80211 and both drivers compile with 0 warnings (the drivers see `HAS_IEEE80211_CHAN_IGNORE` and `MORSE_MAC80211_S1G_FEATURE_NDP_BLOCKACK`). Run time not tested | Port all four, done: **0025:** `BIT(31)`, which is free. **0006:** the same one-line change; only its context moved. **0018:** +/- lines unchanged; the NDP action codes 128–130 move to 6.18's `ieee80211-ht.h`. **0007, hunk 2 only** (short beacons don't count down the channel switch). **0007, hunk 1 is not carried:** it stopped a warning when the countdown went from 1 to 0, and 6.18.67 rewrote that function (`tx.c` 5378–5399). At 1 it now logs once and returns 0 without decrementing, so there is no warning to stop. A literal port would never run, and the Morse drivers' "countdown complete" check (`== 1`) matches 6.18's behaviour. This is "already upstream" under the patch policy. Rebuild the drivers with them | core patch |
 | M13 | 902-00001 (`S1G_NO_PRIMARY`) | None: already in 6.18.67 | Verified | Drop (4.2 corrected) | — |
 | M14 | Kernel options the driver packages need: `DEV_COREDUMP` (selectable only with generic 981), CRC7, SDIO, SPI on MM6108 boards | Without them the driver packages can't build or load | Reported; only bcm2711 was built | Carry generic 981; build all five targets | core patch |
-| M15 | OpenMANET has two recipes (`morsecli`, `morse_cli`) that both install `/sbin/morse_cli` | None today: every board selects only `morsecli`. Installing both would fail under APK | Verified (board configs, both Makefiles) | Retire `morse_cli` | packages |
+| M15 | OpenMANET has two recipes (`morsecli`, `morse_cli`) that both install `/sbin/morse_cli` | None today: every board selects only `morsecli`. Installing both would fail under APK | Verified (board configs, both Makefiles) | Keep both recipes (patch policy); never select both in one image | — |
 | M16 | HS2.0 helper functions were removed from 25.12 `hostapd.sh` | Only matters with `hs20=1` | Reported | None unless HS2.0 is used | — |
-| M17 | OpenMANET's S1G edits to the shell `mac80211.sh`, `netifd-wireless.sh` and parts of `hostapd.sh` | None: on 25.12 the ucode handler replaces `mac80211.sh`, and netifd-morse writes those settings itself | Reported | Drop at port time | — |
+| M17 | OpenMANET's S1G edits to the shell `mac80211.sh`, `netifd-wireless.sh` and `hostapd.sh` | Little at run time on 25.12: the shell `mac80211.sh` isn't installed when `WIFI_SCRIPTS_UCODE=y`; `netifd-wireless.sh` and `hostapd.sh` are still installed, and netifd-morse sources both (`morse.sh` 3–4); netifd-morse writes `sae_pwe`, `dpp_configurator_connectivity` and the per-BSS `beacon_int` itself, through its own `set_bss_options` and `add_network` overrides, so most of the `hostapd.sh` edits aren't reached. The one edit it still reaches removes the device-level `beacon_int` from `hostapd_prepare_device_config`. Without it, hostapd_s1g gets an extra device-level `beacon_int=100`, and the per-BSS value overrides it | Verified 2026-12-19 (source); the run-time effect was judged by reading the code only | Carry all of them (patch policy): they apply, with 2 `hostapd.sh` hunks hand-ported (4.2). (Corrects the earlier "drop at port time" and "the ucode handler replaces them") | core edit |
+| M18 | 25.12 changed the boot order. In 1.9 (and upstream 24.10) `/etc/init.d/boot` runs `kmodloader`, then `wifi config`, then the uci-defaults. In 25.12 (`boot` lines 46–52) it runs `wifi config` first, then `kmodloader`, then the uci-defaults. Radios whose driver `kmodloader` loads (Morse, mt76, brcmfmac) are then added only by the `10-wifi-detect` hotplug, which runs on its own schedule | On a fresh install or factory reset, OpenMANET's uci-defaults that edit `wifi-device` sections may run before those sections exist. They then change nothing, exit 0, and are deleted. Affected: `94_openmanet_setup_wifi`, `97_2g_radio_defaults`, `98-disable-duplicate-morse-wifi`, `99_morse_radio_defaults`, `99_halowlink2_defaults` and `99_ht-hd01-v2_defaults`. The worst case is MM6108 (ekh-bcm2711/2710 SPI and SDIO, ht-hd01-v2): no board BCF, and no `enable_ext_xtal_init` in UCI, which netifd-morse's modules.d rewrite then drops. Sysupgrade with config kept is not affected | Verified (both `boot` files and the scripts); whether the race happens on hardware is not tested | Proposed: a bsp-common uci-defaults script, `90_openmanet_wifi_config`, that runs `/sbin/wifi config` before the wireless scripts (uci-defaults run in `ls` order). This restores 1.9's order without touching core. Test it with a factory reset on every board (hardware test 11) | packages |
 
 **iwinfo on 25.12 (M2, M4): built and tested 2026-12-19.** The requirement is that "iwinfo must work for all scripts and openmanetd that relies on it." Everything here is Verified in the v25.12.7 test tree for bcm2711 (aarch64) unless marked otherwise.
 
@@ -516,25 +568,129 @@ That proves the driver builds and runs basic AP, STA and mesh on stock 25.12 mac
 
 **Not a 25.12 problem, but it affects 1.9.** The 24.10 line (packages `1.9.0-dev`) pairs the 2.2.x drivers with morse-regdb v2.7.0 (feed pin `fc332b01`) and userspace 2.0.0. The regdb and hostapd offer EU/GB 2 MHz ch2/ch6 and the old KR map, which the 2.2.x drivers no longer have (Verified: regdb rows, firmware `feeds.conf.default` pin). This mix has never shipped in a release (1.8.1 was a matched 2.0.x set). A 1.9 release should not ship it untested.
 
-**Decisions needed.**
-- **D-M1:** fix M1 by removing the duplicate BCF install from `mm8108-firmware`.
+**Userspace build check (U), 2026-12-19.** Every Morse userspace package was built in the v25.12.7 test tree for ekh-bcm2711 (aarch64) with the board's Morse options.
+- **Unchanged from 24.10:**
+  - the Morse packages each of the six boards selects are the same in 24.10 and 25.12;
+  - all of them compile on GCC 14.3, musl and OpenSSL 3.5 (hostapd_s1g with 0 warnings).
+- **What breaks.** The evidence is the build logs; the key items were re-checked by hand where marked.
+
+  | # | Finding | Effect | Fix | Where |
+  | --- | --- | --- | --- | --- |
+  | U1 | APK rejects `mm8108-2.0.0`, `v0.1.0`, `v_0_7`, `v2.15.0`, `mm8108-2.2.3` and `main` as versions | **Build fails** (`morsecli`: `apk mkpkg` exit 99) | The 4.6 form; built with the original hashes | packages; morse-feed patch |
+  | U2 | 25.12's `wrap_mirror` (`include/download.mk` 156–167) now spans several lines. `PKG_SOURCE_MIRROR:=0` empties `MIRROR`, so the else branch starts with a newline that splits the download command | **Clean-download builds fail** with "unexpected EOF while looking for matching `''" (seen in the logs). Affects `morsecli`, `hostapd_s1g`, `wpa_supplicant_s1g`, `smart-manager` and morse's `mm-board-config`. CI fails only when a tarball isn't already cached | Delete `PKG_SOURCE_MIRROR:=0`. Verified: a fresh download directory fetched the 2.2.3 tarballs and they matched their hashes | packages (4 recipes); morse-feed patch (mm-board-config) |
+  | U3 | Same as M1 (duplicate BCFs) | Image fails | M1 | packages |
+  | U4, U5 | Same as M2 and M4 (`iwinfo`) | — | M2, M4 (built and tested) | — |
+  | U6 | morse-feed `main`'s recipes declare a plain `DEPENDS:= kmod-morse` | If taken as they are, `make defconfig` on ekh-bcm2711 (drivers `=m`) demotes the whole Morse stack, including `openmanet-morse-stack`, from `y` to `m`, so it leaves the image (reproduced) | Keep OpenMANET's own recipes (D-M3, below) | packages |
+  | U7 | libcamera `v0.1.0` on host Python 3.13: pip builds PyYAML 6.0.1, whose `Cython<3.0` doesn't compile; the mojom generators `import imp`, which Python 3.13 removed | **Camera stack fails to build** (libcamera, mediamtx, camera-onvif-server, luci-app-camera). Not radio function | Use the packages feed's host `python-yaml` and `python-jinja2` instead of pip, and add patch `0007-mojom-drop-unused-imp-import.patch`. All four built | packages |
+  | U8 | `camera-onvif-server`'s `PKG_MIRROR_HASH` (`4291671f…`) doesn't match the archive tag `v_0_7` gives today | Clean-download builds fail. Not new in 25.12: 25.12 and 24.10 pack git sources the same way | `PKG_MIRROR_HASH:=aa1f07f4…` (Verified: the archive in `dl/` hashes to `aa1f07f4…`) | packages |
+
+- **Also seen:**
+  - **`morse.ko`:** both `kmod-mm6108` and `kmod-mm8108` install `lib/modules/6.12.122/morse.ko` (Verified: the file map of the built apks), so APK can't install both. ekh-bcm2711 already handles this by design:
+    - `CONFIG_TARGET_PER_DEVICE_ROOTFS=y`;
+    - both kmods are `=m`;
+    - each device profile adds one driver and its firmware (`boards/ekh-bcm2711/target_diffconfig` lines 1–16: "They both provide morse.ko and must never be installed together").
+
+    The port must keep this.
+  - **regdb v2.15.0:**
+    - Verified: v2.7.0 has 630 rows and v2.15.0 has 1,231;
+    - the CSV header and column order are unchanged, so the parsers still work;
+    - `FL` is replaced by `LI` (M11 now maps it);
+    - every EU/CEPT country loses 2 MHz channels 2 and 6.
+  - **`morse_mesh11sd`:** its `AUTORELEASE` version is invalid only outside git. CI uses src-git, so it is fine there.
+  - **bsp-common:** it still writes opkg feed and key files (R5).
+  - **MIPS:** which packages need a MIPS (mipsel_24kc) build test for halowlink2 and ht-hd01-v2: hostapd_s1g, wpa_supplicant_s1g, libwpa_client_s1g, morsecli, smart_manager and openmanetd. The rest are noarch or scripts.
+- **Not verified:** run-time behaviour on hardware, the MIPS, bcm2710 and imx builds, and builds of wireshark, openmanetd, bsp-* and ht-service.
+
+Evidence: `$S/audit/U-userspace.md` and `$S/audit/U-logs/`.
+
+**Calibration files per device (D-M1 condition): checked 2026-12-19.** D-M1 was approved on condition that every device still gets its correct calibration (BCF) file. **It does, on all six boards:**
+- every BCF name that 1.9 can select still exists in `/lib/firmware/morse/` on 25.12 after the M1 fix;
+- the two files M1 removes from `mm8108-firmware` are installed by morse-board-config 2.2.3 with the same bytes.
+
+- **How the BCF is chosen** (the same on 1.9 and 1.10):
+  1. **The driver** (mm8108 2.2.3 `firmware.c` 1420–1435; mm6108 2.2.2 is identical) loads:
+     - `morse/<bcf>` if the `bcf=` module parameter is set;
+     - otherwise `morse/bcf_boardtype_<OTP>.bin`, if the chip's OTP board type is valid;
+     - otherwise `morse/bcf_default.bin`.
+
+     A missing file is logged as "BCF … not found". The name never comes from the device tree. No OpenMANET driver patch touches this.
+  2. **netifd-morse** (OpenMANET's copy, which wins over morse-feed's) writes UCI `bcf` into `/etc/modules.d/mm6108` or `mm8108` and reloads the driver (`morse.sh` 141–181, 425–435).
+  3. **UCI `bcf` is set by:**
+     - `99_morse_radio_defaults`, by board name;
+     - `99_halowlink2_defaults` and `99_ht-hd01-v2_defaults`;
+     - netifd-morse's `detect_morse` (`lib/wifi/morse.sh` 100–127). It sets halowlink2's BCF, and `bcf_mf15457.bin` for a USB module whose OTP board type is 0. That USB fallback finds the bus with `iwinfo nl80211 path`, so it needs the C `iwinfo` (M2).
+  4. **The board name** comes from the fork's bcm27xx image recipes (`SYSINFO_BOARD_NAME`, patch 992-0001, `01_sysinfo`) and the two ramips DTS `compatible` strings. None of these are upstream, so they must be ported unchanged (already in 2.3 and 4.4).
+
+  | Board / image | Chip, bus | BCF | Chosen by | On 25.12 after M1 | Bytes vs 1.9 |
+  | --- | --- | --- | --- | --- | --- |
+  | ekh-bcm2711 and ekh-bcm2710, SPI | MM6108 SPI | `bcf_fgh100mhaamd.bin` | board name `bcm2711,mm6108-spi` or `bcm2710,mm6108-spi` → `99_morse_radio_defaults` | morse-board-config | Same (`55089af7…`) |
+  | ekh-bcm2711 and ekh-bcm2710, SDIO | MM6108 SDIO | `bcf_mf04151.bin` | board name → `99_morse_radio_defaults` | bsp-bcm271x (not in either Morse set, so no clash) | Same (`e317084e…`) |
+  | ekh-bcm2711 `mm8108-usb`, raven, venice | MM8108 USB | `bcf_boardtype_<OTP>.bin`, or `bcf_mf15457.bin` if OTP is 0 | driver OTP, or `detect_morse` | morse-board-config (0801, 0802, 0804, 0807, 0808, 0a01, 0a02, mf15457) | 0808 the same (`84834f88…`, was in `mm8108-firmware`); the rest change |
+  | halowlink2 | MM8108 SDIO | `bcf_mm_hl2_ext.bin` | `detect_morse`, `99_halowlink2_defaults` | morse-board-config | **Changes** (`f9d51842…` → `3ed3beec…`) |
+  | ht-hd01-v2 | MM6108 SDIO | `bcf_HD01_v2.bin` | `99_ht-hd01-v2_defaults` | bsp-ht-hd01-v2 | Same |
+  | any board with no `bcf` and OTP 0 | – | `bcf_default.bin` → `bcf_failsafe.bin` | driver | morse-board-config | Same |
+
+- **Why some bytes change.** This comes from the morse-feed move to `main` (section 1), not from D-M1:
+  - morse-board-config goes from `mm8108-2.0.0` (22 BCFs) to `mm8108-2.2.3` (24 BCFs: the same 22 plus 0808 and `mm8108_m20_us`);
+  - 6 keep their bytes (the four Quectel `fgh100m*`, `mf08651_4v3_us`, `wcx040_fc`) and 16 change;
+  - the 2.2.3 BCF set is byte-identical to the `morse-firmware` commit `db4b69fd` that 1.9's `mm8108-firmware` and `mm6108-firmware` already pin (`diff -r` of the two tarballs; both tags point to `db4b69fd`).
+
+  So 1.9 runs the 2.2.3 chip firmware with mostly 2.0.0 calibration files, and 1.10 runs it with Morse's matching 2.2.3 set. Devices that use a changed file: halowlink2, and MM8108 USB units whose OTP board type is 0, 0804, 0807, 0a01 or 0a02. The RF effect is not measured (hardware test 14).
+- **Symlinks don't matter:** the kernel firmware loader follows them, and morse-board-config installs regular files.
+- **Feed order must stay:** the gateworks feed also has `mm8108-firmware` and `mm6108-firmware`. They would install a different `bcf_mm8108_m20_us.bin` (`7fdc1f9e…`) and a Silex `bcf_default.bin`. They lose today only because `openmanet_setup.sh` installs the openmanet feed first.
+- **New risk (M18):** 25.12's boot order can make the board BCF defaults miss on a fresh install.
+- **Not verified:**
+  - which OTP board type the deployed MM8108 USB modules (GW16167, GW16170, raven) report, and so which file they load;
+  - the RF effect of the changed bytes;
+  - full image builds.
+
+Evidence: `$S/bcf-check/` (hash lists `n200`, `n223`, extracted apks).
+
+**Morse userspace patches on 2.2.3 (D-M3, M10): checked 2026-12-19 under the patch policy.** The policy keeps every patch that is custom or needed for Morse, unless it is already upstream or doesn't work. OpenMANET's `hostapd_s1g` and `wpa_supplicant_s1g` have the same 15 patches and the same `src/` folder. Each was checked against hostap `mm8108-2.2.3` plus morse-feed `main`'s 15 `mm81x` patches and `mm81x/src`.
+- **Sources:**
+  - the tarball is `hostapd_s1g-mm8108-2.2.3.tar.zst`, sha256 `6f9685a6…`, which matches morse-feed's `MORSE_HOSTAPD_S1G_HASH`;
+  - all 15 Morse patches apply to the clean tarball;
+  - the Morse feed copy is a clean checkout of `main` (`c6d0267`); its patches and `src/` are untouched.
+
+  | OpenMANET patch | On 2.2.3 with the Morse set | Evidence |
+  | --- | --- | --- |
+  | 0004, 420, 421, 590, 621, 900, 901, 905 | Already there: the same files are in Morse's set | `cmp` |
+  | 001 (frequency offsets) and 002 (forward patch for `6c3bf0c`), both by Morse | Already there | OpenMANET's `src/` with 001 and 002 applied gives `src/ap/ubus.c` and `wpa_supplicant/ubus.c` byte-identical to Morse's `mm81x/src`. Morse's two `ubus.h` files differ only by empty stubs for builds without ubus |
+  | 600 (ubus support) | Already there | 174 of 174 added lines are in the tree; Morse's version only adds an `#ifdef UBUS_SUPPORT` guard |
+  | 620 (DPP ubus notifications) | Already there | 61 of 61 added lines are in the tree; Morse adds its own DPP event calls |
+  | 904 (log RSSI on DPP frames), by Morse | Already there, extended | RSSI is logged in `dpp_hostapd.c` (3161–3185) and `dpp_supplicant.c` (4430–4466); `handle_action()` passes `ssi_signal` (`ieee802_11.c` 6824, 6950). Morse's 907-SW-22943 and 910 add channel and frame-type fields to the same lines |
+  | 907 (longer dwell on the DPP push-button retry scan), by Morse | Upstream in the 2.2.3 tarball | Clean `dpp_supplicant.c`: line 44 defines `PUSH_BUTTON_RETRY_SCAN_DWELL_TU (200)` and line 6350 sets `next_scan_dwell_duration`. Morse's 909 renames it `DPP_RETRY_SCAN_DWELL_TU` |
+  | 950 (reject unauthenticated mesh SAE frames that crash the supplicant), OpenMANET `6eedf86` | **Not there: port it** | Applies by dry run. Its first hunk lands at line 1727, in `handle_auth_sae()`'s mesh anti-clogging branch (checked on an applied copy); `sae.c` applies with small offsets |
+
+- **The recipes.** Keep OpenMANET's own recipes and move them to 2.2.3, with the numeric `PKG_VERSION` from 4.6 (`2.2.3`; the tag stays in `PKG_SOURCE_VERSION`):
+  - **Why OpenMANET's own:** their custom parts are the split into separate hostapd and wpa_supplicant recipes, `DEPENDS:=+kmod-mac80211`, and the OpenMANET maintainer.
+  - **What Morse's recipe has instead:** a plain `DEPENDS:= kmod-morse` (Makefile lines 35 and 109).
+  - **The apsta files:** the `apsta-handler` files are identical in both.
+  - **What changes:** `src/` becomes Morse's `mm81x/src`, and `patches/` becomes Morse's 15 `mm81x` patches plus 950. 001, 002, 600, 620, 904 and 907 leave, because each is already in that set.
+- **smart-manager:**
+  - OpenMANET's one patch, `001-remove-debug`, is identical to Morse's `mm81x` copy;
+  - it applies to `smart_manager-mm8108-2.2.3` (sha256 matches `MORSE_SMART_MANAGER_HASH`) with fuzz 2, so refresh it at port time;
+  - OpenMANET's only other changes are `+kmod-mac80211` and a local `scons.mk` that is identical to Morse's.
+- **morsecli:** neither side has patches. OpenMANET's only changes are `+kmod-mac80211` and the pinned version and hash. The `morsecli-mm8108-2.2.3` sha256 matches `MORSE_CLI_HASH`.
+- **morse_cli** (OpenMANET's second recipe, M15) stays as it is. `boards/common/openmanet_diffconfig` line 9 turns it off.
+
+Evidence: `/home/corey/openmanet-1.10-artifacts/hostap/RESULT.md` and `addcheck.py`.
+
+**Decisions.** D-M1 to D-M6 were approved on 2026-12-19; D-M1 is approved on condition that every device still gets its correct calibration files.
+- **D-M1:** fix M1 by removing the duplicate BCF install from `mm8108-firmware`. The condition was checked on 2026-12-19 and holds on all six boards ("Calibration files per device" above).
 - **D-M2:** keep the approved `c57d48f`. With M2 it puts the C `iwinfo` in every image. (Withdrawn: the earlier proposal to replace it with a sysfs helper. The requirement of 2026-12-19 needs the command itself.)
 - **D-M3:** move Morse userspace to mm8108-2.2.3 (M10).
 - **D-M4:** add the EU/GB 2 MHz migration (M11).
-- **D-M5:** where the merged iwinfo source lives. The merge itself is now required (M4). Choose one:
-  - **Recommended:** `010-morse-s1g.patch` in the openmanet feed's iwinfo override. This is what was tested, and it needs no new repository.
-  - An OpenMANET fork of iwinfo carrying the merge commit. It needs a new GitHub repository and a push.
-- **D-M6:** where the wifi-scripts change lives. Choose one:
-  - **Recommended:** a 2-line core edit in the firmware tree, against the standing preference for feed overrides.
-  - A feed copy of the whole package (34 files, 12,059 lines), which would have to follow every 25.12 update.
-- 900-0022 and 900-0023 (4.9) are still open.
+- **D-M5:** the merged iwinfo source lives as `010-morse-s1g.patch` in the openmanet feed's iwinfo override. This is what was tested, and it needs no new repository. (Not chosen: an OpenMANET fork of iwinfo.)
+- **D-M6:** the wifi-scripts change is a 2-line core edit in the firmware tree. (Not chosen: a feed copy of the whole package, 34 files and 12,059 lines.)
+- 900-0022 and 900-0023: port them (patch policy, 2026-12-19; 4.9).
 
 **Hardware test plan (per chip and bus).**
 - **Boards:**
   - MM8108 USB: venice, raven, ekh-bcm2711.
   - MM8108 SDIO: halowlink2.
   - MM6108: ekh-bcm2710, ekh-bcm2711, ht-hd01-v2.
-1. Boot: `dmesg` has no firmware version error; the BCF loaded matches the board.
+1. Boot: `dmesg` has no firmware version error; the BCF loaded matches the board ("Calibration files per device" table).
 2. Fresh install: `/etc/config/wireless` has exactly one Morse radio and no extra `mac80211` radio on the Morse phy (M9); it records the radio's path (M2).
 3. Sysupgrade from 1.9.x keeping config: HaLow comes up on first boot with the old `path`-only config.
 4. 802.11s mesh with SAE: link, throughput, peer reconnect after reboot; mesh topology in LuCI (meshvisualizer).
@@ -546,6 +702,8 @@ That proves the driver builds and runs basic AP, STA and mesh on stock 25.12 mac
 10. An EU 2 MHz ch2 config upgraded from 1.8.1 or 1.9 is migrated (M11).
 11. Mixed mesh: a 1.8.1 node with a 25.12 node, A-MSDU on and off (the 2.2.x vendor IE changed a bit's meaning; Reported).
 12. Pi onboarding: the OpenMANETSetup AP appears on a fresh ekh image (M7).
+13. Factory reset on every board (M18): `uci show wireless | grep -e bcf -e ext_xtal`, `cat /etc/modules.d/mm*`, `dmesg | grep -i bcf` and `cat /sys/class/ieee80211/phy*/device/board_type`. The board BCF is set (table above), MM6108 has `enable_ext_xtal_init=1`, and `ls /etc/uci-defaults` is empty.
+14. Range and link quality on halowlink2 and one MM8108 USB unit against 1.9, because their calibration bytes change (calibration table above).
 
 **Not verified yet.**
 - Anything on hardware.
