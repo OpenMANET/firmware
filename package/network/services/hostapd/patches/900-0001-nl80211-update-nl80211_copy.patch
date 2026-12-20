@@ -1,0 +1,104 @@
+From 810bf68119e049c69576204bce8376c30a6e1e16 Mon Sep 17 00:00:00 2001
+From: Lachlan Hodges <lachlan.hodges@morsemicro.com>
+Date: Mon, 27 Oct 2025 10:51:15 +1100
+Subject: [PATCH 1/8] nl80211: update nl80211_copy
+
+---
+ src/drivers/nl80211_copy.h | 316 ++++++++++++++++++++++++++++++++++++-
+ 1 file changed, 310 insertions(+), 6 deletions(-)
+
+--- a/src/drivers/nl80211_copy.h
++++ b/src/drivers/nl80211_copy.h
+@@ -2275,7 +2275,8 @@ enum nl80211_commands {
+  * @NL80211_ATTR_PEER_AID: Association ID for the peer TDLS station (u16).
+  *	This is similar to @NL80211_ATTR_STA_AID but with a difference of being
+  *	allowed to be used with the first @NL80211_CMD_SET_STATION command to
+- *	update a TDLS peer STA entry.
++ *	update a TDLS peer STA entry. For S1G interfaces, this is limited to
++ *	1600 for the current mac80211 implementation.
+  *
+  * @NL80211_ATTR_COALESCE_RULE: Coalesce rule information.
+  *
+@@ -2899,6 +2900,26 @@ enum nl80211_commands {
+  *	APs Support". Drivers may set additional flags that they support
+  *	in the kernel or device.
+  *
++ * @NL80211_ATTR_VIF_RADIO_MASK: Bitmask of allowed radios (u32).
++ *	A value of 0 means all radios.
++ *
++ * @NL80211_ATTR_S1G_LONG_BEACON_PERIOD: (u8) Integer attribute that represents
++ *	the number of beacon intervals between each long beacon transmission
++ *	for an S1G BSS with short beaconing enabled. This is a required
++ *	attribute for initialising an S1G short beaconing BSS. When updating
++ *	the short beacon data, this is not required. It has a minimum value of
++ *	2 (i.e 2 beacon intervals).
++ *
++ * @NL80211_ATTR_S1G_SHORT_BEACON: Nested attribute containing the short beacon
++ *	head and tail used to set or update the short beacon templates. When
++ *	bringing up a new interface, %NL80211_ATTR_S1G_LONG_BEACON_PERIOD is
++ *	required alongside this attribute. Refer to
++ *	@enum nl80211_s1g_short_beacon_attrs for the attribute definitions.
++ *
++ * @NL80211_ATTR_S1G_PRIMARY_2MHZ: flag attribute indicating that the S1G
++ *	primary channel is 2 MHz wide, and the control channel designates
++ *	the 1 MHz primary subchannel within that 2 MHz primary.
++ *
+  * @NUM_NL80211_ATTR: total number of nl80211_attrs available
+  * @NL80211_ATTR_MAX: highest attribute number currently defined
+  * @__NL80211_ATTR_AFTER_LAST: internal use
+@@ -3456,6 +3477,17 @@ enum nl80211_attrs {
+ 
+ 	NL80211_ATTR_ASSOC_MLD_EXT_CAPA_OPS,
+ 
++	NL80211_ATTR_WIPHY_RADIO_INDEX,
++
++	NL80211_ATTR_S1G_LONG_BEACON_PERIOD,
++	NL80211_ATTR_S1G_SHORT_BEACON,
++	NL80211_ATTR_BSS_PARAM,
++	NL80211_ATTR_NAN_CONFIG,
++	NL80211_ATTR_NAN_NEW_CLUSTER,
++	NL80211_ATTR_NAN_CAPABILITIES,
++
++	NL80211_ATTR_S1G_PRIMARY_2MHZ,
++
+ 	/* add attributes here, update the policy in nl80211.c */
+ 
+ 	__NL80211_ATTR_AFTER_LAST,
+@@ -4382,6 +4414,9 @@ enum nl80211_frequency_attr {
+ 	NL80211_FREQUENCY_ATTR_CAN_MONITOR,
+ 	NL80211_FREQUENCY_ATTR_ALLOW_6GHZ_VLP_AP,
+ 	NL80211_FREQUENCY_ATTR_ALLOW_20MHZ_ACTIVITY,
++	NL80211_FREQUENCY_ATTR_NO_4MHZ,
++	NL80211_FREQUENCY_ATTR_NO_8MHZ,
++	NL80211_FREQUENCY_ATTR_NO_16MHZ,
+ 
+ 	/* keep last */
+ 	__NL80211_FREQUENCY_ATTR_AFTER_LAST,
+@@ -8128,4 +8163,27 @@ enum nl80211_wiphy_radio_freq_range {
+ 	NL80211_WIPHY_RADIO_FREQ_ATTR_MAX = __NL80211_WIPHY_RADIO_FREQ_ATTR_LAST - 1,
+ };
+ 
++/**
++ * enum nl80211_s1g_short_beacon_attrs - S1G short beacon data
++ *
++ * @__NL80211_S1G_SHORT_BEACON_ATTR_INVALID: Invalid
++ *
++ * @NL80211_S1G_SHORT_BEACON_ATTR_HEAD: Short beacon head (binary).
++ * @NL80211_S1G_SHORT_BEACON_ATTR_TAIL: Short beacon tail (binary).
++ *
++ * @__NL80211_S1G_SHORT_BEACON_ATTR_LAST: Internal
++ * @NL80211_S1G_SHORT_BEACON_ATTR_MAX: Highest attribute
++ */
++enum nl80211_s1g_short_beacon_attrs {
++	__NL80211_S1G_SHORT_BEACON_ATTR_INVALID,
++
++	NL80211_S1G_SHORT_BEACON_ATTR_HEAD,
++	NL80211_S1G_SHORT_BEACON_ATTR_TAIL,
++
++	/* keep last */
++	__NL80211_S1G_SHORT_BEACON_ATTR_LAST,
++	NL80211_S1G_SHORT_BEACON_ATTR_MAX =
++		__NL80211_S1G_SHORT_BEACON_ATTR_LAST - 1
++};
++
+ #endif /* __LINUX_NL80211_H */

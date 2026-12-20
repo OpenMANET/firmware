@@ -785,6 +785,21 @@ function iface_ubus_add(ifname)
 				return 0;
 			},
 		},
+		dpp_push_button: {
+			args: {
+				command: ""
+			},
+			call: (req) => {
+				let iface = wpas.interfaces[ifname];
+				if (!iface)
+					return libubus.STATUS_NOT_FOUND;
+
+				let cmd = req.args.command ? `DPP_PUSH_BUTTON ${req.args.command}` : "DPP_PUSH_BUTTON";
+				if (trim(iface.ctrl(cmd)) != "OK")
+					return libubus.STATUS_NOT_SUPPORTED;
+				return 0;
+			},
+		},
 		control: {
 			args: {
 				command: ""
@@ -861,6 +876,19 @@ return {
 	event: function(ifname, iface, ev, info) {
 		if (ev == "CH_SWITCH_STARTED")
 			iface_channel_switch(ifname, iface, info);
+	},
+	dpp_event: function(ifname, iface, type, data) {
+		let msg = { ifname };
+		if (data.status)
+			msg.status = data.status;
+		if (data.conf) {
+			try {
+				msg.conf = json(data.conf);
+			} catch (e) {
+				msg.conf = {};
+			}
+		}
+		wpas.data.ubus.event(`dpp.${type}`, msg);
 	},
 	wps_credentials: function(ifname, iface, cred) {
 		cred.ifname = ifname;

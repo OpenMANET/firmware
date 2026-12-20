@@ -106,6 +106,10 @@ function iface_freq_info(iface, config, params)
 	if (!freq)
 		return null;
 
+	let freq_offset = params.frequency_offset;
+	if (freq < 1000 && !freq_offset)
+		return null;
+
 	let sec_offset = params.sec_chan_offset;
 	if (sec_offset != -1 && sec_offset != 1)
 		sec_offset = 0;
@@ -1151,6 +1155,7 @@ let main_obj = {
 			radio: 0,
 			up: true,
 			frequency: 0,
+			frequency_offset: 0,
 			sec_chan_offset: 0,
 			csa: true,
 			csa_count: 0,

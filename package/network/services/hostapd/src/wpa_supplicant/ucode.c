@@ -236,6 +236,30 @@ void wpas_ucode_wps_complete(struct wpa_supplicant *wpa_s,
 #endif /* CONFIG_WPS */
 }
 
+void wpas_ucode_dpp_event(struct wpa_supplicant *wpa_s, const char *type,
+			  const char *status, const char *conf_obj)
+{
+	uc_value_t *val;
+
+	val = wpa_ucode_registry_get(iface_registry, wpa_s->ucode.idx);
+	if (!val)
+		return;
+
+	if (wpa_ucode_call_prepare("dpp_event"))
+		return;
+
+	uc_value_push(ucv_string_new(wpa_s->ifname));
+	uc_value_push(ucv_get(val));
+	uc_value_push(ucv_string_new(type));
+	val = ucv_object_new(vm);
+	uc_value_push(val);
+	if (status)
+		ucv_object_add(val, "status", ucv_string_new(status));
+	if (conf_obj)
+		ucv_object_add(val, "conf", ucv_string_new(conf_obj));
+	ucv_put(wpa_ucode_call(4));
+}
+
 static const char *obj_stringval(uc_value_t *obj, const char *name)
 {
 	uc_value_t *val = ucv_object_get(obj, name, NULL);

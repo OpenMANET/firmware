@@ -26,6 +26,8 @@ void wpas_ucode_ctrl_event(struct wpa_supplicant *wpa_s, const char *str, size_t
 bool wpas_ucode_bss_allowed(struct wpa_supplicant *wpa_s, struct wpa_bss *bss);
 void wpas_ucode_wps_complete(struct wpa_supplicant *wpa_s,
 			     const struct wps_credential *cred);
+void wpas_ucode_dpp_event(struct wpa_supplicant *wpa_s, const char *type,
+			  const char *status, const char *conf_obj);
 #else
 static inline int wpas_ucode_init(struct wpa_global *gl)
 {
@@ -60,6 +62,11 @@ static inline bool wpas_ucode_bss_allowed(struct wpa_supplicant *wpa_s, struct w
 }
 
 static inline void wpas_ucode_wps_complete(struct wpa_supplicant *wpa_s, const struct wps_credential *cred)
+{
+}
+
+static inline void wpas_ucode_dpp_event(struct wpa_supplicant *wpa_s, const char *type,
+					const char *status, const char *conf_obj)
 {
 }
 #endif

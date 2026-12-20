@@ -1,0 +1,18 @@
+--- a/src/ap/hostapd.c
++++ b/src/ap/hostapd.c
+@@ -482,7 +482,6 @@ void hostapd_free_hapd_data(struct hostapd_data *hapd)
+ 
+ 	wpa_printf(MSG_DEBUG, "%s(%s)", __func__, hapd->conf->iface);
+ 	hostapd_ucode_free_bss(hapd);
+-	hostapd_ubus_free_bss(hapd);
+ 	accounting_deinit(hapd);
+ 	hostapd_deinit_wpa(hapd);
+ 	vlan_deinit(hapd);
+@@ -523,6 +522,7 @@ void hostapd_free_hapd_data(struct hostapd_data *hapd)
+ 	gas_query_ap_deinit(hapd->gas);
+ 	hapd->gas = NULL;
+ #endif /* CONFIG_DPP */
++	hostapd_ubus_free_bss(hapd);
+ #ifdef CONFIG_NAN_USD
+ 	hostapd_nan_usd_deinit(hapd);
+ #endif /* CONFIG_NAN_USD */
