@@ -104,6 +104,10 @@ append_ucode_prefix() {
 	fi
 }
 
+append_extra_header() {
+	procd_append_param command -z "$1"
+}
+
 start_instance()
 {
 	UHTTPD_CERT=""
@@ -177,6 +181,11 @@ start_instance()
 		 procd_append_param command -y "$alias"
 	done
 
+	config_get reverse_proxy "$cfg" reverse_proxy
+	for rp in $reverse_proxy; do
+		 procd_append_param command -Y "$rp"
+	done
+
 	config_get http "$cfg" listen_http
 	for listen in $http; do
 		 procd_append_param command -p "$listen"
@@ -191,6 +200,8 @@ start_instance()
 	for path in $indexes; do
 		procd_append_param command -I "$path"
 	done
+
+	config_list_foreach "$cfg" extra_header append_extra_header
 
 	config_get https "$cfg" listen_https
 	config_get UHTTPD_KEY  "$cfg" key  /etc/uhttpd.key
@@ -220,6 +231,12 @@ start_instance()
 	for file in $json_script; do
 		[ -s "$file" ] && procd_append_param command -H "$file"
 	done
+
+	config_get_bool mdns "$cfg" mdns 1
+	if [ "$mdns" -ne 0 ]; then
+		config_get mdns_txt "$cfg" mdns_txt
+		procd_add_mdns http tcp 80 daemon=uhttpd $mdns_txt
+	fi
 
 	procd_close_instance
 }
