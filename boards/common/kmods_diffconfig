@@ -518,10 +518,10 @@ CONFIG_PACKAGE_kmod-wwan=m
 CONFIG_PACKAGE_kmod-zram=m
 CONFIG_PACKAGE_kmod-vxlan=y
 CONFIG_PACKAGE_kmod-macvlan=m
-CONFIG_PACKAGE_kmod-fs-ext3=m
+# No kmod-fs-ext3 package exists: kmod-fs-ext4 mounts ext3.
 CONFIG_PACKAGE_kmod-fs-ext4=m
 CONFIG_PACKAGE_kmod-ipt-extra=m
-CONFIG_PACAKGE_kmod-ip6tables=m
+CONFIG_PACKAGE_kmod-ip6tables=m
 CONFIG_PACKAGE_kmod-ipt-nat6=m
 CONFIG_PACKAGE_kmod-ipt-physdev=m
 CONFIG_PACKAGE_kmod-nf-ipvs=m

@@ -2,6 +2,10 @@ CONFIG_MORSE_MONITOR=y
 CONFIG_MORSE_SDIO=y
 CONFIG_MORSE_USER_ACCESS=y
 CONFIG_MORSE_VENDOR_COMMAND=y
-CONFIG_WLAN_VENDOR_MORSE=m
+# The MORSE_* lines above set the options of OpenMANET's kmod-morse
+# (drivers/morse_driver/Config.in) and apply only when that package is
+# selected. kmod-mm6108 and kmod-mm8108 hard-code their own options, including
+# CONFIG_WLAN_VENDOR_MORSE=m, in their Makefiles. WLAN_VENDOR_MORSE is a kernel
+# symbol, not a buildroot option, so a line for it here has no effect.
 #CONFIG_VERSION_MANUFACTURER="MorseMicro"
 #CONFIG_VERSION_MANUFACTURER_URL="https://www.morsemicro.com/"

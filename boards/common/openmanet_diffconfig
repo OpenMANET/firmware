@@ -80,9 +80,10 @@ CONFIG_PACKAGE_kmod-mt7915-firmware=y
 CONFIG_PACKAGE_kmod-mt7916-firmware=y
 CONFIG_PACKAGE_kmod-mt7915e=y
 
-# Wifi Regulatory
-CONFIG_CFG80211_CERTIFICATION_ONUS=y
-CONFIG_CFG80211_REQUIRE_SIGNED_REGDB=n
+# Wifi Regulatory: CFG80211_CERTIFICATION_ONUS=y and CFG80211_REQUIRE_SIGNED_REGDB=n
+# are set by package/kernel/mac80211 (CERTIFICATION_ONUS is in its config-y, and
+# its allnoconfig turns the now-visible REQUIRE_SIGNED_REGDB off). They are
+# kernel symbols, not buildroot options, so lines for them here have no effect.
 
 # Networking features
 CONFIG_PACKAGE_MAC80211_DEBUGFS=y

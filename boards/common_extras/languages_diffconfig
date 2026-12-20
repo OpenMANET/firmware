@@ -1,2 +1,2 @@
-CONFIG_LUCI_LANG_en=y
+# English is LuCI's built-in language: there is no LUCI_LANG_en option.
 CONFIG_LUCI_LANG_ja=y
