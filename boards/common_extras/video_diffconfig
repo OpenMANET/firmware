@@ -21,7 +21,8 @@ CONFIG_PACKAGE_gst1-mod-udp=m
 CONFIG_PACKAGE_gst1-mod-rtsp=m
 CONFIG_PACKAGE_gst1-mod-jpeg=m
 CONFIG_PACKAGE_gst1-mod-videotestsrc=m
-CONFIG_PACKAGE_gst1-mod-videoconvert=m
+# gst-plugins-base ships videoconvert and videoscale as one plugin, videoconvertscale
+CONFIG_PACKAGE_gst1-mod-videoconvertscale=m
 CONFIG_PACKAGE_gst1-mod-rtspclientsink=m
 
 # v4l
