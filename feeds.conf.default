@@ -1,5 +1,8 @@
-src-git packages https://git.openwrt.org/feed/packages.git^68f46d5b72031fee03fb43cce1ec09899c4e7dc2
-src-git luci https://git.openwrt.org/project/luci.git^4574ce50db23612dffab7edd4ea2c3ac4bdc72c6
-src-git routing https://git.openwrt.org/feed/routing.git^bfe1c696846e6c5bf69df97d155f639879cf9729
-src-git telephony https://git.openwrt.org/feed/telephony.git^c58ec5a6703966dcccb53d0919698c8aba3a9ef5
+src-git openmanet https://github.com/OpenMANET/packages.git;1.10.0-dev
+src-git morse https://github.com/MorseMicro/morse-feed.git^c6d0267cc0f788caef095d2380132504a798017b
+src-git gateworks https://github.com/Gateworks/gw-openwrt-packages.git^884f236fe4608ee9ccd0ff07e898be0ba9a09584
+src-git packages https://github.com/openwrt/packages.git^68f46d5b72031fee03fb43cce1ec09899c4e7dc2
+src-git luci https://github.com/OpenMANET/luci.git^4b74094ed9d2c6dc124d20d91a180ec90d388ed2
+src-git routing https://github.com/openwrt/routing.git^bfe1c696846e6c5bf69df97d155f639879cf9729
+src-git telephony https://github.com/openwrt/telephony.git^c58ec5a6703966dcccb53d0919698c8aba3a9ef5
 src-git video https://github.com/openwrt/video.git^094bf58da6682f895255a35a84349a79dab4bf95
