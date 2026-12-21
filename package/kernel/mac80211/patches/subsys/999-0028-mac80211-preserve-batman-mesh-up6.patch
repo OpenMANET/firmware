@@ -1,0 +1,50 @@
+--- a/net/mac80211/wme.c
++++ b/net/mac80211/wme.c
+@@ -5,6 +5,7 @@
+  * Copyright (C) 2022 Intel Corporation
+  */
+ 
++#include <linux/batadv_packet.h>
+ #include <linux/netdevice.h>
+ #include <linux/skbuff.h>
+ #include <linux/module.h>
+@@ -144,6 +145,28 @@
+ 	return ieee80211_downgrade_queue(sdata, NULL, skb);
+ }
+ 
++static bool mesh_batman_up6 = true;
++module_param(mesh_batman_up6, bool, 0644);
++MODULE_PARM_DESC(mesh_batman_up6,
++		 "Preserve explicit UP 6 on batman-adv mesh broadcasts");
++
++static bool ieee80211_mesh_batman_up6(struct sk_buff *skb)
++{
++	struct batadv_bcast_packet buf;
++	const struct batadv_bcast_packet *bcast;
++
++	/* batman-adv sets 256 + UP at the origin and on each flood relay.
++	 * Only trust that explicit class, never a plain received TID.
++	 */
++	if (!READ_ONCE(mesh_batman_up6) || skb->priority != 256 + 6 ||
++	    skb->protocol != htons(ETH_P_BATMAN))
++		return false;
++
++	bcast = skb_header_pointer(skb, ETH_HLEN, sizeof(buf), &buf);
++	return bcast && bcast->packet_type == BATADV_BCAST &&
++	       bcast->version == BATADV_COMPAT_VERSION;
++}
++
+ u16 ieee80211_select_queue(struct ieee80211_sub_if_data *sdata,
+ 			   struct sta_info *sta, struct sk_buff *skb)
+ {
+@@ -156,7 +179,9 @@
+ 
+ 	/* all mesh/ocb stations are required to support WME */
+ 	if ((sdata->vif.type == NL80211_IFTYPE_MESH_POINT &&
+-	    !is_multicast_ether_addr(eth->h_dest)) ||
++	    (!is_multicast_ether_addr(eth->h_dest) ||
++	     (is_broadcast_ether_addr(eth->h_dest) &&
++	      ieee80211_mesh_batman_up6(skb)))) ||
+ 	    (sdata->vif.type == NL80211_IFTYPE_OCB && sta))
+ 		qos = true;
+ 	else if (sta)
