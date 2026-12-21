@@ -84,6 +84,13 @@ CONFIG_TARGET_INITRAMFS_COMPRESSION_XZ=y
 # apk-openssl and leave that space to rootfs_data.
 CONFIG_PACKAGE_apk-openssl=y
 CONFIG_PACKAGE_apk-mbedtls=n
+# rootfs_data starts at the first 64k erase block after the squashfs. With
+# the default 256k squashfs blocks, 1.10 leaves it only 7 blocks (JFFS2
+# keeps 3 in reserve). 1024k blocks, the default on SMALL_FLASH targets such
+# as ht-hd01-v2, make the squashfs about 1.3 MB smaller. The cost is about
+# 8 MiB more kernel RAM for squashfs buffers (11 blocks: 4 xz dictionaries,
+# 4 read buffers and 3 fragment buffers on the 4 MT7621 CPUs).
+CONFIG_TARGET_SQUASHFS_BLOCK_SIZE=1024
 
 # Kernel support for RGB LEDs (PWM multicolor): HIGH_RES_TIMERS,
 # LEDS_CLASS_MULTICOLOR, LEDS_PWM_MULTICOLOR, PWM and PWM_GPIO are set in
