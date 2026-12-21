@@ -295,9 +295,9 @@
 			"type": "array"
 		},
 		"dpp_configurator_connectivity": {
-			"description": "OpenMANET: advertise DPP Configurator Connectivity (dpp_configurator_connectivity=1) when hostapd supports DPP2. This option only has an effect on ap wifi-ifaces.",
+			"description": "OpenMANET: advertise DPP Configurator Connectivity (dpp_configurator_connectivity=1) when hostapd supports DPP2. Off by default, as on OpenMANET 1.9, whose wpad for mac80211 radios had no DPP. This option only has an effect on ap wifi-ifaces.",
 			"type": "boolean",
-			"default": true
+			"default": false
 		},
 		"dtim_period": {
 			"description": "Set the DTIM (delivery traffic information message) period. There will be one DTIM per this many beacon frames. This may be set between 1 and 255. This option only has an effect on ap wifi-ifaces.",
