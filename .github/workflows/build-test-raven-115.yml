@@ -1,19 +1,29 @@
-name: Build Raven test firmware
-
+name: Build remaining OpenMANET 1.9.0 test images
 on:
   push:
     branches:
-      - test/1.9.0-raven-20261220-170440
-
+      - test/1.9.0-remaining-targets-20261221-153013
 permissions:
   contents: read
-
 jobs:
-  build-raven:
-    name: Build Raven
+  build-halowlink2:
     uses: ./.github/workflows/build-firmware.yml
     with:
-      board: raven
-      target: bcm27xx
-      subtarget: bcm2711
-      description: "Raven MM8108 USB, OpenMANET 1.9.0"
+      board: halowlink2
+      target: ramips
+      subtarget: mt7621
+      description: "OpenMANET 1.9.0 test image for halowlink2"
+  build-ht-hd01-v2:
+    uses: ./.github/workflows/build-firmware.yml
+    with:
+      board: ht-hd01-v2
+      target: ramips
+      subtarget: mt76x8
+      description: "OpenMANET 1.9.0 test image for ht-hd01-v2"
+  build-venice:
+    uses: ./.github/workflows/build-firmware.yml
+    with:
+      board: venice
+      target: imx
+      subtarget: cortexa53
+      description: "OpenMANET 1.9.0 test image for venice"
