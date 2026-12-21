@@ -31,7 +31,8 @@ function set_fixed_freq(data, config) {
 		set_default(config, 'disable_ht', true);
 	else if (data.htmode in [ 'HT20', 'VHT20', 'HE20', 'EHT20' ])
 		set_default(config, 'disable_ht40', true);
-	else if (data.htmode in [ 'VHT40', 'VHT80', 'VHT160', 'HE40', 'HE80', 'HE160', 'EHT40', 'EHT80', 'EHT160', 'EHT320' ])
+	/* OpenMANET: as 1.9, HT40, HT40+ and HT40- set ht40 as well */
+	else if (data.htmode in [ 'HT40', 'HT40+', 'HT40-', 'VHT40', 'VHT80', 'VHT160', 'HE40', 'HE80', 'HE160', 'EHT40', 'EHT80', 'EHT160', 'EHT320' ])
 		set_default(config, 'ht40', true);
 
 	if (wildcard(data.htmode, 'VHT*'))
@@ -140,6 +141,9 @@ function setup_sta(data, config) {
 
 		if (config.mode == 'mesh' || config.auth_type == 'sae')
 			config.sae_password = `"${config.key}"`;
+		else if (length(config.key) == 64)
+			/* OpenMANET: as 1.9, a 64 character key is the raw PSK (unquoted) */
+			config.psk = config.key;
 		else
 			config.psk = `"${config.key}"`;
 
@@ -254,6 +258,14 @@ function freq_in_range(freq_ranges, freq)
 
 function wiphy_frequencies(phy, band, radio) {
 	phy = wiphy_info(phy);
+
+	/*
+	 * OpenMANET: as 1.9, a station on a wiphy with one radio scans all its
+	 * channels. Only a wiphy with several radios needs the list.
+	 */
+	if (length(phy?.radios ?? []) < 2)
+		return;
+
 	band = wiphy_band(phy, band);
 	if (!band)
 		return;

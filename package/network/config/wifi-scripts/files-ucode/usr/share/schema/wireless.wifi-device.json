@@ -141,9 +141,9 @@
 			"default": false
 		},
 		"distance": {
-			"description": "Distance between the ap and the furthest client in meters",
-			"type": "number",
-			"default": 0
+			"description": "Distance between the ap and the furthest client in meters, or auto",
+			"type": "string",
+			"default": "0"
 		},
 		"doth": {
 			"type": "alias",
@@ -706,7 +706,7 @@
 		},
 		"tx_queue_data2_burst": {
 			"description": "",
-			"type": "number"
+			"type": "string"
 		},
 		"tx_stbc": {
 			"description": "Transmit STBC (Space-Time Block Coding)",

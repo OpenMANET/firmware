@@ -111,10 +111,29 @@ function setup_phy(phy, config, data) {
 	config.channel = +config.channel;
 	config.frequency = get_channel_frequency(config.band, config.channel, phy);
 
-	if (config.country) {
-		log(`Setting country code to ${config.country}`);
-		system(`iw reg set ${config.country}`);
+	/*
+	 * OpenMANET: validate() renames country to country_code. As 1.9, set
+	 * the regulatory domain when it differs and give it a second to apply.
+	 */
+	let country = config.country_code;
+	if (country && match(country, /^[A-Za-z0-9]{2,3}$/)) {
+		let reg = fs.popen('iw reg get');
+		let current = reg ? reg.read('all') : '';
+		reg?.close();
+		if (!match(current, regexp(`(^|\n)country ${country}:`))) {
+			log(`Setting country code to ${country}`);
+			system(`iw reg set ${country}`);
+			sleep(1000);
+		}
+	} else if (country) {
+		log(`Invalid country code: ${country}`);
 	}
+
+	/* OpenMANET: as 1.9, set the channel bandwidth of ath9k and ath5k */
+	if (config.chanbw != null)
+		for (let file in [ ...fs.glob(`/sys/kernel/debug/ieee80211/${phy}/ath9k*/chanbw`),
+				   ...fs.glob(`/sys/kernel/debug/ieee80211/${phy}/ath5k/bwmode`) ])
+			fs.writefile(file, `${config.chanbw}\n`);
 
 	set_default(config, 'rxantenna', 0xffffffff);
 	set_default(config, 'txantenna', 0xffffffff);
@@ -146,7 +165,12 @@ function setup_phy(phy, config, data) {
 		log(`Setting antenna for '${phy}' txantenna: ${config.txantenna}, rxantenna: ${config.rxantenna}`);
 		system(`iw phy ${phy} set antenna ${config.txantenna} ${config.rxantenna}`);
 	}
-	system(`iw phy ${phy} set distance ${config.distance}`);
+	/* OpenMANET: as 1.9, the distance may be "auto" (iw dynack) */
+	let distance = "" + (config.distance ?? 0);
+	if (match(distance, /^([0-9]+|auto)$/))
+		system(`iw phy ${phy} set distance ${distance}`);
+	else
+		log(`Invalid distance: ${distance}`);
 	system(`iw phy ${phy} set txpower ${config.txpower}`);
 
 	if (config.frag)

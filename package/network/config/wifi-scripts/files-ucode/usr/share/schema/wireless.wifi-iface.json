@@ -163,8 +163,7 @@
 		},
 		"auth_server_port": {
 			"description": "RADIUS authentication port",
-			"type": "number",
-			"default": 1812
+			"type": "number"
 		},
 		"auth_server_shared_secret": {
 			"description": "Shared authentication RADIUS secret",
@@ -323,8 +322,7 @@
 		"dynamic_vlan": {
 			"description": "Allow RADIUS authentication server to decide which VLAN is used for the stations (0 = disabled, 1 = optional, 2 = required)",
 			"type": "number",
-			"enum": [ 0, 1, 2 ],
-			"default": 0
+			"enum": [ 0, 1, 2 ]
 		},
 		"eap_reauth_period": {
 			"description": "EAP reauthentication period in seconds",
@@ -451,6 +449,10 @@
 		},
 		"hs20_wan_metrics": {
 			"description": "WAN Metrics",
+			"type": "string"
+		},
+		"iapp_interface": {
+			"description": "Network or interface for IEEE 802.11F (IAPP)",
 			"type": "string"
 		},
 		"identity": {
@@ -762,8 +764,8 @@
 			"type": "boolean"
 		},
 		"multicast_to_unicast_all": {
-			"type": "alias",
-			"default": "multicast_to_unicast"
+			"description": "Request that hostapd converts multicast to unicast for all stations",
+			"type": "boolean"
 		},
 		"na_mcast_to_ucast": {
 			"description": "IPv6 Neighbor Advertisement multicast-to-unicast conversion",
@@ -840,6 +842,10 @@
 			"description": "The own IP address of the access point",
 			"type": "string"
 		},
+		"password": {
+			"description": "Password for EAP (PEAP, TTLS, FAST) in client mode",
+			"type": "string"
+		},
 		"password:wpakey": {
 			"type": "string"
 		},
@@ -855,6 +861,10 @@
 			"description": "Whether PMK-R1 push is enabled at R0KH",
 			"type": "boolean",
 			"default": false
+		},
+		"port": {
+			"description": "Legacy name of auth_port for EAP",
+			"type": "number"
 		},
 		"port:port": {
 			"type": "number"
@@ -1040,6 +1050,10 @@
 			"description": "Tracking of SAE password use",
 			"type": "number"
 		},
+		"server": {
+			"description": "Legacy option, not used (as in OpenMANET 1.9)",
+			"type": "string"
+		},
 		"server:host": {
 			"type": "string"
 		},
@@ -1072,6 +1086,10 @@
 		},
 		"start_disabled": {
 			"type": "number"
+		},
+		"stationary_ap": {
+			"description": "Indicates that the AP does not move (written with an FTM responder)",
+			"type": "boolean"
 		},
 		"subject_match": {
 			"description": "Substring to be matched against the subject of the authentication server certificate",

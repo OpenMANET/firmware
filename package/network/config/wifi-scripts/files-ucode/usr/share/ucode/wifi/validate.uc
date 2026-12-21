@@ -47,16 +47,28 @@ function abort(msg) {
 	die();
 }
 
+/*
+ * OpenMANET: a value outside the schema's limits is logged and left out
+ * (the default is used, if there is one), as 1.9 left out values it did
+ * not accept, instead of stopping the setup of the whole radio.
+ */
+const INVALID = {};
+
+function invalid(msg) {
+	log(`${msg}, ignoring it`);
+	return INVALID;
+}
+
 function validate_value(schema, key, value) {
 	switch(schema.type) {
 	case 'number':
 		value = +value;
 		if (schema.minimum && value < schema.minimum)
-			abort(`${key}: ${value} is lower than the minimum value`);
+			return invalid(`${key}: ${value} is lower than the minimum value`);
 		if (schema.maximum && value > schema.maximum)
-			abort(`${key}: ${value} is larger than the maximum value`);
+			return invalid(`${key}: ${value} is larger than the maximum value`);
 		if (schema.enum && !(value in schema.enum))
-			abort(`${key}: ${value} has to be one of ${schema.enum}`);
+			return invalid(`${key}: ${value} has to be one of ${schema.enum}`);
 		break;
 
 	case 'boolean':
@@ -65,15 +77,17 @@ function validate_value(schema, key, value) {
 
 	case 'string':
 		if (schema.enum && !(value in schema.enum))
-			abort(`${key}: ${value} has to be one of ${schema.enum}`);
+			return invalid(`${key}: ${value} has to be one of ${schema.enum}`);
 		break;
 
 	case 'array':
 		if (type(value) != 'array')
 			value = [ value ];
-		if (schema.items?.type)
+		if (schema.items?.type) {
 			for (let k, v in value)
 				value[k] = validate_value(schema.items, key, v);
+			value = filter(value, (v) => v !== INVALID);
+		}
 		break;
 	}
 
@@ -116,6 +130,14 @@ export function validate(schema, dict) {
 	for (let k, v in dict) {
 		if (!schema[k])
 			continue;
-		dict[k] = validate_value(schema[k], k, v);
+		let val = validate_value(schema[k], k, v);
+		if (val === INVALID) {
+			/* OpenMANET: use the default instead, if there is one */
+			let def = schema[k].default;
+			val = null;
+			if (def != null)
+				val = validate_value(schema[k], k, def);
+		}
+		dict[k] = val;
 	}
 };

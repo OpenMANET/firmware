@@ -543,6 +543,10 @@ function generate(config) {
 
 	device_capabilities(config);
 
+	/* OpenMANET: as 1.9, tx_burst 0 means no value (VHT then defaults to 2.0) */
+	if ("" + config.tx_queue_data2_burst == "0")
+		config.tx_queue_data2_burst = null;
+
 	append('driver', 'nl80211');
 
 	set_device_defaults(config);
@@ -635,6 +639,8 @@ export function setup(data) {
 
 		interface.config.network_bridge = interface.bridge;
 		interface.config.network_ifname = interface['bridge-ifname'];
+		/* OpenMANET: the bridge's multicast_to_unicast setting, for ap.uc */
+		interface.config.network_multicast_to_unicast = interface.multicast_to_unicast;
 
 		let owe = interface.config.encryption == 'owe' && interface.config.owe_transition;
 
