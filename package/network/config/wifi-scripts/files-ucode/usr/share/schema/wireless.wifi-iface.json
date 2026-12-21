@@ -1158,6 +1158,15 @@
 			"description": "If bridge parameter is set, the WDS STA interface will be added to the same bridge by default",
 			"type": "boolean"
 		},
+		"wmm": {
+			"type": "alias",
+			"default": "wmm_enabled"
+		},
+		"wmm_enabled": {
+			"description": "Wi-Fi Multimedia (WMM)",
+			"type": "boolean",
+			"default": true
+		},
 		"wnm_sleep_mode": {
 			"description": "WNM-Sleep Mode (extended sleep mode for stations)",
 			"type": "boolean"
