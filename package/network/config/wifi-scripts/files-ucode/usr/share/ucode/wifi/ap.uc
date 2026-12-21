@@ -8,6 +8,21 @@ import { append, append_raw, append_value, append_vars, append_string_vars, comm
 import * as netifd from 'wifi.netifd';
 import * as iface from 'wifi.iface';
 
+/* OpenMANET: one line per list entry, as 1.9's hostapd.sh wrote them */
+function append_list(config, key, skip_empty) {
+	let values = config[key];
+
+	if (values == null)
+		return;
+
+	if (type(values) != 'array')
+		values = [ values ];
+
+	for (let value in values)
+		if (!skip_empty || length(value))
+			append(key, value);
+}
+
 function iface_setup(config) {
 	switch(config.fixup) {
 	case 'owe':
@@ -49,6 +64,10 @@ function iface_setup(config) {
 	append('bssid', config.macaddr);
 	config.ssid2 = config.ssid;
 	append_string_vars(config, [ 'ssid2' ]);
+
+	/* OpenMANET: as 1.9, leave out a qos_map_set that is not a list */
+	if (config.qos_map_set != null && index(config.qos_map_set, ',') < 0)
+		config.qos_map_set = null;
 
 	append_vars(config, [
 		'ctrl_interface', 'ap_isolate', 'max_num_sta', 'ap_max_inactivity', 'airtime_bss_weight',
@@ -375,6 +394,7 @@ function iface_eap_server(config) {
 	append_vars(config, [
 		'eap_server', 'eap_server_erp', 'eap_user_file', 'ca_cert', 'server_cert',
 		'private_key', 'private_key_passwd', 'server_id',
+		'radius_server_clients', 'radius_server_auth_port',
 	]);
 }
 
@@ -507,11 +527,16 @@ function iface_hs20(config) {
 	if (!config.hs20)
 		return;
 
+	/* OpenMANET: as 1.9, Hotspot 2.0 disables DGAF unless set */
+	set_default(config, 'disable_dgaf', true);
+
 	append_vars(config, [
 		'hs20', 'disable_dgaf', 'anqp_domain_id', 'hs20_deauth_req_timeout',
 		'hs20_wan_metrics', 'hs20_operating_class', 'hs20_t_c_filename', 'hs20_t_c_timestamp',
-		'hs20_t_c_server_url', 'hs20_conn_capab'
+		'hs20_t_c_server_url'
 	]);
+	append_list(config, 'hs20_oper_friendly_name');
+	append_list(config, 'hs20_conn_capab', true);
 }
 
 function iface_interworking(config) {
@@ -520,17 +545,35 @@ function iface_interworking(config) {
 	
 	config.interworking = true;
 	
-	if (config.domain_name)
+	/* OpenMANET: as 1.9, domain names are joined with ',' and 3GPP
+	 * networks with ';', and the lists below get one line per entry */
+	if (length(config.domain_name))
 		config.domain_name = join(',', config.domain_name);
+	else
+		config.domain_name = null;
 
-	if (config.anqp_3gpp_cell_net)
-		config.domain_name = join(',', config.anqp_3gpp_cell_net);
+	if (length(config.anqp_3gpp_cell_net))
+		config.anqp_3gpp_cell_net = join(';', config.anqp_3gpp_cell_net);
+	else
+		config.anqp_3gpp_cell_net = null;
 
 	append_vars(config, [
-		'interworking', 'internet', 'asra', 'uesa', 'access_network_type', 'hessid', 'venue_group',
-		'venue_type', 'network_auth_type', 'gas_address3', 'roaming_consortium', 'anqp_elem', 'nai_realm',
-		'venue_name', 'venue_url', 'domain_name', 'anqp_3gpp_cell_net',
+		'interworking', 'internet', 'asra', 'esr', 'uesa', 'access_network_type', 'hessid', 'venue_group',
+		'venue_type', 'network_auth_type', 'gas_address3', 'domain_name', 'anqp_3gpp_cell_net',
 	]);
+	append_list(config, 'roaming_consortium', true);
+	append_list(config, 'anqp_elem', true);
+	append_list(config, 'nai_realm', true);
+	append_list(config, 'venue_name');
+	append_list(config, 'venue_url');
+}
+
+/* OpenMANET: APuP, as 1.9's hostapd.sh wrote it */
+function iface_apup(config) {
+	if (!config.apup)
+		return;
+
+	append_vars(config, [ 'apup', 'apup_peer_ifname_prefix' ]);
 }
 
 let has_dpp2;
@@ -587,6 +630,8 @@ export function generate(interface, data, config, vlans, stas, phy_features) {
 	iface_hs20(config);
 
 	iface_interworking(config);
+
+	iface_apup(config);
 
 	iface.wpa_key_mgmt(config, data.config.band);
 	append_vars(config, [

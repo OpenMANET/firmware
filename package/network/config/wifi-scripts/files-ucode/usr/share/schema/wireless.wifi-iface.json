@@ -98,6 +98,14 @@
 			"description": "Static access point PIN for WPS",
 			"type": "string"
 		},
+		"apup": {
+			"description": "Enable APuP (Access Point Micro Peering)",
+			"type": "boolean"
+		},
+		"apup_peer_ifname_prefix": {
+			"description": "Interface name prefix for APuP peers",
+			"type": "string"
+		},
 		"ap_setup_locked": {
 			"description": "AP can be configured into a locked state where new WPS Registrar are not accepted",
 			"type": "boolean"
@@ -262,8 +270,7 @@
 		},
 		"disable_dgaf": {
 			"description": "Disable Downstream Group-Addressed Forwarding",
-			"type": "boolean",
-			"default": false
+			"type": "boolean"
 		},
 		"disassoc_low_ack": {
 			"description": "Disassociate stations based on excessive transmission failures or other indications of connection loss. This depends on the driver capabilities and may not be available with all drivers.",
@@ -419,6 +426,13 @@
 			"type": "number",
 			"default": 60
 		},
+		"hs20_oper_friendly_name": {
+			"description": "Operator Friendly Name",
+			"type": "array",
+			"items": {
+				"type": "string"
+			}
+		},
 		"hs20_operating_class": {
 			"description": "Operating Class Indication",
 			"type": "string"
@@ -542,7 +556,7 @@
 			"type": "alias",
 			"default": "qos_map_set"
 		},
-		"roaming_consortium": {
+		"iw_roaming_consortium": {
 			"type": "alias",
 			"default": "roaming_consortium"
 		},
@@ -958,6 +972,14 @@
 		},
 		"radius_das_secret": {
 			"description": "Dynamic Authorization Extensions secret",
+			"type": "string"
+		},
+		"radius_server_auth_port": {
+			"description": "UDP port of the integrated RADIUS server",
+			"type": "number"
+		},
+		"radius_server_clients": {
+			"description": "Client file of the integrated RADIUS server",
 			"type": "string"
 		},
 		"radius_request_cui" :{
