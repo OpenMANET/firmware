@@ -399,6 +399,8 @@ const network_config_attr = {
 const default_config_attr = {
 	device: {
 		disabled: TYPE_BOOL,
+		/* OpenMANET: reconf=0 tears the device down before a new config (24.10) */
+		reconf: TYPE_BOOL,
 		type: TYPE_STRING,
 	},
 	iface: {
@@ -513,8 +515,7 @@ const ubus_obj = {
 			hostapd_update_mlo();
 
 			return wdev_call(req, (dev) => {
-				dev.update();
-				dev.check();
+				dev.reconf();
 				return 0;
 			});
 		}

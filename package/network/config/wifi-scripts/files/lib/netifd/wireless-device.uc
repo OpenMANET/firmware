@@ -154,13 +154,32 @@ function wdev_config_init(wdev)
 		wdev.handler_data[wdev.name] = prev[wdev.name];
 }
 
+/*
+ * OpenMANET: apply a changed config as netifd on OpenWrt 24.10 did
+ * (wdev_set_config_state()). A device that is up is set up again in place
+ * only if it is not disabled and allows it (reconf, default on). Otherwise
+ * it is torn down first with its previous config, and wdev_teardown_cb()
+ * sets it up with the new one; a disabled device is not set up.
+ * netifd-morse sets reconf=0 on every Morse radio.
+ */
+function wdev_apply_config(wdev)
+{
+	let config = wdev.data.config;
+
+	if (wdev.state == "up" && (config.disabled || config.reconf === false)) {
+		wdev.teardown();
+		return;
+	}
+
+	wdev_config_init(wdev);
+	wdev.setup();
+}
+
 function wdev_setup_cb(wdev)
 {
 	if (wdev.state != "setup") {
-		if (wdev.state == "up" && wdev.config_change) {
-			wdev_config_init(wdev);
-			wdev.setup();
-		}
+		if (wdev.state == "up" && wdev.config_change)
+			wdev_apply_config(wdev);
 		return;
 	}
 
@@ -319,7 +338,8 @@ function setup()
 		return;
 
 	this.dbg("setup, state=" + this.state);
-	if (!this.autostart || this.retry_setup_failed)
+	/* OpenMANET: as on 24.10, a disabled device is not set up */
+	if (!this.autostart || this.retry_setup_failed || this.data.config.disabled)
 		return;
 
 	wdev_proc_reset(this);
@@ -415,6 +435,8 @@ function start()
 
 	this.dbg("start, state=" + this.state);
 	this.autostart = true;
+	if (this.data.config.disabled)
+		return;
 
 	wdev_reset(this);
 
@@ -467,8 +489,36 @@ function check()
 	if (this.state != "up" && this.state != "down")
 		return;
 
-	wdev_config_init(this);
-	this.setup();
+	wdev_apply_config(this);
+}
+
+/*
+ * OpenMANET: "wifi reconf" as netifd on OpenWrt 24.10 did it
+ * (wireless_device_reconf()): set up a device that is down, and set up a
+ * device that is up again in place, unless it has reconf=0; leave a device
+ * alone while its handler runs or after its setup failed for good.
+ */
+function reconf()
+{
+	this.retry = DEFAULT_RETRY;
+	this.autostart = true;
+
+	if (this.retry_setup_failed || this.data.config.disabled)
+		return;
+
+	switch (this.state) {
+	case "up":
+		if (this.data.config.reconf === false)
+			return;
+		break;
+	case "down":
+		break;
+	default:
+		return;
+	}
+
+	this.update();
+	this.check();
 }
 
 function wdev_mark_up(wdev)
@@ -662,6 +712,7 @@ const wdev_proto = {
 	update,
 	destroy,
 	retry_setup,
+	reconf,
 	start,
 	stop,
 	setup,
