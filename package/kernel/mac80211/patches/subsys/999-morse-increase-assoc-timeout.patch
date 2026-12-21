@@ -12,12 +12,10 @@
 # By giving a longer grace period, the STA now waits sufficiently long for AP responses, improving robustness
 # across OWE and other non-SAE authentication modes.
 
-Index: backports-6.1.110-1/net/mac80211/mlme.c
-===================================================================
---- backports-6.1.110-1.orig/net/mac80211/mlme.c
-+++ backports-6.1.110-1/net/mac80211/mlme.c
-@@ -6211,7 +6211,7 @@ void ieee80211_sta_work(struct ieee80211
- 			    ieee80211_is_reassoc_req(fc))) {
+--- a/net/mac80211/mlme.c
++++ b/net/mac80211/mlme.c
+@@ -8526,7 +8526,7 @@ void ieee80211_sta_work(struct ieee80211
+ 			 */
  			if (status_acked) {
  				ifmgd->assoc_data->timeout =
 -					jiffies + IEEE80211_ASSOC_TIMEOUT_SHORT;

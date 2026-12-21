@@ -17,7 +17,7 @@ Signed-off-by: Johannes Berg <johannes.berg@intel.com>
 
 --- a/net/mac80211/mlme.c
 +++ b/net/mac80211/mlme.c
-@@ -5999,8 +5999,8 @@ static void ieee80211_rx_mgmt_probe_resp
+@@ -6743,8 +6743,8 @@ static void ieee80211_rx_mgmt_probe_resp
  	 * Response frame shall be set to the broadcast address [..]"
  	 * So, on 6GHz band we should also accept broadcast responses.
  	 */

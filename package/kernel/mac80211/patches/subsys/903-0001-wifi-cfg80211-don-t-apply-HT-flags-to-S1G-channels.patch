@@ -17,11 +17,9 @@ Signed-off-by: Lachlan Hodges <lachlan.hodges@morsemicro.com>
  net/wireless/reg.c | 12 +++++++++++-
  1 file changed, 11 insertions(+), 1 deletion(-)
 
-diff --git a/net/wireless/reg.c b/net/wireless/reg.c
-index a8ab0ab22d90..491427362698 100644
 --- a/net/wireless/reg.c
 +++ b/net/wireless/reg.c
-@@ -2332,8 +2332,18 @@ static void reg_process_ht_flags(struct wiphy *wiphy)
+@@ -2343,8 +2343,18 @@ static void reg_process_ht_flags(struct
  	if (!wiphy)
  		return;
  
@@ -41,6 +39,3 @@ index a8ab0ab22d90..491427362698 100644
  }
  
  static bool reg_wdev_chan_valid(struct wiphy *wiphy, struct wireless_dev *wdev)
--- 
-2.43.0
-

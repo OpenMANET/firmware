@@ -16,11 +16,9 @@ Signed-off-by: Johannes Berg <johannes.berg@intel.com>
  net/mac80211/mlme.c |  5 +++--
  2 files changed, 15 insertions(+), 3 deletions(-)
 
-diff --git a/net/mac80211/chan.c b/net/mac80211/chan.c
-index c8aba4183c9a..d0bfb1216401 100644
 --- a/net/mac80211/chan.c
 +++ b/net/mac80211/chan.c
-@@ -654,8 +654,19 @@ static void _ieee80211_change_chanctx(struct ieee80211_local *local,
+@@ -539,8 +539,19 @@ static void _ieee80211_change_chanctx(st
  	};
  	u32 changed = 0;
  
@@ -41,11 +39,9 @@ index c8aba4183c9a..d0bfb1216401 100644
  	case NL80211_CHAN_WIDTH_20_NOHT:
  	case NL80211_CHAN_WIDTH_20:
  	case NL80211_CHAN_WIDTH_40:
-diff --git a/net/mac80211/mlme.c b/net/mac80211/mlme.c
-index c705d3f45aff..e56ad4b9330f 100644
 --- a/net/mac80211/mlme.c
 +++ b/net/mac80211/mlme.c
-@@ -6108,9 +6108,10 @@ static int ieee80211_prep_channel(struct ieee80211_sub_if_data *sdata,
+@@ -6124,9 +6124,10 @@ static int ieee80211_prep_channel(struct
  	ret = ieee80211_link_use_channel(link, &chanreq,
  					 IEEE80211_CHANCTX_SHARED);
  
@@ -58,6 +54,3 @@ index c705d3f45aff..e56ad4b9330f 100644
  		return ret;
  
  	while (ret && chanreq.oper.width != NL80211_CHAN_WIDTH_20_NOHT) {
--- 
-2.50.1
-

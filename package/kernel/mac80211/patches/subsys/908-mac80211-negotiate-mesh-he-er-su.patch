@@ -5,7 +5,7 @@ record whether a mesh peer advertises reception.
 
 --- a/include/net/cfg80211.h
 +++ b/include/net/cfg80211.h
-@@ -5131,6 +5131,7 @@
+@@ -5415,6 +5415,7 @@ enum wiphy_flags {
  	WIPHY_FLAG_SUPPORTS_5_10_MHZ		= BIT(22),
  	WIPHY_FLAG_HAS_CHANNEL_SWITCH		= BIT(23),
  	WIPHY_FLAG_NOTIFY_REGDOM_BY_DRIVER	= BIT(24),
@@ -15,7 +15,7 @@ record whether a mesh peer advertises reception.
  
 --- a/include/net/mac80211.h
 +++ b/include/net/mac80211.h
-@@ -2416,6 +2416,7 @@
+@@ -2464,6 +2464,7 @@ struct ieee80211_sta_aggregates {
   * @supp_rates: Bitmap of supported rates
   * @ht_cap: HT capabilities of this STA; restricted to our own capabilities
   * @vht_cap: VHT capabilities of this STA; restricted to our own capabilities
@@ -23,7 +23,7 @@ record whether a mesh peer advertises reception.
   * @he_cap: HE capabilities of this STA
   * @he_6ghz_capa: on 6 GHz, holds the HE 6 GHz band capabilities
   * @eht_cap: EHT capabilities of this STA
-@@ -2434,6 +2435,7 @@
+@@ -2482,6 +2483,7 @@ struct ieee80211_link_sta {
  
  	u8 addr[ETH_ALEN];
  	u8 link_id;
@@ -33,7 +33,7 @@ record whether a mesh peer advertises reception.
  	u32 supp_rates[NUM_NL80211_BANDS];
 --- a/net/mac80211/mesh.c
 +++ b/net/mac80211/mesh.c
-@@ -609,6 +609,14 @@
+@@ -613,6 +613,14 @@ int mesh_add_he_oper_ie(struct ieee80211
  
  	pos = skb_put(skb, len);
  	ieee80211_ie_build_he_oper(pos, &sdata->vif.bss_conf.chanreq.oper);
@@ -50,7 +50,7 @@ record whether a mesh peer advertises reception.
  }
 --- a/net/mac80211/mesh_plink.c
 +++ b/net/mac80211/mesh_plink.c
-@@ -445,6 +445,12 @@
+@@ -440,6 +440,12 @@ static void mesh_sta_info_init(struct ie
  	spin_lock_bh(&sta->mesh->plink_lock);
  	sta->deflink.rx_stats.last_rx = jiffies;
  

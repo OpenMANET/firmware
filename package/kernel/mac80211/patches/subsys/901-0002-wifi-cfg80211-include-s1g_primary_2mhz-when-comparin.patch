@@ -13,11 +13,9 @@ Signed-off-by: Johannes Berg <johannes.berg@intel.com>
  include/net/cfg80211.h | 3 ++-
  1 file changed, 2 insertions(+), 1 deletion(-)
 
-diff --git a/include/net/cfg80211.h b/include/net/cfg80211.h
-index 3d3ed1932262..899f267b7cf9 100644
 --- a/include/net/cfg80211.h
 +++ b/include/net/cfg80211.h
-@@ -974,7 +974,8 @@ cfg80211_chandef_identical(const struct cfg80211_chan_def *chandef1,
+@@ -1014,7 +1014,8 @@ cfg80211_chandef_identical(const struct
  		chandef1->center_freq1 == chandef2->center_freq1 &&
  		chandef1->freq1_offset == chandef2->freq1_offset &&
  		chandef1->center_freq2 == chandef2->center_freq2 &&
@@ -27,6 +25,3 @@ index 3d3ed1932262..899f267b7cf9 100644
  }
  
  /**
--- 
-2.50.1
-

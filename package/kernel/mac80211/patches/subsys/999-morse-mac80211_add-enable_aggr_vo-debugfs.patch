@@ -12,7 +12,7 @@
 
 --- a/net/mac80211/debugfs_sta.c
 +++ b/net/mac80211/debugfs_sta.c
-@@ -1231,6 +1231,43 @@ out:
+@@ -1224,6 +1224,43 @@ out:
  }
  LINK_STA_OPS(eht_capa);
  
@@ -56,7 +56,7 @@
  #define DEBUGFS_ADD(name) \
  	debugfs_create_file(#name, 0400, \
  		sta->debugfs_dir, sta, &sta_ ##name## _ops)
-@@ -1260,6 +1297,7 @@ void ieee80211_sta_debugfs_add(struct st
+@@ -1259,6 +1296,7 @@ void ieee80211_sta_debugfs_add(struct st
  	DEBUGFS_ADD(num_ps_buf_frames);
  	DEBUGFS_ADD(last_seq_ctrl);
  	DEBUGFS_ADD(agg_status);
@@ -64,13 +64,11 @@
  	/* FIXME: Kept here as the statistics are only done on the deflink */
  	DEBUGFS_ADD_COUNTER(tx_filtered, deflink.status_stats.filtered);
  
- 	if (wiphy_ext_feature_isset(local->hw.wiphy,
- 				    NL80211_EXT_FEATURE_AQL))
 --- a/net/mac80211/sta_info.h
 +++ b/net/mac80211/sta_info.h
-@@ -728,6 +728,8 @@ struct sta_info {
- 	struct link_sta_info deflink;
+@@ -778,6 +778,8 @@ struct sta_info {
  	struct link_sta_info __rcu *link[IEEE80211_MLD_MAX_NUM_LINKS];
+ 	struct ieee80211_sta_removed_link_stats rem_link_stats;
  
 +	bool enable_aggr_vo;
 +
@@ -79,8 +77,8 @@
  };
 --- a/net/mac80211/tx.c
 +++ b/net/mac80211/tx.c
-@@ -1185,7 +1185,7 @@ void ieee80211_aggr_check(struct ieee802
- 	if (!sta || 
+@@ -1232,7 +1232,7 @@ void ieee80211_aggr_check(struct ieee802
+ 	if (!sta ||
  	    (!sta->sta.valid_links && !sta->sta.deflink.ht_cap.ht_supported &&
  	     !sta->sta.deflink.s1g_cap.s1g) ||
 -	    !sta->sta.wme || skb_get_queue_mapping(skb) == IEEE80211_AC_VO ||

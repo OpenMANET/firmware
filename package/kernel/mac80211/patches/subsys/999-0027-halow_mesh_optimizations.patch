@@ -1,6 +1,6 @@
 --- a/net/mac80211/mesh.h
 +++ b/net/mac80211/mesh.h
-@@ -229,7 +229,13 @@
+@@ -229,7 +229,13 @@ struct mesh_rmc {
  #define MESH_MAX_MPATHS		1024
  
  /* Number of frames buffered per destination for unresolved destinations */
@@ -17,7 +17,7 @@
  /* Various */
 --- a/net/mac80211/mesh_hwmp.c
 +++ b/net/mac80211/mesh_hwmp.c
-@@ -132,13 +132,13 @@
+@@ -132,13 +132,13 @@ static int mesh_path_sel_frame_tx(enum m
  
  	switch (action) {
  	case MPATH_PREQ:
@@ -33,7 +33,7 @@
  		ie_len = 31;
  		pos = skb_put(skb, 2 + ie_len);
  		*pos++ = WLAN_EID_PREP;
-@@ -384,6 +384,32 @@
+@@ -384,6 +384,32 @@ static bool is_metric_better(u32 x, u32
  	return (x < y) && (x < (y - x / 10));
  }
  
@@ -66,7 +66,7 @@
  /**
   * hwmp_route_info_get - Update routing info to originator and transmitter
   *
-@@ -408,6 +434,7 @@
+@@ -408,6 +434,7 @@ static u32 hwmp_route_info_get(struct ie
  	struct ieee80211_local *local = sdata->local;
  	struct mesh_path *mpath;
  	struct sta_info *sta;
@@ -74,7 +74,7 @@
  	bool fresh_info;
  	const u8 *orig_addr, *ta;
  	u32 orig_sn, orig_metric;
-@@ -416,6 +443,7 @@
+@@ -416,6 +443,7 @@ static u32 hwmp_route_info_get(struct ie
  	bool flush_mpath = false;
  	bool process = true;
  	u8 hopcount;
@@ -82,7 +82,7 @@
  
  	rcu_read_lock();
  	sta = sta_info_get(sdata, mgmt->sa);
-@@ -467,22 +495,26 @@
+@@ -467,22 +495,26 @@ static u32 hwmp_route_info_get(struct ie
  		mpath = mesh_path_lookup(sdata, orig_addr);
  		if (mpath) {
  			spin_lock_bh(&mpath->state_lock);
@@ -117,7 +117,7 @@
  				have_sn = mpath->flags & MESH_PATH_SN_VALID;
  				newer_sn = have_sn && SN_GT(orig_sn, mpath->sn);
  				bounced = have_sn &&
-@@ -496,7 +528,13 @@
+@@ -496,7 +528,13 @@ static u32 hwmp_route_info_get(struct ie
  					/* if SN is way different than what
  					 * we had then assume the other side
  					 * rebooted or restarted */;
@@ -131,7 +131,7 @@
  					process = false;
  					fresh_info = false;
  				}
-@@ -508,6 +546,9 @@
+@@ -508,6 +546,9 @@ static u32 hwmp_route_info_get(struct ie
  				return 0;
  			}
  			spin_lock_bh(&mpath->state_lock);
@@ -141,7 +141,7 @@
  		}
  
  		if (fresh_info) {
-@@ -519,6 +560,14 @@
+@@ -519,6 +560,14 @@ static u32 hwmp_route_info_get(struct ie
  			mpath->flags |= MESH_PATH_SN_VALID;
  			mpath->metric = new_metric;
  			mpath->sn = orig_sn;
@@ -156,7 +156,7 @@
  			mpath->exp_time = time_after(mpath->exp_time, exp_time)
  					  ?  mpath->exp_time : exp_time;
  			mpath->hop_count = hopcount;
-@@ -529,6 +578,11 @@
+@@ -529,6 +578,11 @@ static u32 hwmp_route_info_get(struct ie
  			ewma_mesh_fail_avg_init(&sta->mesh->fail_avg);
  			/* init it at a low value - 0 start is tricky */
  			ewma_mesh_fail_avg_add(&sta->mesh->fail_avg, 1);
@@ -168,7 +168,7 @@
  			mesh_path_tx_pending(mpath);
  			/* draft says preq_id should be saved to, but there does
  			 * not seem to be any use for it, skipping by now
-@@ -538,8 +592,11 @@
+@@ -538,8 +592,11 @@ static u32 hwmp_route_info_get(struct ie
  	}
  
  	/* Update and check transmitter routing info */
@@ -181,7 +181,7 @@
  		fresh_info = false;
  	else {
  		fresh_info = true;
-@@ -554,11 +611,14 @@
+@@ -554,11 +611,14 @@ static u32 hwmp_route_info_get(struct ie
  				       last_hop_metric > mpath->metric))))
  				fresh_info = false;
  		} else {
@@ -196,7 +196,7 @@
  			spin_lock_bh(&mpath->state_lock);
  		}
  
-@@ -569,6 +629,14 @@
+@@ -569,6 +629,14 @@ static u32 hwmp_route_info_get(struct ie
  			}
  			mesh_path_assign_nexthop(mpath, sta);
  			mpath->metric = last_hop_metric;
@@ -211,7 +211,7 @@
  			mpath->exp_time = time_after(mpath->exp_time, exp_time)
  					  ?  mpath->exp_time : exp_time;
  			mpath->hop_count = 1;
-@@ -579,6 +647,11 @@
+@@ -579,6 +647,11 @@ static u32 hwmp_route_info_get(struct ie
  			ewma_mesh_fail_avg_init(&sta->mesh->fail_avg);
  			/* init it at a low value - 0 start is tricky */
  			ewma_mesh_fail_avg_add(&sta->mesh->fail_avg, 1);
@@ -223,7 +223,7 @@
  			mesh_path_tx_pending(mpath);
  		} else
  			spin_unlock_bh(&mpath->state_lock);
-@@ -616,7 +689,7 @@
+@@ -616,7 +689,7 @@ static void hwmp_preq_frame_process(stru
  	mhwmp_dbg(sdata, "received PREQ from %pM\n", orig_addr);
  
  	if (ether_addr_equal(target_addr, sdata->vif.addr)) {
@@ -232,7 +232,7 @@
  		forward = false;
  		reply = true;
  		target_metric = 0;
-@@ -823,6 +896,10 @@
+@@ -823,6 +896,10 @@ static void hwmp_perr_frame_process(stru
  		    !(mpath->flags & MESH_PATH_FIXED) &&
  		    (!(mpath->flags & MESH_PATH_SN_VALID) ||
  		    SN_GT(target_sn, mpath->sn)  || target_sn == 0)) {
@@ -243,7 +243,7 @@
  			mpath->flags &= ~MESH_PATH_ACTIVE;
  			if (target_sn != 0)
  				mpath->sn = target_sn;
-@@ -1108,6 +1185,7 @@
+@@ -1108,6 +1185,7 @@ void mesh_path_start_discovery(struct ie
  			mpath->flags |= MESH_PATH_RESOLVING;
  			mpath->discovery_retries = 0;
  			mpath->discovery_timeout = disc_timeout_jiff(sdata);
@@ -251,7 +251,7 @@
  		}
  	} else if (!(mpath->flags & MESH_PATH_RESOLVING) ||
  			mpath->flags & MESH_PATH_RESOLVED) {
-@@ -1188,6 +1266,7 @@
+@@ -1188,6 +1266,7 @@ int mesh_nexthop_resolve(struct ieee8021
  	/* no nexthop found, start resolving */
  	mpath = mesh_path_lookup(sdata, target_addr);
  	if (!mpath) {
@@ -259,7 +259,7 @@
  		mpath = mesh_path_add(sdata, target_addr);
  		if (IS_ERR(mpath)) {
  			mesh_path_discard_frame(sdata, skb);
-@@ -1195,13 +1274,16 @@
+@@ -1195,13 +1274,16 @@ int mesh_nexthop_resolve(struct ieee8021
  		}
  	}
  
@@ -281,7 +281,7 @@
  	info->control.flags |= IEEE80211_TX_INTCFL_NEED_TXPROCESSING;
  	ieee80211_set_qos_hdr(sdata, skb);
  	skb_queue_tail(&mpath->frame_queue, skb);
-@@ -1245,18 +1327,37 @@
+@@ -1245,18 +1327,37 @@ static int mesh_nexthop_lookup_nolearn(s
  	return 0;
  }
  
@@ -325,7 +325,7 @@
  }
  
  /**
-@@ -1316,12 +1417,28 @@
+@@ -1316,12 +1417,28 @@ void mesh_path_timer(struct timer_list *
  		mpath->flags &= ~(MESH_PATH_RESOLVING | MESH_PATH_RESOLVED);
  		spin_unlock_bh(&mpath->state_lock);
  	} else if (mpath->discovery_retries < max_preq_retries(sdata)) {
@@ -362,7 +362,7 @@
  				  MESH_PATH_REQ_QUEUED);
 --- a/net/mac80211/mesh_pathtbl.c
 +++ b/net/mac80211/mesh_pathtbl.c
-@@ -779,6 +779,12 @@
+@@ -796,6 +796,12 @@ void mesh_plink_broken(struct sta_info *
  		if (rcu_access_pointer(mpath->next_hop) == sta &&
  		    mpath->flags & MESH_PATH_ACTIVE &&
  		    !(mpath->flags & MESH_PATH_FIXED)) {
@@ -377,7 +377,7 @@
  			++mpath->sn;
 --- a/net/mac80211/rx.c
 +++ b/net/mac80211/rx.c
-@@ -2992,21 +2992,13 @@
+@@ -3014,21 +3014,13 @@ ieee80211_rx_mesh_data(struct ieee80211_
  		memcpy(fwd_hdr->addr2, sdata->vif.addr, ETH_ALEN);
  		/* update power mode indication when forwarding */
  		ieee80211_mps_set_frame_flags(sdata, NULL, fwd_hdr);

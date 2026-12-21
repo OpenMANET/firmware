@@ -13,11 +13,9 @@ Signed-off-by: Johannes Berg <johannes.berg@intel.com>
  net/wireless/nl80211.c | 3 +++
  1 file changed, 3 insertions(+)
 
-diff --git a/net/wireless/nl80211.c b/net/wireless/nl80211.c
-index 29c92bc8291b..c961cd42a832 100644
 --- a/net/wireless/nl80211.c
 +++ b/net/wireless/nl80211.c
-@@ -4178,6 +4178,9 @@ int nl80211_send_chandef(struct sk_buff *msg, const struct cfg80211_chan_def *ch
+@@ -4274,6 +4274,9 @@ int nl80211_send_chandef(struct sk_buff
  	if (chandef->punctured &&
  	    nla_put_u32(msg, NL80211_ATTR_PUNCT_BITMAP, chandef->punctured))
  		return -ENOBUFS;
@@ -27,6 +25,3 @@ index 29c92bc8291b..c961cd42a832 100644
  
  	return 0;
  }
--- 
-2.50.1
-

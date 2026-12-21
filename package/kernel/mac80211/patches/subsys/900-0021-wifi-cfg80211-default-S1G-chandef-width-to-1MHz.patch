@@ -18,7 +18,7 @@ Signed-off-by: Johannes Berg <johannes.berg@intel.com>
 
 --- a/net/wireless/nl80211.c
 +++ b/net/wireless/nl80211.c
-@@ -3391,6 +3391,9 @@ static int _nl80211_parse_chandef(struct
+@@ -3630,6 +3630,9 @@ static int _nl80211_parse_chandef(struct
  		return -EINVAL;
  	}
  
