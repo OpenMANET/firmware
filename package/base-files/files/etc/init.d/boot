@@ -43,12 +43,22 @@ boot() {
 	grep -q pstore /proc/filesystems && /bin/mount -o nosuid,nodev,noexec,noatime -t pstore pstore /sys/fs/pstore
 	[ "$FAILSAFE" = "true" ] && touch /tmp/.failsafe
 
-	# update wifi config before additional ieee80211 hotplug events
-	# get executed because of '/sbin/kmodloader' kmod loading.
-	[ -f /etc/board.json ] && /sbin/wifi config
-
+	# OpenMANET: generate the board config after kmodloader, as on OpenWrt
+	# 24.10, so board.d sees the network devices whose drivers kmodloader
+	# loads (99-default_network makes a USB network adapter, eth1, the WAN).
+	touch /tmp/.config_pending
 	/sbin/kmodloader
 
+	[ ! -f /etc/config/wireless ] && {
+		# compat for bcm47xx and mvebu
+		sleep 1
+	}
+
+	mkdir -p /tmp/.uci
+	[ -f /etc/uci-defaults/30_uboot-envtools ] && (. /etc/uci-defaults/30_uboot-envtools)
+	/bin/config_generate
+	rm -f /tmp/.config_pending
+	/sbin/wifi config
 	uci_apply_defaults
 	sync
 
