@@ -35,7 +35,13 @@ function __type_parsers()
 		return val;
 	};
 	ret[TYPE_INT] = function(val) {
-		return +val;
+		/*
+		 * OpenMANET: a value that is not an integer (such as "auto") is
+		 * rejected, as uci_attr_to_blob() did on OpenWrt 24.10, instead of
+		 * reaching the handler as NaN.
+		 */
+		val = +val;
+		return type(val) == "int" ? val : null;
 	};
 	ret[TYPE_BOOL] = parse_bool;
 
@@ -97,6 +103,9 @@ export function parse_attribute_list(data, spec)
 		let parser = type_parser[type_id];
 		if (parser)
 			val = parser(val);
+		/* OpenMANET: leave out a rejected value, as OpenWrt 24.10 did */
+		if (val == null)
+			continue;
 		ret[name] = val;
 	}
 
