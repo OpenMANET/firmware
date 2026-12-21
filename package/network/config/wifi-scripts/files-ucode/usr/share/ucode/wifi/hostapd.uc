@@ -94,11 +94,11 @@ function device_cell_density_append(config) {
 		if (config.cell_density == 1) {
 			config.supported_rates ??= [ 5500, 11000 ];
 			config.basic_rates ??= [ 5500, 11000 ];
-		} else if (config.cell_density > 2) {
+		} else if (config.cell_density >= 2) {
 			config.supported_rates ??= [ 11000 ];
 			config.basic_rates ??= [ 11000 ];
 		}
-		;;
+		break;
 	case 'g':
 		if (config.cell_density in [ 0, 1 ]) {
 			if (!config.legacy_rates) {
@@ -108,7 +108,7 @@ function device_cell_density_append(config) {
 				config.supported_rates ??= [ 5500, 6000, 9000, 11000, 12000, 18000, 24000, 36000, 48000, 54000 ];
 				config.basic_rates ??= [ 5500, 11000 ];
 			}
-		} else if (config.cell_density == 2 || (config.cell_density > 3 && config.legacy_rates)) {
+		} else if (config.cell_density == 2 || (config.cell_density >= 3 && config.legacy_rates)) {
 			if (!config.legacy_rates) {
 				config.supported_rates ??= [ 12000, 18000, 24000, 36000, 48000, 54000 ];
 				config.basic_rates ??= [ 12000, 24000 ];
@@ -120,7 +120,7 @@ function device_cell_density_append(config) {
 			 config.supported_rates ??= [ 24000, 36000, 48000, 54000 ];
 			 config.basic_rates ??= [ 24000 ];
 		}
-		;;
+		break;
 	case 'a':
 		switch (config.cell_density) {
 		case 1:
@@ -286,14 +286,15 @@ function device_htmode_append(config) {
 					break;
 				}
 			config.op_class = 137;
-			config.eht_oper_chwidth = 7;
+			/* OpenMANET: as 1.9, hostapd's CONF_OPER_CHWIDTH_320MHZ is 9 */
+			config.eht_oper_chwidth = 9;
 
 			/*
 			 * Set HE operation values for 160MHz backward compatibility
 			 * with WiFi 6E clients. Pick the 160MHz half that contains
 			 * the primary channel.
 			 */
-			config.he_oper_chwidth = 3;
+			config.he_oper_chwidth = 2;
 			if (config.channel < config.eht_oper_centr_freq_seg0_idx)
 				config.he_oper_centr_freq_seg0_idx = config.eht_oper_centr_freq_seg0_idx - 16;
 			else
@@ -378,10 +379,11 @@ function device_htmode_append(config) {
 			}
 
 		/* whether or not the STA supports link adaptation using VHT variant */
+		/* OpenMANET: as 1.9, the highest mode both the phy and the option allow */
 		let vht_link_adapt = vht_capab & 0xC000000;
-		if (vht_link_adapt >= 0xC000000 && config.vht_link_adapt > 3)
+		if (vht_link_adapt >= 0xC000000 && config.vht_link_adapt >= 3)
 			config.vht_capab += '[VHT-LINK-ADAPT-3]';
-		if (vht_link_adapt >= 0x8000000 && config.vht_link_adapt > 2)
+		else if (vht_link_adapt >= 0x8000000 && config.vht_link_adapt >= 2)
 			config.vht_capab += '[VHT-LINK-ADAPT-2]';
 
 		append_vars(config, [
@@ -414,14 +416,6 @@ function device_htmode_append(config) {
 			append_vars(config, [ 'he_6ghz_reg_pwr_type', ]);
 		}
 
-		if (config.he_bss_color_enabled) {
-			if (config.he_spr_non_srg_obss_pd_max_offset)
-				config.he_spr_sr_control |= 1 << 2;
-			if (!config.he_spr_psr_enabled)
-				config.he_spr_sr_control |= 1;
-			append_vars(config, [ 'he_bss_color', 'he_spr_non_srg_obss_pd_max_offset', 'he_spr_sr_control' ]);
-		}
-
 		if (!(he_phy_cap[3] & 0x80))
 			config.he_su_beamformer = false;
 		if (!(he_phy_cap[4] & 0x1))
@@ -430,8 +424,26 @@ function device_htmode_append(config) {
 			config.he_mu_beamformer = false;
 		if (!(he_phy_cap[7] & 0x1))
 			config.he_spr_psr_enabled = false;
-		if (!(he_mac_cap[0] & 0x1))
+		/*
+		 * OpenMANET: TWT requester/responder support (HE MAC capabilities
+		 * byte 0, 0x6), the bits 1.9 meant to test; stock 25.12 tested
+		 * +HTC-HE (0x1).
+		 */
+		if (!(he_mac_cap[0] & 0x6))
 			config.he_twt_required= false;
+
+		/*
+		 * OpenMANET: as 1.9, after the capability checks. hostapd has no
+		 * he_bss_color_disabled or he_spr_psr_enabled item (1.9 wrote them,
+		 * and hostapd then refused the whole file), so neither is written.
+		 */
+		if (config.he_bss_color_enabled) {
+			if (config.he_spr_non_srg_obss_pd_max_offset)
+				config.he_spr_sr_control |= 1 << 2;
+			if (!config.he_spr_psr_enabled)
+				config.he_spr_sr_control |= 1;
+			append_vars(config, [ 'he_bss_color', 'he_spr_non_srg_obss_pd_max_offset', 'he_spr_sr_control' ]);
+		}
 
 		append_vars(config, [
 			'ieee80211ax', 'he_oper_chwidth', 'he_oper_centr_freq_seg0_idx',
@@ -507,7 +519,8 @@ function device_s1g_append(config) {
 }
 
 function device_extended_features(data, flag) {
-	return !!(data[flag / 8] | (1 << (flag % 8)));
+	/* OpenMANET: test the feature bit; stock 25.12's "|" made every feature supported */
+	return !!(data?.[flag >> 3] & (1 << (flag & 7)));
 }
 
 function device_capabilities(config) {
@@ -551,6 +564,13 @@ function generate(config) {
 
 	set_device_defaults(config);
 
+	/* OpenMANET: as 1.9, require_mode turns legacy rates off before the rates are chosen */
+	let require_mode;
+	if (config.hw_mode in [ 'a', 'g' ] && config.require_mode in [ 'n', 'ac', 'ax' ]) {
+		config.legacy_rates = false;
+		require_mode = { n: 'require_ht', ac: 'require_vht', ax: 'require_he' }[config.require_mode];
+	}
+
 	device_log_append(config);
 
 	device_country_code(config);
@@ -585,12 +605,8 @@ function generate(config) {
 
 	/* hwmode, channel, op_class, ... */
 	append_vars(config, [ 'hw_mode', 'channel', 'rts_threshold', 'chanlist' ]);
-	if (config.hw_mode in [ 'a', 'g' ] && config.require_mode in [ 'n', 'ac', 'ax' ]) {
-		let require_mode = { n: 'require_ht', ac: 'require_vht', ax: 'require_he' };
-
-		config.legacy_rates = false;
-		append(require_mode[config.require_mode], 1);
-	}
+	if (require_mode)
+		append(require_mode, 1);
 	device_htmode_append(config);
 
 	device_s1g_append(config);

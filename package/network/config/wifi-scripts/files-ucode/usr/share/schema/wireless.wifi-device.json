@@ -622,9 +622,9 @@
 			"default": true
 		},
 		"rx_stbc": {
-			"description": "Supports reception of PPDUs using STBC",
+			"description": "Supports reception of PPDUs using STBC (default 4 as OpenMANET 1.9: HT allows at most 3)",
 			"type": "number",
-			"default": 3,
+			"default": 4,
 			"minimum": 0,
 			"maximum": 4
 		},
@@ -740,6 +740,7 @@
 		"vht_link_adapt": {
 			"description": "TA supports link adaptation using VHT variant HT Control field",
 			"type": "number",
+			"default": 3,
 			"minimum": 0,
 			"maximum": 3
 		},

@@ -179,11 +179,12 @@ function setup_phy(phy, config, data) {
 		system(`iw phy ${phy} set rts ${config.rts}`);
 }
 
+/*
+ * OpenMANET: as 1.9's mac80211_prepare_iw_htmode(). Stock 25.12 tested
+ * substr(htmode, 3), which is never "40+" or "40-", so HT40+ and HT40-
+ * gave no mode (NOHT), and VHT160/HE160/EHT160 gave no mode or 80 MHz.
+ */
 function iw_htmode(config) {
-	let suffix = substr(config.htmode, 3);
-	if (suffix == "40+" || suffix == "40-")
-		return "HT" + suffix;
-
 	switch (config.htmode ?? "NONE") {
 	case "HT20":
 	case "VHT20":
@@ -191,11 +192,17 @@ function iw_htmode(config) {
 	case "EHT20":
 		return "HT20";
 	case "HT40":
+	case "HT40+":
+	case "HT40-":
 	case "VHT40":
 	case "HE40":
 	case "EHT40":
+		if (!+config.channel)
+			return "HT40+";
 		switch (config.band) {
 		case "2g":
+			if (config.htmode in [ "HT40+", "HT40-" ])
+				return config.htmode;
 			return (+config.channel < 7) ? "HT40+" : "HT40-";
 		case "6g":
 			let ch = +config.channel;
@@ -207,8 +214,11 @@ function iw_htmode(config) {
 	case "VHT80":
 	case "HE80":
 	case "EHT80":
+		return "80MHz";
+	case "VHT160":
 	case "HE160":
 	case "EHT160":
+		return "160MHz";
 	case "EHT320":
 		return "80MHZ";
 	case "NONE":
@@ -345,7 +355,8 @@ function setup() {
 		config_add(config, "freq", data.config.frequency);
 		config_add(config, "htmode", iw_htmode(data.config));
 		if (mode != "monitor") {
-			let basic_rate_list = v.config.basic_rate ?? data.config.basic_rate;
+			/* OpenMANET: validate() renamed the radio's basic_rate to basic_rates (1.9 used it) */
+			let basic_rate_list = v.config.basic_rate ?? data.config.basic_rates;
 			config_add(config, "basic-rates", supplicant.ratelist(basic_rate_list));
 			config_add(config, "mcast-rate", supplicant.ratestr(v.config.mcast_rate));
 			config_add(config, "beacon-interval", data.config.beacon_int);
