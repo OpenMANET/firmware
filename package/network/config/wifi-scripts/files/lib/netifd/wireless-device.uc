@@ -105,29 +105,23 @@ function handle_wds_sta_links(data, netdevs)
 
 /*
  * OpenMANET: name the bridge as netifd on OpenWrt 24.10 did
- * (vif_config_add_bridge()). With several networks the last one counts,
- * and there is no bridge if one of them has a device that takes no
- * members; stock 25.12 stops at the first network that exists. With one
- * network the result is stock 25.12's.
+ * (vif_config_add_bridge()). OpenMANET's netifd has that function as
+ * interface_list_get_bridge(): with several networks the last one counts,
+ * only its bridge is prepared, and there is no bridge if one of them has
+ * no device or a device that takes no members. With one network the
+ * result is stock 25.12's. A netifd without that call gets stock 25.12's
+ * loop, which stops at the first network that exists.
  */
 function wdev_add_bridge(networks, obj)
 {
-	let res;
-
-	for (let net in networks) {
-		let cur = netifd.interface_get_bridge(net);
-		if (!cur)
-			continue;
-		if (!cur.bridge)
-			return;
-		res = cur;
+	if (netifd.interface_list_get_bridge) {
+		netifd.interface_list_get_bridge(networks, obj);
+		return;
 	}
 
-	if (!res)
-		return;
-
-	for (let k, v in res)
-		obj[k] = v;
+	for (let net in networks)
+		if (netifd.interface_get_bridge(net, obj))
+			break;
 }
 
 function wdev_config_init(wdev)

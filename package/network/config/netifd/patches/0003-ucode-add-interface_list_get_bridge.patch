@@ -1,0 +1,87 @@
+Subject: [PATCH] ucode: add interface_list_get_bridge()
+
+netifd on OpenWrt 24.10 chose the bridge of a wireless interface in
+vif_config_add_bridge(): it went through all networks of the interface,
+gave no bridge when one of them had no device or a device that takes no
+members, and otherwise used the device of the last network. Only that one
+device was prepared, which is what marks an empty bridge as present.
+
+On 25.12 the choice is made in wifi-scripts with interface_get_bridge(),
+which looks at one network and prepares its device on every call. Add the
+24.10 function as a second call that takes the whole list, so that
+OpenMANET's wifi-scripts can make the same choice as OpenMANET 1.9 did.
+interface_get_bridge() is unchanged.
+---
+ ucode.c | 54 ++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 54 insertions(+)
+
+--- a/ucode.c
++++ b/ucode.c
+@@ -152,6 +152,59 @@ uc_netifd_interface_get_bridge(uc_vm_t *
+ 	return obj;
+ }
+ 
++/*
++ * OpenMANET: bridge settings for a wireless interface from its whole list of
++ * networks, chosen as netifd on OpenWrt 24.10 chose them
++ * (vif_config_add_bridge): the device of the last network that exists, and
++ * none when a listed network has no device or a device that takes no
++ * members. Only that one device is prepared.
++ */
++static uc_value_t *
++uc_netifd_interface_list_get_bridge(uc_vm_t *vm, size_t nargs)
++{
++	uc_value_t *list = uc_fn_arg(0);
++	uc_value_t *obj = uc_fn_arg(1);
++	struct device *dev = NULL, *orig_dev;
++	struct interface *iface;
++	uc_value_t *cur;
++	size_t i;
++
++	if (ucv_type(list) != UC_ARRAY || ucv_type(obj) != UC_OBJECT)
++		return NULL;
++
++	for (i = 0; i < ucv_array_length(list); i++) {
++		cur = ucv_array_get(list, i);
++		if (ucv_type(cur) != UC_STRING)
++			continue;
++
++		iface = vlist_find(&interfaces, ucv_string_get(cur), iface, node);
++		if (!iface)
++			continue;
++
++		dev = iface->main_dev.dev;
++		if (!dev || !dev->hotplug_ops)
++			return ucv_boolean_new(false);
++	}
++
++	if (!dev)
++		return ucv_boolean_new(false);
++
++	orig_dev = dev;
++	if (dev->hotplug_ops->prepare)
++		dev->hotplug_ops->prepare(dev, &dev);
++
++	if (!dev || !dev->type->bridge_capability)
++		return ucv_boolean_new(false);
++
++	ucv_object_add(obj, "bridge", ucv_string_new(dev->ifname));
++	ucv_object_add(obj, "bridge-ifname", ucv_string_new(orig_dev->ifname));
++	if (dev->settings.flags & DEV_OPT_MULTICAST_TO_UNICAST)
++		ucv_object_add(obj, "multicast_to_unicast",
++			       ucv_boolean_new(dev->settings.multicast_to_unicast));
++
++	return ucv_boolean_new(true);
++}
++
+ static uc_value_t *
+ uc_netifd_interface_handle_link(uc_vm_t *vm, size_t nargs)
+ {
+@@ -514,6 +567,7 @@ static const uc_function_list_t netifd_f
+ 	{ "interface_get_enabled",	uc_netifd_interface_get_enabled },
+ 	{ "interface_handle_link",	uc_netifd_interface_handle_link },
+ 	{ "interface_get_bridge",	uc_netifd_interface_get_bridge },
++	{ "interface_list_get_bridge",	uc_netifd_interface_list_get_bridge },
+ };
+ 
+ 
