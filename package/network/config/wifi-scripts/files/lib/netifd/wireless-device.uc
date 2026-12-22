@@ -479,6 +479,19 @@ function wdev_update_disabled_vifs(wdev)
 	if (changed || !is_equal(prev_disabled, disabled))
 		wdev.config_change = true;
 
+	/*
+	 * OpenMANET: on 24.10 a setup script that was still running was also
+	 * ended 10 s after one of the radio's interfaces was switched off or
+	 * on with its network (ifdown, ifup): wdev_check_network_enabled().
+	 */
+	for (let vif in wdev.data.vif) {
+		if (!prev_disabled[vif.name] == !disabled[vif.name])
+			continue;
+
+		wdev_setup_hurry(wdev);
+		break;
+	}
+
 	return wdev.config_change;
 }
 
