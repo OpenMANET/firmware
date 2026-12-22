@@ -95,7 +95,8 @@ function setup_sta(data, config) {
 		break;
 
 	case 'mesh':
-		config.ssid = config.mesh_id;
+		/* OpenMANET: as 1.9, a mesh interface without mesh_id is named by its ssid */
+		config.ssid = config.mesh_id || config.ssid;
 		config.scan_ssid = null;
 		network_append('mode', 5);
 
