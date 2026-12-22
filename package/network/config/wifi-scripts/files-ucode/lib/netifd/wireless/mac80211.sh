@@ -359,7 +359,8 @@ function setup() {
 			let basic_rate_list = v.config.basic_rate ?? data.config.basic_rates;
 			config_add(config, "basic-rates", supplicant.ratelist(basic_rate_list));
 			config_add(config, "mcast-rate", supplicant.ratestr(v.config.mcast_rate));
-			config_add(config, "beacon-interval", data.config.beacon_int);
+			/* OpenMANET: the interface's beacon_int first, as in 1.9 */
+			config_add(config, "beacon-interval", v.config.beacon_int ?? data.config.beacon_int);
 			if (mode == "adhoc")
 				config_add(config, "bssid", v.config.bssid);
 			if (mode == "mesh") {

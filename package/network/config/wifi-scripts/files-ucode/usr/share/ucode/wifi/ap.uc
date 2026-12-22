@@ -92,6 +92,8 @@ function iface_setup(config) {
 		'ocv', 'spp_amsdu', 'multicast_to_unicast', 'preamble', 'proxy_arp', 'per_sta_vif', 'mbo',
 		'bss_transition', 'wnm_sleep_mode', 'wnm_sleep_mode_no_keys', 'qos_map_set', 'max_listen_interval',
 		'dtim_period', 'wmm_enabled', 'start_disabled', 'na_mcast_to_ucast', 'no_probe_resp_if_max_sta',
+		/* OpenMANET: the interface's beacon_int, as 1.9's hostapd.sh wrote it */
+		'beacon_int',
 	]);
 }
 

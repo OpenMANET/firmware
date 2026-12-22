@@ -296,7 +296,8 @@ export function generate(config_list, data, interface) {
 	}
 
 	interface.config.country = data.config.country_code;
-	interface.config.beacon_int = data.config.beacon_int;
+	/* OpenMANET: the interface's beacon_int first, as in 1.9 */
+	interface.config.beacon_int = interface.config.beacon_int ?? data.config.beacon_int;
 	if (!data.config.scan_list)
 		data.config.scan_list = wiphy_frequencies(data.phy, data.config.band, data.config.radio);
 

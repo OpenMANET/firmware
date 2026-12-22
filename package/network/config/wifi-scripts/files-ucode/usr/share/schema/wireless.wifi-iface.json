@@ -172,6 +172,12 @@
 		"basic_rate": {
 			"type": "array"
 		},
+		"beacon_int": {
+			"description": "OpenMANET: the beacon interval of this interface, in units of 1.024 ms, as in OpenMANET 1.9. Overrides the wifi-device value. hostapd keeps one value per radio, so the last AP's value applies to all its APs",
+			"type": "number",
+			"minimum": 15,
+			"maximum": 65535
+		},
 		"beacon_prot": {
 			"description": "Management frame protection for Beacon frames",
 			"type": "boolean"
