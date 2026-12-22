@@ -533,21 +533,17 @@ define KernelPackage/usb-dwc3
   DEPENDS:=+USB_GADGET_SUPPORT:kmod-usb-gadget \
 	   +USB_SUPPORT:kmod-usb-core \
 	   +kmod-usb-roles
+# OpenMANET: keep 24.10's host-only dwc3. 25.12 picks dual-role when
+# gadget support is on (the Raspberry Pi and Venice boards), and then
+# the i.MX8M Plus Venice USB1 port follows its device tree (otg or
+# peripheral) instead of always being a host as in OpenMANET 1.9.
   KCONFIG:= \
 	CONFIG_USB_DWC3 \
+	CONFIG_USB_DWC3_HOST=y \
+	CONFIG_USB_DWC3_GADGET=n \
+	CONFIG_USB_DWC3_DUAL_ROLE=n \
 	CONFIG_USB_DWC3_DEBUG=n \
 	CONFIG_USB_DWC3_VERBOSE=n
-ifeq ($(CONFIG_USB_SUPPORT)$(CONFIG_USB_GADGET_SUPPORT),yy)
-  KCONFIG+= \
-	CONFIG_USB_DWC3_HOST=n \
-	CONFIG_USB_DWC3_GADGET=n \
-	CONFIG_USB_DWC3_DUAL_ROLE=y
-else
-  KCONFIG+= \
-	CONFIG_USB_DWC3_HOST=$(if $(CONFIG_USB_SUPPORT),y,n) \
-	CONFIG_USB_DWC3_GADGET=$(if $(CONFIG_USB_GADGET_SUPPORT),y,n) \
-	CONFIG_USB_DWC3_DUAL_ROLE=n
-endif
   FILES:= $(LINUX_DIR)/drivers/usb/dwc3/dwc3.ko
   AUTOLOAD:=$(call AutoLoad,54,dwc3,1)
 endef
