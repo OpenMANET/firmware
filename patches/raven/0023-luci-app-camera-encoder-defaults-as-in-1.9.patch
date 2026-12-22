@@ -1,0 +1,25 @@
+Subject: [PATCH] luci-app-camera: keep 1.9's encoder defaults
+
+The Morse feed that 1.10 builds from raised the encoder defaults in
+/etc/config/cameras from 600 kbit/s at 25 fps to 1000 kbit/s at 30 fps.
+The Cameras page shows them as "Reset all devices to ..." and writes
+them to every ONVIF camera when "Force Configs to Default" is pressed.
+
+Keep the values 1.9 shipped, so a new 1.10 device offers the same
+reset as a 1.9 device. A device that keeps its settings on upgrade
+keeps its own file either way.
+
+---
+--- a/feeds/morse/luci/luci-app-camera/root/etc/config/cameras
++++ b/feeds/morse/luci/luci-app-camera/root/etc/config/cameras
+@@ -6,8 +6,8 @@
+ 	option resolution__width 1280
+ 	option resolution__height 720
+ 	option quality 1
+-	option bitrate 1000
++	option bitrate 600
+ 	option govlength 60
+ 	option encoding 'H264'
+ 	option profile 'High'
+-	option framerate 30
++	option framerate 25
