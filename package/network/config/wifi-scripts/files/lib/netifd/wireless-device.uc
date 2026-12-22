@@ -18,14 +18,33 @@ const DEFAULT_SCRIPT_TIMEOUT = 30 * 1000;
  * The Morse handler can reload the kernel module (firmware download and a
  * fixed 5 s wait) before it creates the interfaces, and a run stopped at
  * 30 s is torn down and started again. Its runs get a longer limit; a
- * limit stays, because handlers run one at a time.
+ * limit stays, so that a run that hangs is ended and tried again.
  */
 const MORSE_SCRIPT_TIMEOUT = 120 * 1000;
+/*
+ * OpenMANET: netifd on OpenWrt 24.10 ended a setup run 10 s after the radio
+ * was taken down (wireless_device_setup_cancel()). The same holds for a
+ * Morse radio here, so that taking it down doesn't wait for the long limit
+ * above. A config change still waits for the run to end, as in stock 25.12
+ * (24.10 gave the run 10 s then, too).
+ */
+const MORSE_CANCEL_TIMEOUT = 10 * 1000;
 
-let wdev_cur;
+/*
+ * OpenMANET: netifd on OpenWrt 24.10 ran the handlers of all radios side by
+ * side. Here they run one at a time, so that every other radio waits while
+ * the Morse handler runs. A Morse radio therefore gets a lane of its own
+ * (named after the radio); all other radios share lane "" and run one at a
+ * time, as in stock 25.12. wdev_lanes holds the run in progress per lane.
+ */
+let wdev_lanes = {};
 let wdev_handler = {};
-let wdev_script_task, wdev_script_timeout;
 let handler_timer;
+
+function wdev_lane(wdev)
+{
+	return wdev.data.config.type == "morse" ? wdev.name : "";
+}
 
 function wireless_config_done()
 {
@@ -237,25 +256,24 @@ function wdev_teardown_cb(wdev)
 	wdev.setup();
 }
 
-function run_handler_cb(wdev, cb)
+function run_handler_cb(lane, wdev, cb)
 {
-	if (wdev != wdev_cur.wdev)
+	let cur = wdev_lanes[lane];
+	if (!cur || wdev != cur.wdev)
 		return;
 
-	wdev.dbg("complete " + wdev_cur.op);
-	if (wdev_script_timeout)
-		wdev_script_timeout.cancel();
-	wdev_script_timeout = null;
-	wdev_script_task = null;
-	wdev_cur = null;
+	wdev.dbg("complete " + cur.op);
+	if (cur.timeout)
+		cur.timeout.cancel();
+	delete wdev_lanes[lane];
 	handler_timer.set(1);
 	cb(wdev);
 }
 
-function run_handler_timeout(wdev, cb)
+function run_handler_timeout(lane, wdev, cb)
 {
-	wdev_script_task.cancel();
-	run_handler_cb(wdev, cb);
+	wdev_lanes[lane].task.cancel();
+	run_handler_cb(lane, wdev, cb);
 }
 
 function handler_sort_fn(a, b)
@@ -263,51 +281,61 @@ function handler_sort_fn(a, b)
 	return wdev_handler[a].time - wdev_handler[b].time
 }
 
+/* the oldest queued run whose lane is free */
 function __run_next_handler_name()
 {
-	return sort(keys(wdev_handler), handler_sort_fn)[0];
+	for (let name in sort(keys(wdev_handler), handler_sort_fn))
+		if (!wdev_lanes[wdev_lane(wdev_handler[name].wdev)])
+			return name;
 }
 
 function __run_next_handler()
 {
 	let name = __run_next_handler_name();
 	if (!name)
-		return;
+		return false;
 
-	wdev_cur = wdev_handler[name];
+	let cur = wdev_handler[name];
 	delete wdev_handler[name];
 
-	let wdev = wdev_cur.wdev;
-	let op = wdev_cur.op;
-	let cb = wdev_cur.cb;
+	let wdev = cur.wdev;
+	let op = cur.op;
+	let cb = cur.cb;
+	let lane = wdev_lane(wdev);
+
+	wdev_lanes[lane] = cur;
 
 	wdev.dbg("run " + op);
 	wdev.handler_config.data = wdev.handler_data[wdev.name] ?? {};
-	wdev_script_task = netifd.process({
-		cb: () => run_handler_cb(wdev, cb),
+	cur.task = netifd.process({
+		cb: () => run_handler_cb(lane, wdev, cb),
 		dir: netifd.wireless.path,
 		argv: [ './' + wdev.script, wdev.data.config.type, op, wdev.name, "" + wdev.handler_config ],
 		log_prefix: wdev.name,
 	});
 
-	if (!wdev_script_task)
-		return run_handler_cb(wdev, cb);
+	if (!cur.task) {
+		run_handler_cb(lane, wdev, cb);
+		return true;
+	}
 
 	let timeout = DEFAULT_SCRIPT_TIMEOUT;
 	if (wdev.data.config.type == "morse")
 		timeout = MORSE_SCRIPT_TIMEOUT;
 
-	wdev_script_timeout = uloop.timer(timeout,
-		() => run_handler_timeout(wdev, cb)
+	cur.timeout = uloop.timer(timeout,
+		() => run_handler_timeout(lane, wdev, cb)
 	);
+
+	return true;
 }
 
 function run_next_handler()
 {
-	while (!wdev_cur && length(wdev_handler) > 0)
-		__run_next_handler();
+	while (__run_next_handler())
+		;
 
-	if (!wdev_cur && !length(wdev_handler))
+	if (!length(wdev_lanes) && !length(wdev_handler))
 		wireless_config_done();
 }
 
@@ -320,6 +348,19 @@ function run_handler(wdev, op, cb)
 	};
 
 	run_next_handler();
+}
+
+function wdev_setup_hurry(wdev)
+{
+	if (wdev.data.config.type != "morse")
+		return;
+
+	let cur = wdev_lanes[wdev_lane(wdev)];
+	if (!cur || cur.wdev != wdev || cur.op != "setup" || !cur.timeout)
+		return;
+
+	if (cur.timeout.remaining() > MORSE_CANCEL_TIMEOUT)
+		cur.timeout.set(MORSE_CANCEL_TIMEOUT);
 }
 
 function wdev_proc_reset(wdev)
@@ -498,6 +539,7 @@ function stop()
 	switch (this.state) {
 	case "setup":
 		this.cancel_setup = true;
+		wdev_setup_hurry(this);
 		break;
 	case "up":
 		this.teardown();
