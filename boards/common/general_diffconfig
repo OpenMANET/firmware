@@ -15,6 +15,14 @@ CONFIG_TARGET_PREINIT_BROADCAST="10.41.254.255"
 CONFIG_TARGET_PREINIT_NETMASK="255.255.0.0"
 CONFIG_TARGET_DEFAULT_LAN_IP_FROM_PREINIT=y
 
+# Keep the openmanet, morse and gateworks feeds out of the feed list in
+# the image: downloads.openwrt.org carries none of them, and apk upgrade
+# (also LuCI's Upgrade button) refuses to run while a listed feed is
+# missing. bsp-common adds OpenMANET's own repository at first boot.
+# CONFIG_FEED_openmanet is not set
+# CONFIG_FEED_morse is not set
+# CONFIG_FEED_gateworks is not set
+
 # Compile all kmods
 #CONFIG_ALL=y
 #CONFIG_ALL_KMODS=y
