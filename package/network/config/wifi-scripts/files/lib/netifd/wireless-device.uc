@@ -13,6 +13,14 @@ const NOTIFY_CMD_SET_RETRY = 4;
 
 const DEFAULT_RETRY = 3;
 const DEFAULT_SCRIPT_TIMEOUT = 30 * 1000;
+/*
+ * OpenMANET: netifd on OpenWrt 24.10 put no time limit on a handler run.
+ * The Morse handler can reload the kernel module (firmware download and a
+ * fixed 5 s wait) before it creates the interfaces, and a run stopped at
+ * 30 s is torn down and started again. Its runs get a longer limit; a
+ * limit stays, because handlers run one at a time.
+ */
+const MORSE_SCRIPT_TIMEOUT = 120 * 1000;
 
 let wdev_cur;
 let wdev_handler = {};
@@ -95,6 +103,33 @@ function handle_wds_sta_links(data, netdevs)
 	}
 }
 
+/*
+ * OpenMANET: name the bridge as netifd on OpenWrt 24.10 did
+ * (vif_config_add_bridge()). With several networks the last one counts,
+ * and there is no bridge if one of them has a device that takes no
+ * members; stock 25.12 stops at the first network that exists. With one
+ * network the result is stock 25.12's.
+ */
+function wdev_add_bridge(networks, obj)
+{
+	let res;
+
+	for (let net in networks) {
+		let cur = netifd.interface_get_bridge(net);
+		if (!cur)
+			continue;
+		if (!cur.bridge)
+			return;
+		res = cur;
+	}
+
+	if (!res)
+		return;
+
+	for (let k, v in res)
+		obj[k] = v;
+}
+
 function wdev_config_init(wdev)
 {
 	let data = wdev.data;
@@ -117,9 +152,7 @@ function wdev_config_init(wdev)
 
 			if (wdev.disabled_vifs[vif.name])
 				continue;
-			for (let net in vlan.config.network)
-				if (netifd.interface_get_bridge(net, cur_vlan))
-					break;
+			wdev_add_bridge(vlan.config.network, cur_vlan);
 		}
 
 		for (let sta in vif.sta) {
@@ -137,9 +170,7 @@ function wdev_config_init(wdev)
 			vlans, stas,
 		};
 
-		for (let net in vif.config.network)
-			if (netifd.interface_get_bridge(net, iface))
-				break;
+		wdev_add_bridge(vif.config.network, iface);
 	}
 
 	wdev.handler_config = {
@@ -268,7 +299,11 @@ function __run_next_handler()
 	if (!wdev_script_task)
 		return run_handler_cb(wdev, cb);
 
-	wdev_script_timeout = uloop.timer(DEFAULT_SCRIPT_TIMEOUT,
+	let timeout = DEFAULT_SCRIPT_TIMEOUT;
+	if (wdev.data.config.type == "morse")
+		timeout = MORSE_SCRIPT_TIMEOUT;
+
+	wdev_script_timeout = uloop.timer(timeout,
 		() => run_handler_timeout(wdev, cb)
 	);
 }
