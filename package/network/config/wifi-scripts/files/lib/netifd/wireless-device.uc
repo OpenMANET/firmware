@@ -22,11 +22,10 @@ const DEFAULT_SCRIPT_TIMEOUT = 30 * 1000;
  */
 const MORSE_SCRIPT_TIMEOUT = 120 * 1000;
 /*
- * OpenMANET: netifd on OpenWrt 24.10 ended a setup run 10 s after the radio
- * was taken down (wireless_device_setup_cancel()). The same holds for a
- * Morse radio here, so that taking it down doesn't wait for the long limit
- * above. A config change still waits for the run to end, as in stock 25.12
- * (24.10 gave the run 10 s then, too).
+ * OpenMANET: netifd on OpenWrt 24.10 ended a setup script 10 s after the
+ * radio was taken down or its config was changed, if the script was still
+ * running then (wireless_device_setup_cancel()). The same holds for a Morse
+ * radio here, so that such a request doesn't wait for the long limit above.
  */
 const MORSE_CANCEL_TIMEOUT = 10 * 1000;
 
@@ -35,16 +34,13 @@ const MORSE_CANCEL_TIMEOUT = 10 * 1000;
  * side. Here they run one at a time, so that every other radio waits while
  * the Morse handler runs. A Morse radio therefore gets a lane of its own
  * (named after the radio); all other radios share lane "" and run one at a
- * time, as in stock 25.12. wdev_lanes holds the run in progress per lane.
+ * time, as in stock 25.12. A radio's lane is set when the radio is created
+ * (wdev.lane), like its script. wdev_lanes holds the run in progress per
+ * lane.
  */
 let wdev_lanes = {};
 let wdev_handler = {};
 let handler_timer;
-
-function wdev_lane(wdev)
-{
-	return wdev.data.config.type == "morse" ? wdev.name : "";
-}
 
 function wireless_config_done()
 {
@@ -281,12 +277,21 @@ function handler_sort_fn(a, b)
 	return wdev_handler[a].time - wdev_handler[b].time
 }
 
-/* the oldest queued run whose lane is free */
 function __run_next_handler_name()
 {
-	for (let name in sort(keys(wdev_handler), handler_sort_fn))
-		if (!wdev_lanes[wdev_lane(wdev_handler[name].wdev)])
+	let names = [];
+
+	/* a Morse radio's queued run starts as soon as its own lane is free */
+	for (let name, cur in wdev_handler) {
+		if (cur.wdev.lane == "")
+			push(names, name);
+		else if (!wdev_lanes[cur.wdev.lane])
 			return name;
+	}
+
+	/* the other radios: stock 25.12's choice among them */
+	if (!wdev_lanes[""])
+		return sort(names, handler_sort_fn)[0];
 }
 
 function __run_next_handler()
@@ -301,7 +306,7 @@ function __run_next_handler()
 	let wdev = cur.wdev;
 	let op = cur.op;
 	let cb = cur.cb;
-	let lane = wdev_lane(wdev);
+	let lane = wdev.lane;
 
 	wdev_lanes[lane] = cur;
 
@@ -320,7 +325,7 @@ function __run_next_handler()
 	}
 
 	let timeout = DEFAULT_SCRIPT_TIMEOUT;
-	if (wdev.data.config.type == "morse")
+	if (lane != "")
 		timeout = MORSE_SCRIPT_TIMEOUT;
 
 	cur.timeout = uloop.timer(timeout,
@@ -352,10 +357,10 @@ function run_handler(wdev, op, cb)
 
 function wdev_setup_hurry(wdev)
 {
-	if (wdev.data.config.type != "morse")
+	if (wdev.lane == "")
 		return;
 
-	let cur = wdev_lanes[wdev_lane(wdev)];
+	let cur = wdev_lanes[wdev.lane];
 	if (!cur || cur.wdev != wdev || cur.op != "setup" || !cur.timeout)
 		return;
 
@@ -426,6 +431,7 @@ function teardown()
 	if (this.state == "teardown" || this.state == "down")
 		return;
 
+	wdev_setup_hurry(this);
 	wdev_proc_reset(this);
 	this.state = "teardown";
 	run_handler(this, "teardown", wdev_teardown_cb);
@@ -492,6 +498,7 @@ function update(data)
 		this.ifindex_cache = {};
 		delete this.retry_setup_failed;
 		delete this.delete;
+		wdev_setup_hurry(this);
 	}
 
 	wdev_reset(this);
@@ -800,6 +807,7 @@ export function new(data, script, driver)
 	let wdev = {
 		name: data.name,
 		script, data,
+		lane: data.config.type == "morse" ? data.name : "",
 		procs: [],
 		vifs: {},
 		disabled_vifs: {},
