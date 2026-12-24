@@ -1,0 +1,64 @@
+Subject: [PATCH] morse-feed: Morse release mm8108-2.3.1 / mm6108-2.3.0 for the board configuration files
+
+OpenMANET's own packages (openmanet feed) build the Morse driver,
+firmware, hostapd_s1g, wpa_supplicant_s1g, morse_cli and smart_manager
+from Morse's mm8108-2.3.1 and mm6108-2.3.0 releases. The board
+configuration files (BCFs, package morse-board-config) are built from
+the Morse feed, which the firmware pins at c6d0267 (release
+mm8108-2.2.3). The BCFs are the calibration set that belongs to a
+firmware release, so they move to the same release as the firmware.
+
+This makes include/morse_version.mk the same file as at morse-feed
+commit a04e017 ("upstep to mm6108-2.3.0", after 732a8bc "upstep to
+mm8108-2.3.1"). Nothing else in the feed changes: its other commits
+after c6d0267 are feature work on packages OpenMANET keeps its own
+copies of. No board sets CONFIG_MORSE_CHIP_MM61X, so every board takes
+the mm8108-2.3.1 values.
+
+The two hashes that a build downloads with were checked by a download
+with these recipes (umask 022):
+  morse-board-config-mm8108-2.3.1.tar.zst  7c8d8de8...48b3712
+  morse-fw-mm8108-2.3.1.tar.zst            2b597566...9adedc
+The other hashes belong to feed packages that OpenMANET doesn't build.
+
+---
+--- a/feeds/morse/include/morse_version.mk
++++ b/feeds/morse/include/morse_version.mk
+@@ -1,21 +1,21 @@
+ ifeq ($(CONFIG_MORSE_CHIP_MM61X),y)
+-  MORSE_FEED_SOURCE_VERSION:=mm6108-2.2.2
++  MORSE_FEED_SOURCE_VERSION:=mm6108-2.3.0
+   MORSE_FEED_PATCHES_DIR:=mm61x
+-  MORSE_FW_HASH:=91bb6960767de6d3dd85a8db2c39a031e5e47a8bc66003706a54319d90f1f13a
+-  MORSE_BCF_HASH:=9bf57c542c0869f1439b2b8687a348fdc4264863acc8cd985f79c32c35ca463b
+-  MORSE_DRIVER_HASH:=3cbc7555ce9a9c7a913a5c66647ae0de563bd98c6d5ac7f87d29d399f4c67621
+-  MORSE_CLI_HASH:=f44682180a087da7c9db5cf9b9cea78e6c1b1138020f7b0630a85916f7ca6ef9
+-  MORSE_HOSTAPD_S1G_HASH:=a931c17f1340b6526ba569869fd2628b929e5aa16ab3e8d627acce56530bd602
+-  MORSE_SMART_MANAGER_HASH:=4e4b6026bd33e164ffe7d044ec7fff5e9f79f132bedd423694eae6bf85665e00
+-  MORSE_DPPD_HASH:=32bddabb9db67f0fbe0345497453fe2564f1610fdf02fce4f021f500a1720257
++  MORSE_FW_HASH:=a8521f21638f7b6008348a7695c751fa2076c1d599855d5783cbbfdd6f91b3af
++  MORSE_BCF_HASH:=8ef5a4932420bc69454bdc755706e7fbf789a439260d3b6d7b7279585edf7fda
++  MORSE_DRIVER_HASH:=1c8adbc67837bf3c0cc1f78718ad110522a58318ccce8e0e0a4ad09123479857
++  MORSE_CLI_HASH:=7cae17123c8a2e996eb4023607d4556f13ba7eedbbff9fe520c28205f444d3e8
++  MORSE_HOSTAPD_S1G_HASH:=72179ffc50357b5ef100bbbacf64c354bef7b4c8ab2326c94063efc8fc5d5147
++  MORSE_SMART_MANAGER_HASH:=ed695a6871ee68bef9b2c78458ae3d4725d94edcdbbe925898c99c727fb8c0fa
++  MORSE_DPPD_HASH:=9da755a2da04e8431ec85d80ee82bf143004e12293a4969249a7b8d606ca561f
+ else
+-  MORSE_FEED_SOURCE_VERSION:=mm8108-2.2.3
++  MORSE_FEED_SOURCE_VERSION:=mm8108-2.3.1
+   MORSE_FEED_PATCHES_DIR:=mm81x
+-  MORSE_FW_HASH:=c431feeeecb7e4aab99a61f0b41bcd28324b0cb2f6ac002363fb738779a8f906
+-  MORSE_BCF_HASH:=a0045e76808dd6a706a1edbd2af9fe3b94a13b52f2c567ffbcc73f9c0c3c85c1
+-  MORSE_DRIVER_HASH:=dee2403d056d5bedfcec5c698388828bfb01f9ed6c5bcb771654134c164f2cdd
+-  MORSE_CLI_HASH:=fe9a814152e9a844fb08b1cf511bec5247fac2c0e13e9c16647854436ea05625
+-  MORSE_HOSTAPD_S1G_HASH:=6f9685a6ac95fabc134da7f3561d256c629badfbc78711e20235ad050dac3707
+-  MORSE_SMART_MANAGER_HASH:=f6537a676b9960c94fb8e48da294a74602b45efe32e14e26200a6ba9cf282172
+-  MORSE_DPPD_HASH:=74b0cb2f7ef14063deda63fe785e02e71efe312f09a992b82a696f2d07fd613b
++  MORSE_FW_HASH:=2b597566e10840712301db749a6a853b7d2d4e14d85278513759f1de9e9adedc
++  MORSE_BCF_HASH:=7c8d8de83e96a440237c8249bcb386d5dfefe27c3a0269107a67e3a7848b3712
++  MORSE_DRIVER_HASH:=3672831afbca6b3d4740a2e1ac5254d34ea481b4c420d950987152db6fc63ace
++  MORSE_CLI_HASH:=ba8781837482c0017e803db9bdf9204f492c3dbbc6497de1c1665ead554e31e8
++  MORSE_HOSTAPD_S1G_HASH:=d041f138f813bd9539bec6e76e257de988bcd8338e2815377765fec3694d4f5c
++  MORSE_SMART_MANAGER_HASH:=3ccd6faa58a653766f6f18e37be05ffb98717fe4c387e14ffffb71b5f8821791
++  MORSE_DPPD_HASH:=a8c11f3d01d6011f118fc27446e14333a4c3b396fd054e019e58488c6dc1e6e4
+ endif

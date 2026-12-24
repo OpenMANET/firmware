@@ -5,7 +5,7 @@ A MANET (Mobile Ad-Hoc Network) is a self-forming wireless mesh where each node 
 - OpenWrt 25.12 distribution (v25.12.7)
 - Linux kernel 6.12.122
 - Wi-Fi drivers backported from 6.18.67
-- Morse Micro drivers 2.2.x (mm6108 2.2.2, mm8108 2.2.3)
+- Morse Micro drivers 2.3.x (mm6108 2.3.0, mm8108 2.3.1)
 
 ## Supported Hardware
 ### SBC
