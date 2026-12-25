@@ -155,6 +155,23 @@ define Device/friendlyarm_nanopi-r5c
 endef
 TARGET_DEVICES += friendlyarm_nanopi-r5c
 
+define Device/openmanet_nanopi-r5c
+  $(Device/rk3568)
+  DEVICE_VENDOR := FriendlyARM
+  DEVICE_MODEL := NanoPi-R5C-MM8108
+  DEVICE_VARIANT := USB
+  # The board reports itself as friendlyarm,nanopi-r5c; without this line
+  # sysupgrade would look for openmanet,nanopi-r5c and need -F.
+  SUPPORTED_DEVICES := friendlyarm,nanopi-r5c
+
+  # Simplify by removing board and OpenWRT version.
+  IMAGE_PREFIX = $$(VERSION_DIST_SANITIZED)-$$(IMG_PREFIX_VERCODE)$$(IMG_PREFIX_EXTRA)$$(call sanitize,$$(DEVICE_MODEL)-$$(DEVICE_VARIANT))
+  DEVICE_IMG_NAME = $$(IMAGE_PREFIX)-$$(1)-$$(2)
+  # No M.2 Wi-Fi card driver: the Key E socket carries the HaLow radio.
+  DEVICE_PACKAGES := kmod-r8169 kmod-mm8108 netifd-morse mm8108-firmware
+endef
+TARGET_DEVICES += openmanet_nanopi-r5c
+
 define Device/friendlyarm_nanopi-r5s
   $(Device/rk3568)
   DEVICE_VENDOR := FriendlyARM

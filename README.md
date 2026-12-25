@@ -18,6 +18,7 @@ A MANET (Mobile Ad-Hoc Network) is a self-forming wireless mesh where each node 
 | HaLowLink 2       | ✅ Tested | ✅ Working        | Storage limited              |
 | Heltec HT-HD01-V2 | ✅ Tested | ✅ Working        | Storage limited              |
 | Gateworks Venice  | ✅ Tested | N/A               |                              |
+| NanoPi R5C        | 🧪 Builds | N/A               | Not yet tested on hardware; MM8108 on M.2 Key E (USB). See `boards/nanopi-r5c/README.md` |
 
 ### Raspberry Pi first-boot setup
 
@@ -51,7 +52,8 @@ Install build environment packages with
 > sudo apt install build-essential clang flex g++ gawk gcc-multilib g++-multilib git gettext \
   libncurses5-dev libssl-dev python3-setuptools rsync unzip golang-go zlib1g-dev swig file wget libnl-3-dev \
   libnl-genl-3-dev libgps-dev libcap-dev pkg-config libopus-dev \
-  libopusfile-dev portaudio19-dev net-tools libpcre3-dev libpcre3 upx-ucl
+  libopusfile-dev portaudio19-dev net-tools libpcre3-dev libpcre3 upx-ucl \
+  python3-dev python3-pyelftools
 ```
 
 ### Usage

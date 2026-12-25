@@ -75,9 +75,21 @@ jobs:
       cpu_arch: aarch64_cortex-a53
     secrets: inherit
 
+  build-nanopi-r5c:
+    name: Build NanoPi R5C
+    uses: ./.github/workflows/build-firmware.yml
+    with:
+      board: nanopi-r5c
+      target: rockchip
+      subtarget: armv8
+      description: "FriendlyELEC NanoPi R5C"
+      releasepackages: true
+      cpu_arch: aarch64_generic
+    secrets: inherit
+
   publish-packages:
     name: Publish Packages to packages-repo
-    needs: [build-ekh-bcm2711, build-ekh-bcm2710, build-halowlink2, build-hd01-v2, build-venice]
+    needs: [build-ekh-bcm2711, build-ekh-bcm2710, build-halowlink2, build-hd01-v2, build-venice, build-nanopi-r5c]
     runs-on: ubuntu-24.04
     steps:
       - name: Download target packages artifacts
@@ -147,7 +159,7 @@ jobs:
 
   release:
     name: Create GitHub Release
-    needs: [build-ekh-bcm2711, build-ekh-bcm2710, build-halowlink2, build-hd01-v2, build-venice]
+    needs: [build-ekh-bcm2711, build-ekh-bcm2710, build-halowlink2, build-hd01-v2, build-venice, build-nanopi-r5c]
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository

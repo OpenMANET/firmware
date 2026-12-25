@@ -276,7 +276,8 @@ define U-Boot/nanopi-r5c-rk3568
   $(U-Boot/rk3568/Default)
   NAME:=NanoPi R5C
   BUILD_DEVICES:= \
-    friendlyarm_nanopi-r5c
+    friendlyarm_nanopi-r5c \
+    openmanet_nanopi-r5c
 endef
 
 define U-Boot/nanopi-r5s-rk3568

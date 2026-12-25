@@ -1,0 +1,27 @@
+name: Build Firmware (PR) on NanoPi R5C
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+    paths:
+    - 'boards/nanopi-r5c/**'
+    - 'boards/common/**'
+    - 'patches/nanopi-r5c/**'
+    - 'scripts/openmanet_setup.sh'
+    - 'include/kernel*'
+    - 'package/kernel/**'
+    - 'package/boot/uboot-rockchip/**'
+    - 'target/linux/rockchip/**'
+    - 'feeds.conf.default'
+
+jobs:
+  build-nanopi-r5c:
+    name: Build NanoPi R5C
+    uses: ./.github/workflows/build-firmware.yml
+    with:
+      board: nanopi-r5c
+      target: rockchip
+      subtarget: armv8
+      description: "FriendlyELEC NanoPi R5C"

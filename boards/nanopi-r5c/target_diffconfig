@@ -1,0 +1,37 @@
+CONFIG_TARGET_MULTI_PROFILE=y
+CONFIG_TARGET_rockchip=y
+CONFIG_TARGET_rockchip_armv8=y
+CONFIG_TARGET_DEVICE_rockchip_armv8_DEVICE_openmanet_nanopi-r5c=y
+
+CONFIG_VERSION_MANUFACTURER="FriendlyElec"
+CONFIG_VERSION_PRODUCT="NanoPi R5C"
+CONFIG_VERSION_HWREV=""
+
+CONFIG_PACKAGE_bsp-nanopi-r5c=y
+
+## Ethernet ##
+# The two 2.5 Gbit ports are RTL8125 chips on PCIe and their driver is a
+# module on this target. A multi-profile build without per-device root
+# filesystems installs only packages set to y, so the driver is named here
+# and not only in the device profile.
+CONFIG_PACKAGE_kmod-r8169=y
+
+## Morse Micro Specific ##
+# The NanoPi R5C is MM8108-only (USB, on the M.2 Key E socket or a USB
+# port): build kmod-mm8108 and its firmware into the image. Keep the old
+# unified Gateworks driver (kmod-morse) off: it ships its own morse.ko and
+# dot11ah.ko, so it and kmod-mm8108 would both own
+# /lib/modules/<kernel>/morse.ko, which APK refuses to install.
+CONFIG_PACKAGE_kmod-mm8108=y
+CONFIG_PACKAGE_mm8108-firmware=y
+CONFIG_PACKAGE_kmod-mm6108=n
+CONFIG_PACKAGE_mm6108-firmware=n
+CONFIG_PACKAGE_kmod-morse=n
+CONFIG_PACKAGE_libusb-1.0=y
+
+CONFIG_TARGET_ROOTFS_PARTSIZE=4092
+# Disable ext4 image creation.
+CONFIG_TARGET_ROOTFS_EXT4FS=n
+
+#i2c
+CONFIG_PACKAGE_i2c-tools=y
