@@ -16,11 +16,9 @@ select high in during spi_setup.
  include/linux/spi/spi.h | 7 +++++++
  2 files changed, 14 insertions(+), 2 deletions(-)
 
-diff --git a/drivers/spi/spi.c b/drivers/spi/spi.c
-index 6279bc713e6904..8bd5b165bc0f51 100644
 --- a/drivers/spi/spi.c
 +++ b/drivers/spi/spi.c
-@@ -1066,7 +1066,11 @@ static void spi_toggle_csgpiod(struct spi_device *spi, u8 idx, bool enable, bool
+@@ -1067,7 +1067,11 @@ static void spi_toggle_csgpiod(struct sp
  		gpiod_set_value_cansleep(spi_get_csgpiod(spi, idx), !enable);
  	else
  		/* Polarity handled by GPIO library */
@@ -33,7 +31,7 @@ index 6279bc713e6904..8bd5b165bc0f51 100644
  
  	if (activate)
  		spi_delay_exec(&spi->cs_setup, NULL);
-@@ -3926,7 +3930,8 @@ int spi_setup(struct spi_device *spi)
+@@ -3939,7 +3943,8 @@ static int __spi_setup(struct spi_device
  	}
  
  	if (ctlr->use_gpio_descriptors && ctlr->cs_gpiods &&
@@ -43,11 +41,9 @@ index 6279bc713e6904..8bd5b165bc0f51 100644
  		dev_dbg(&spi->dev,
  			"setup: forcing CS_HIGH (use_gpio_descriptors)\n");
  		spi->mode |= SPI_CS_HIGH;
-diff --git a/include/linux/spi/spi.h b/include/linux/spi/spi.h
-index 4b95663163e0b2..aa32c1a54d6894 100644
 --- a/include/linux/spi/spi.h
 +++ b/include/linux/spi/spi.h
-@@ -599,6 +599,13 @@ struct spi_controller {
+@@ -596,6 +596,13 @@ struct spi_controller {
  	 */
  #define SPI_CONTROLLER_MULTI_CS		BIT(7)
  
