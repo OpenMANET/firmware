@@ -1,0 +1,3 @@
+#!/bin/sh
+# host apk 3.0.5 against the sandbox root, trusting only the public keys shipped in the 1.10 image
+exec /tmp/claude-1000/-home-corey-firmware--claude-worktrees-bridge-cse-01R2usXmLLLaVCAvC161JcXd/c08b5f3c-c6ad-567c-a074-164564b5d768/scratchpad/step20/tree/staging_dir/host/bin/apk --root /tmp/claude-1000/-home-corey-firmware--claude-worktrees-bridge-cse-01R2usXmLLLaVCAvC161JcXd/c08b5f3c-c6ad-567c-a074-164564b5d768/scratchpad/a32/pkgfeed/apktest/root --keys-dir /tmp/claude-1000/-home-corey-firmware--claude-worktrees-bridge-cse-01R2usXmLLLaVCAvC161JcXd/c08b5f3c-c6ad-567c-a074-164564b5d768/scratchpad/a32/img/110-build31/rpi4-mm6108-sdio/root/etc/apk/keys --no-interactive "$@"

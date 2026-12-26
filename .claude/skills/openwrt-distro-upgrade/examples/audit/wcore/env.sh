@@ -1,0 +1,10 @@
+S=/tmp/claude-1000/-home-corey-firmware--claude-worktrees-bridge-cse-01R2usXmLLLaVCAvC161JcXd/c08b5f3c-c6ad-567c-a074-164564b5d768/scratchpad
+A=$S/a32
+W=$A/wcore
+SRC=$A/src
+IMG=$A/img
+B19=$S/b19/out
+B110=$S/build31/out
+UCODE=$S/step20/tree/staging_dir/hostpkg/bin/ucode
+UCI=$S/hostuci/b-uci/uci
+JSHN=$S/hostuci/b-ubox/jshn

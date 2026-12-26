@@ -1,0 +1,13 @@
+S=/tmp/claude-1000/-home-corey-firmware--claude-worktrees-bridge-cse-01R2usXmLLLaVCAvC161JcXd/c08b5f3c-c6ad-567c-a074-164564b5d768/scratchpad
+A=$S/a32
+W=$A/targets
+SRC=$A/src
+F19=$SRC/fw19
+F110=$SRC/fw110
+U24=$SRC/up2410
+U25=$SRC/up2512
+I19=$A/img/19
+I110=$A/img/110-build31
+B19=$S/b19/out
+B110=$S/build31/out
+T=$A/tools
