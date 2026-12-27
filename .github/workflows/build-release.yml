@@ -34,7 +34,7 @@ jobs:
       board: ekh-bcm2710
       target: bcm27xx
       subtarget: bcm2710
-      description: "Raspberry Pi 3B, 2W"
+      description: "Raspberry Pi 3B, Zero 2 W (MM6108 SPI/SDIO, MM8108 USB)"
       releasepackages: true
       cpu_arch: ''
     secrets: inherit
