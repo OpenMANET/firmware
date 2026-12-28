@@ -134,6 +134,20 @@ jobs:
           echo "=== Build info files ==="
           find bin/targets/${{ inputs.target }}/${{ inputs.subtarget }}/ -name "*.buildinfo"
 
+      - name: Verify BCM2710 radio images
+        if: inputs.board == 'ekh-bcm2710'
+        working-directory: bin/targets/bcm27xx/bcm2710
+        shell: bash
+        run: |
+          shopt -s nullglob
+          for profile in mm6108-spi mm6108-sdio mm8108-usb; do
+            images=(*-rpi3-"$profile"-squashfs-sysupgrade.img.gz)
+            if [[ ${#images[@]} -ne 1 || ! -s ${images[0]} ]]; then
+              echo "::error::Expected one nonempty BCM2710 sysupgrade image for $profile"
+              exit 1
+            fi
+          done
+
       - name: Prepare artifacts
         run: |
           mkdir -p artifacts/${{ inputs.board }}

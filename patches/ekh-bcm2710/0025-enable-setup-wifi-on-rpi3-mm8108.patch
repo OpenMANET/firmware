@@ -1,0 +1,9 @@
+--- a/feeds/openmanet/boards/bsp-bcm271x/files/uci-defaults/94_openmanet_setup_wifi
++++ b/feeds/openmanet/boards/bsp-bcm271x/files/uci-defaults/94_openmanet_setup_wifi
+@@ -5,5 +5,5 @@
+ case "$(board_name)" in
+-	bcm2710,mm6108-spi|bcm2710,mm6108-sdio|\
++	bcm2710,mm6108-spi|bcm2710,mm6108-sdio|bcm2710,mm8108-usb|\
+ 	bcm2711,mm6108-spi|bcm2711,mm6108-sdio|bcm2711,mm8108-usb)
+ 		;;
+ 	*) exit 0 ;;
