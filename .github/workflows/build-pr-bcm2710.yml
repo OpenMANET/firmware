@@ -6,6 +6,8 @@ permissions:
 on:
   pull_request:
     paths:
+    - '.github/workflows/build-pr-bcm2710.yml'
+    - '.github/workflows/build-firmware.yml'
     - 'boards/ekh-bcm2710/**'
     - 'patches/ekh-bcm2710/**'
     - 'scripts/openmanet_setup.sh'
