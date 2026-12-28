@@ -1,0 +1,32 @@
+From: Corey Wagehoft <corey.wagehoft@gmail.com>
+Subject: [PATCH] Bluetooth: btusb: add ASUS Realtek adapter 0b05:1bf6
+
+The ASUS USB Bluetooth adapter 0b05:1bf6 (Manufacturer=Realtek,
+Product=Bluetooth Controller) has no entry in the device table, so it
+binds only through the generic Bluetooth class entry. BTUSB_REALTEK is
+then not set, the Realtek setup does not run and no firmware is loaded.
+
+Add the id with the flags the other Realtek USB adapters use, as was done
+upstream for the ASUS USB-BT540 (0b05:1bef) and USB-BT600 (0b05:1d70).
+The Realtek setup reads the chip version from the controller and picks
+the firmware file itself.
+
+T:  Bus=05 Lev=01 Prnt=01 Port=00 Cnt=01 Dev#=  2 Spd=12   MxCh= 0
+D:  Ver= 1.10 Cls=e0(wlcon) Sub=01 Prot=01 MxPS=64 #Cfgs=  1
+P:  Vendor=0b05 ProdID=1bf6 Rev= 2.00
+S:  Manufacturer=Realtek
+S:  Product=Bluetooth Controller
+
+--- a/drivers/bluetooth/btusb.c
++++ b/drivers/bluetooth/btusb.c
+@@ -819,6 +819,10 @@
+ 	{ USB_DEVICE(0x14b0, 0x047a), .driver_info = BTUSB_REALTEK |
+ 						     BTUSB_WIDEBAND_SPEECH },
+ 
++	/* ASUS Realtek Bluetooth adapter (chip version read at setup) */
++	{ USB_DEVICE(0x0b05, 0x1bf6), .driver_info = BTUSB_REALTEK |
++						     BTUSB_WIDEBAND_SPEECH },
++
+ 	/* Additional Realtek 8821AE Bluetooth devices */
+ 	{ USB_DEVICE(0x0b05, 0x17dc), .driver_info = BTUSB_REALTEK },
+ 	{ USB_DEVICE(0x13d3, 0x3414), .driver_info = BTUSB_REALTEK },

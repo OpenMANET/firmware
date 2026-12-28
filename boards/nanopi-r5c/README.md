@@ -32,6 +32,15 @@ socket's W_DISABLE1# pin. The GW16167 wires that pin to the MM8108's reset
 input. The kernel leaves it as an input with a pull-up (GPIO2_D2); the
 vendor's own kernel drives it high.
 
+## Bluetooth
+The image carries the USB Bluetooth driver, BlueZ and BlueALSA, for
+push-to-talk headsets as on the Raspberry Pi boards. The board has no
+Bluetooth radio of its own, so this needs a USB adapter. Firmware is
+included for Realtek RTL8761BU and RTL8761CU adapters. The ASUS adapter with
+USB id `0b05:1bf6` is recognised by a kernel patch
+(`target/linux/generic/pending-6.12/982-...`); `dmesg | grep -i rtl` shows
+which chip it has and which firmware file was loaded.
+
 ## Ethernet
 `eth0` is the LAN port and `eth1` is the WAN port, as in stock OpenWrt for
 this board.

@@ -140,6 +140,14 @@ define Package/rtl8761bu-firmware/install
 endef
 $(eval $(call BuildPackage,rtl8761bu-firmware))
 
+Package/rtl8761cu-firmware = $(call Package/firmware-default,RealTek RTL8761CU firmware)
+define Package/rtl8761cu-firmware/install
+	$(INSTALL_DIR) $(1)/lib/firmware/rtl_bt
+	$(INSTALL_DATA) $(PKG_BUILD_DIR)/rtl_bt/rtl8761cu_config.bin $(1)/lib/firmware/rtl_bt
+	$(INSTALL_DATA) $(PKG_BUILD_DIR)/rtl_bt/rtl8761cu_fw.bin $(1)/lib/firmware/rtl_bt
+endef
+$(eval $(call BuildPackage,rtl8761cu-firmware))
+
 Package/rtl8812a-firmware = $(call Package/firmware-default,RealTek RTL8812AU firmware)
 define Package/rtl8812a-firmware/install
 	$(INSTALL_DIR) $(1)/lib/firmware/rtw88
