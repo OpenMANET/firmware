@@ -15,8 +15,25 @@ on:
         type: string
 
 jobs:
+  resolve-openmanetd:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      source: ${{ steps.resolve.outputs.source }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Resolve openmanetd main
+        id: resolve
+        run: |
+          source=$(bash scripts/openmanetd_source.sh)
+          printf 'source=%s\n' "$source" >> "$GITHUB_OUTPUT"
+
   build-ekh-bcm2711:
     name: Build ekh-bcm2711
+    needs: resolve-openmanetd
     uses: ./.github/workflows/build-firmware.yml
     with:
       board: ekh-bcm2711
@@ -25,10 +42,12 @@ jobs:
       description: "Raspberry Pi 4, CM4"
       releasepackages: true
       cpu_arch: aarch64_cortex-a72
+      openmanetd_source: ${{ needs.resolve-openmanetd.outputs.source }}
     secrets: inherit
 
   build-ekh-bcm2710:
     name: Build ekh-bcm2710
+    needs: resolve-openmanetd
     uses: ./.github/workflows/build-firmware.yml
     with:
       board: ekh-bcm2710
@@ -37,10 +56,12 @@ jobs:
       description: "Raspberry Pi 3B, Zero 2 W (MM6108 SPI/SDIO, MM8108 USB)"
       releasepackages: true
       cpu_arch: ''
+      openmanetd_source: ${{ needs.resolve-openmanetd.outputs.source }}
     secrets: inherit
 
   build-halowlink2:
     name: Build HalowLink2
+    needs: resolve-openmanetd
     uses: ./.github/workflows/build-firmware.yml
     with:
       board: halowlink2
@@ -49,10 +70,12 @@ jobs:
       description: "HalowLink 2 (MT7621)"
       releasepackages: true
       cpu_arch: mipsel_24kc
+      openmanetd_source: ${{ needs.resolve-openmanetd.outputs.source }}
     secrets: inherit
 
   build-hd01-v2:
     name: Build HD01 V2
+    needs: resolve-openmanetd
     uses: ./.github/workflows/build-firmware.yml
     with:
       board: ht-hd01-v2
@@ -61,10 +84,12 @@ jobs:
       description: "Heltec HT-HD01 V2 (MT76x8)"
       releasepackages: true
       cpu_arch: ''
+      openmanetd_source: ${{ needs.resolve-openmanetd.outputs.source }}
     secrets: inherit
 
   build-venice:
     name: Build venice
+    needs: resolve-openmanetd
     uses: ./.github/workflows/build-firmware.yml
     with:
       board: venice
@@ -73,10 +98,12 @@ jobs:
       description: "Gateworks Venice"
       releasepackages: true
       cpu_arch: aarch64_cortex-a53
+      openmanetd_source: ${{ needs.resolve-openmanetd.outputs.source }}
     secrets: inherit
 
   build-nanopi-r5c:
     name: Build NanoPi R5C
+    needs: resolve-openmanetd
     uses: ./.github/workflows/build-firmware.yml
     with:
       board: nanopi-r5c
@@ -85,6 +112,7 @@ jobs:
       description: "FriendlyELEC NanoPi R5C"
       releasepackages: true
       cpu_arch: aarch64_generic
+      openmanetd_source: ${{ needs.resolve-openmanetd.outputs.source }}
     secrets: inherit
 
   publish-packages:

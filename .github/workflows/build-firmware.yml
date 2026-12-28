@@ -29,6 +29,11 @@ on:
         required: false
         type: string
         default: ''
+      openmanetd_source:
+        description: 'Resolved openmanetd commit and date shared by release builds.'
+        required: false
+        type: string
+        default: ''
     secrets:
       APK_SIGNING_KEY:
         description: 'OpenMANET APK private key (ECDSA P-256, PEM). Signs the package indexes of release builds; required when releasepackages is true.'
@@ -90,6 +95,8 @@ jobs:
           GIT_TERMINAL_PROMPT=0 git ls-remote ssh://git@github.com/OpenMANET/protobufs.git HEAD
 
       - name: Configure build for ${{ inputs.board }}
+        env:
+          OPENMANETD_SOURCE: ${{ inputs.openmanetd_source }}
         run: |
           ./scripts/openmanet_setup.sh -i -b ${{ inputs.board }}
 

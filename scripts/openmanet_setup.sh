@@ -19,7 +19,7 @@ Make sure you run this script from the top directory of OpenWRT!
 Usage:
     ${0} <options>
         options:
-            -i                      initializes openwrt by updating/installing feeds
+        -i                      updates and installs feeds and resolves openmanetd main
 
             -b <board>              assembles config based on diffconfigs in target board folder.
 
@@ -250,6 +250,18 @@ if [ -z "$MODE" ] && [ -z "$INITIALIZE" ]; then
 fi
 
 if [ "${INITIALIZE}" ]; then
+    openmanetd_source=${OPENMANETD_SOURCE:-$(bash scripts/openmanetd_source.sh)}
+    if [[ ! "$openmanetd_source" =~ ^([0-9a-f]{40})\ ([0-9]{4}(-[0-9]{2}){5})$ ]]; then
+        echo "Invalid openmanetd source snapshot" >&2
+        exit 1
+    fi
+    mkdir -p tmp
+    openmanetd_lock=$(mktemp tmp/openmanetd-source.XXXXXX)
+    printf 'OPENMANETD_BUILD_COMMIT:=%s\nOPENMANETD_BUILD_DATE:=%s\n' \
+        "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" > "$openmanetd_lock"
+    mv "$openmanetd_lock" .openmanetd-source.mk
+    echo "Building openmanetd at ${BASH_REMATCH[1]}"
+
     # feeds install never removes existing symlinks, so start from a clean
     # slate to keep -i idempotent from any prior tree state.
     ./scripts/feeds uninstall -a
