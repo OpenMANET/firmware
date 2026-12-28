@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Create and push a new tag (e.g., 1.7.0-rc1). Leave empty to build without creating a tag.'
+        description: 'Release tag (e.g., 1.10.0). Leave empty on a branch to build without publishing.'
         required: false
         type: string
 
@@ -25,7 +25,8 @@ jobs:
       description: "Raspberry Pi 4, CM4"
       releasepackages: true
       cpu_arch: aarch64_cortex-a72
-    secrets: inherit
+    secrets:
+      APK_SIGNING_KEY: ${{ secrets.APK_SIGNING_KEY }}
 
   build-ekh-bcm2710:
     name: Build ekh-bcm2710
@@ -37,7 +38,8 @@ jobs:
       description: "Raspberry Pi 3B, Zero 2 W (MM6108 SPI/SDIO, MM8108 USB)"
       releasepackages: true
       cpu_arch: ''
-    secrets: inherit
+    secrets:
+      APK_SIGNING_KEY: ${{ secrets.APK_SIGNING_KEY }}
 
   build-halowlink2:
     name: Build HalowLink2
@@ -49,7 +51,8 @@ jobs:
       description: "HalowLink 2 (MT7621)"
       releasepackages: true
       cpu_arch: mipsel_24kc
-    secrets: inherit
+    secrets:
+      APK_SIGNING_KEY: ${{ secrets.APK_SIGNING_KEY }}
 
   build-hd01-v2:
     name: Build HD01 V2
@@ -61,7 +64,8 @@ jobs:
       description: "Heltec HT-HD01 V2 (MT76x8)"
       releasepackages: true
       cpu_arch: ''
-    secrets: inherit
+    secrets:
+      APK_SIGNING_KEY: ${{ secrets.APK_SIGNING_KEY }}
 
   build-venice:
     name: Build venice
@@ -73,7 +77,8 @@ jobs:
       description: "Gateworks Venice"
       releasepackages: true
       cpu_arch: aarch64_cortex-a53
-    secrets: inherit
+    secrets:
+      APK_SIGNING_KEY: ${{ secrets.APK_SIGNING_KEY }}
 
   build-nanopi-r5c:
     name: Build NanoPi R5C
@@ -85,81 +90,92 @@ jobs:
       description: "FriendlyELEC NanoPi R5C"
       releasepackages: true
       cpu_arch: aarch64_generic
-    secrets: inherit
+    secrets:
+      APK_SIGNING_KEY: ${{ secrets.APK_SIGNING_KEY }}
 
   publish-packages:
-    name: Publish Packages to packages-repo
+    name: Publish package feeds to S3
+    if: github.ref_type == 'tag' || inputs.tag != ''
     needs: [build-ekh-bcm2711, build-ekh-bcm2710, build-halowlink2, build-hd01-v2, build-venice, build-nanopi-r5c]
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: firmware-package-publish
+      cancel-in-progress: false
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
     steps:
-      - name: Download target packages artifacts
-        uses: actions/download-artifact@v7
-        with:
-          pattern: packages-targets-*
-          path: downloaded-packages/targets
-          merge-multiple: false
-
-      - name: Download arch packages artifacts
-        uses: actions/download-artifact@v7
-        with:
-          pattern: packages-arch-*
-          path: downloaded-packages/arch
-          merge-multiple: false
-
-      - name: Checkout packages-repo
-        uses: actions/checkout@v6
-        with:
-          repository: OpenMANET/packages-repo
-          token: ${{ secrets.PACKAGES_REPO_TOKEN }}
-          path: packages-repo
-
-      - name: Publish target packages
+      - name: Resolve the OpenMANET release from the tag
+        id: version
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        shell: bash
         run: |
-          set -euo pipefail
-          for artifact_dir in downloaded-packages/targets/packages-targets-*/; do
-            [ -d "$artifact_dir" ] || continue
-            artifact_name=$(basename "$artifact_dir")
-            # Strip the 'packages-targets-' prefix, then split on '--'
-            remainder="${artifact_name#packages-targets-}"
-            target="${remainder%%--*}"
-            subtarget="${remainder#*--}"
-            dest="packages-repo/24.10/targets/${target}/${subtarget}/packages"
-            echo "Clearing and repopulating: ${dest}"
-            rm -rf "${dest}"
-            mkdir -p "${dest}"
-            cp -r "${artifact_dir}/"* "${dest}/"
-          done
-
-      - name: Publish arch packages
-        run: |
-          set -euo pipefail
-          for artifact_dir in downloaded-packages/arch/packages-arch-*/; do
-            [ -d "$artifact_dir" ] || continue
-            artifact_name=$(basename "$artifact_dir")
-            cpu_arch="${artifact_name#packages-arch-}"
-            dest="packages-repo/24.10/packages/${cpu_arch}"
-            echo "Clearing and repopulating: ${dest}"
-            rm -rf "${dest}"
-            mkdir -p "${dest}"
-            cp -r "${artifact_dir}/"* "${dest}/"
-          done
-
-      - name: Commit and push packages
-        run: |
-          cd packages-repo
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -A
-          if git diff --cached --quiet; then
-            echo "No package changes to commit."
-          else
-            git commit -m "chore: update packages from firmware release ${{ github.ref_name }}"
-            git push
+          # Patch releases share a feed. Keep prerelease and regional tags isolated.
+          if [[ ! "$TAG" =~ ^v?([0-9]+[.][0-9]+)([.][0-9]+)?(-[A-Za-z0-9]+([.-][A-Za-z0-9]+)*)?$ ]]; then
+            echo "::error::Expected a release tag such as 1.10.0 or 1.10.0-rc1"
+            exit 1
           fi
+          series=${BASH_REMATCH[1]}
+          if [[ -n "${BASH_REMATCH[3]}" ]]; then
+            series=${TAG#v}
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "series=$series" >> "$GITHUB_OUTPUT"
+
+      - name: Download package artifacts from this build
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: packages-*
+          path: artifacts
+
+      - name: Assemble target and architecture feeds
+        shell: bash
+        run: |
+          for dir in artifacts/packages-targets-*/; do
+            pair=${dir%/}
+            pair=${pair##*/packages-targets-}
+            [[ "$pair" =~ ^[A-Za-z0-9_-]+--[A-Za-z0-9_-]+$ ]]
+            test -s "${dir}packages.adb"
+            parent="feeds/targets/${pair%%--*}/${pair#*--}"
+            mkdir -p "$parent"
+            mv -T "$dir" "$parent/packages"
+          done
+          mkdir -p feeds/packages
+          for dir in artifacts/packages-arch-*/; do
+            arch=${dir%/}
+            arch=${arch##*/packages-arch-}
+            [[ "$arch" =~ ^[A-Za-z0-9_-]+$ ]]
+            test -s "${dir}openmanet/packages.adb"
+            mv -T "$dir" "feeds/packages/$arch"
+          done
+
+      - name: Assume the package publisher role
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::502407452166:role/OpenMANETPackagePublisher
+          role-session-name: firmware-${{ github.run_id }}
+          aws-region: us-east-1
+
+      - name: Upload packages before their indexes
+        shell: bash
+        env:
+          S3_BUCKET_NAME: ${{ secrets.S3_BUCKET_NAME }}
+          SERIES: ${{ steps.version.outputs.series }}
+        run: |
+          : "${S3_BUCKET_NAME:?Set the S3_BUCKET_NAME repository secret}"
+          DESTINATION="s3://$S3_BUCKET_NAME/packages/$SERIES/"
+          aws s3 cp feeds/ "$DESTINATION" --recursive --no-follow-symlinks --only-show-errors \
+            --exclude '*' --include '*.apk'
+          aws s3 cp feeds/ "$DESTINATION" --recursive --no-follow-symlinks --only-show-errors \
+            --exclude '*' --include '*/packages.adb' --include '*/index.json' \
+            --include '*/Packages.manifest' --cache-control 'no-cache'
 
   release:
     name: Create GitHub Release
-    needs: [build-ekh-bcm2711, build-ekh-bcm2710, build-halowlink2, build-hd01-v2, build-venice, build-nanopi-r5c]
+    needs: publish-packages
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
@@ -172,7 +188,7 @@ jobs:
         uses: actions/github-script@v8
         with:
           script: |
-            const tag = '${{ github.event.inputs.tag }}';
+            const tag = context.payload.inputs.tag;
             const sha = context.sha;
 
             try {
@@ -190,17 +206,6 @@ jobs:
                 throw error;
               }
             }
-
-      - name: Determine release tag
-        id: tag
-        run: |
-          if [ -n "${{ github.event.inputs.tag }}" ]; then
-            echo "tag=${{ github.event.inputs.tag }}" >> $GITHUB_OUTPUT
-            echo "version=${{ github.event.inputs.tag }}" >> $GITHUB_OUTPUT
-          else
-            echo "tag=${{ github.ref_name }}" >> $GITHUB_OUTPUT
-            echo "version=${{ github.ref_name }}" >> $GITHUB_OUTPUT
-          fi
 
       - name: Download all artifacts
         uses: actions/download-artifact@v7
@@ -244,7 +249,7 @@ jobs:
         id: release_notes
         run: |
           cat > release_notes.md << 'EOF'
-          ## ${{ steps.tag.outputs.version }}
+          ## ${{ needs.publish-packages.outputs.tag }}
           ### Installation
 
           For detailed documentation, visit the [OpenMANET Documentation](https://openmanet.github.io/docs/).
@@ -262,8 +267,8 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.tag.outputs.tag }}
-          name: ${{ steps.tag.outputs.version }}
+          tag_name: ${{ needs.publish-packages.outputs.tag }}
+          name: ${{ needs.publish-packages.outputs.tag }}
           body_path: release_notes.md
           draft: true
           prerelease: false

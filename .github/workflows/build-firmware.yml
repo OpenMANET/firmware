@@ -173,7 +173,7 @@ jobs:
         with:
           name: packages-targets-${{ inputs.target }}--${{ inputs.subtarget }}
           path: bin/targets/${{ inputs.target }}/${{ inputs.subtarget }}/packages/
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 1
 
       - name: Upload arch packages
@@ -182,7 +182,7 @@ jobs:
         with:
           name: packages-arch-${{ inputs.cpu_arch }}
           path: bin/packages/${{ inputs.cpu_arch }}/
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 1
 
       - name: Upload build log on failure
