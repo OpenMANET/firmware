@@ -41,12 +41,17 @@ jobs:
       all_changed_files: ${{ needs.changed-files.outputs.all_changed_files }}
 
   build-kernels:
-    name: Build Kernel with external toolchain
+    name: Build Kernel with external toolchain (${{ matrix.target }}, ${{ matrix.subtarget }})
     needs: changed-packages
+    runs-on: ubuntu-24.04
+    # The upstream reusable workflow selects snapshot images for 1.10.0-dev.
+    container: ghcr.io/openwrt/toolchain:${{ matrix.target }}-${{ matrix.subtarget }}-openwrt-25.12
     permissions:
       contents: read
       packages: read
-      actions: write
+    env:
+      TARGET: ${{ matrix.target }}
+      SUBTARGET: ${{ matrix.subtarget }}
     strategy:
       fail-fast: false
       # Keep this list aligned with the board builds in build-release.yml.
@@ -62,15 +67,86 @@ jobs:
             subtarget: mt76x8
           - target: imx
             subtarget: cortexa53
-    uses: openwrt/actions-shared-workflows/.github/workflows/reusable_build.yml@main
-    with:
-      container_name: toolchain
-      target: ${{ matrix.target }}
-      subtarget: ${{ matrix.subtarget }}
-      build_kernel: true
-      build_all_kmods: true
-      build_dtb: true
-      check_packages_list: ${{ needs.changed-packages.outputs.changed_packages }}
+    steps:
+      - name: Checkout firmware
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set build workspace ownership
+        run: chown -R buildbot:buildbot .
+
+      - name: Prepare OpenWrt 25.12 host tools
+        shell: su buildbot -c "bash -e {0}"
+        run: |
+          mkdir -p staging_dir build_dir
+          ln -s /prebuilt_tools/staging_dir/host staging_dir/host
+          ln -s /prebuilt_tools/build_dir/host build_dir/host
+          ./scripts/ext-tools.sh --refresh
+
+      - name: Check package sources
+        if: github.event_name == 'push' || needs.changed-packages.outputs.changed_packages != ''
+        shell: su buildbot -c "bash -e {0}"
+        env:
+          CHANGED_PACKAGES: ${{ needs.changed-packages.outputs.changed_packages }}
+        run: |
+          cat > .config <<EOF
+          CONFIG_TARGET_${TARGET}=y
+          CONFIG_TARGET_${TARGET}_${SUBTARGET}=y
+          CONFIG_TARGET_MULTI_PROFILE=y
+          CONFIG_TARGET_PER_DEVICE_ROOTFS=y
+          CONFIG_TARGET_ALL_PROFILES=y
+          CONFIG_ALL=y
+          CONFIG_DEVEL=y
+          CONFIG_AUTOREMOVE=y
+          EOF
+          make defconfig
+          jobs=$(nproc)
+          make -j"$jobs" BUILD_LOG=1 tools/tar/compile
+          if [[ "$GITHUB_EVENT_NAME" == push || "$CHANGED_PACKAGES" == all ]]; then
+            make -j"$jobs" BUILD_LOG=1 FIXUP=1 package/download package/check
+          else
+            read -r -a packages <<< "$CHANGED_PACKAGES"
+            for package in "${packages[@]}"; do
+              make -j"$jobs" BUILD_LOG=1 FIXUP=1 "package/$package/download" "package/$package/check"
+            done
+          fi
+          git diff --exit-code
+
+      - name: Configure kernel and modules
+        shell: su buildbot -c "bash -e {0}"
+        run: |
+          cat > .config <<'EOF'
+          CONFIG_KERNEL_WERROR=y
+          CONFIG_ALL_KMODS=y
+          CONFIG_DEVEL=y
+          CONFIG_AUTOREMOVE=y
+          EOF
+          ./scripts/ext-toolchain.sh --toolchain /external-toolchain/*/toolchain-* \
+            --overwrite-config --config "$TARGET/$SUBTARGET"
+          make defconfig
+
+      - name: Build kernel, modules, and device trees
+        shell: su buildbot -c "bash -e {0}"
+        run: |
+          jobs=$(nproc)
+          for goal in tools/install toolchain/install target/compile package/linux/compile; do
+            make -j"$jobs" BUILD_LOG=1 "$goal" || ret=$? .github/workflows/scripts/show_build_failures.sh
+          done
+
+          dtb_status=0
+          TOPDIR="$PWD" make -C target/linux dtb -q >/dev/null 2>&1 || dtb_status=$?
+          if [[ "$dtb_status" != 2 ]]; then
+            make -j"$jobs" BUILD_LOG=1 target/linux/dtb || ret=$? .github/workflows/scripts/show_build_failures.sh
+          fi
+
+      - name: Upload failure logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.target }}-${{ matrix.subtarget }}-kernel-logs
+          path: logs/
+          if-no-files-found: ignore
 
   check-kernel-patches:
     name: Check Kernel Patches
