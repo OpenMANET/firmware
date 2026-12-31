@@ -43,7 +43,6 @@ CONFIG_PACKAGE_kmod-usb-gadget-eth=y
 CONFIG_PACKAGE_usbgadget=y
 
 # Gateworks Specific
-CONFIG_PACKAGE_luci-app-gateworks=y
 CONFIG_PACKAGE_bsp-venice=y
 
 CONFIG_PACKAGE_adsbtocot=n
